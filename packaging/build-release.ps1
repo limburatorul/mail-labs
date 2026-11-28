@@ -46,6 +46,8 @@ $assets = @($exe, $json)
 if ($Linux) {
     # The Linux build: one self-contained tarball, then a .deb (Mint), .rpm (Fedora) and Arch package (CachyOS),
     # each built by packaging\linux\build-packages.sh on a VM of that distribution, over ssh.
+    # Exit codes are checked below; build tools' warnings on stderr must not stop the script when stderr is redirected.
+    $ErrorActionPreference = 'Continue'
     $app = "$root\publish\linux\mail-labs"
     Remove-Item $app -Recurse -Force -ErrorAction SilentlyContinue
     dotnet publish "$root\src\MailLabs.Linux" -c Release -r linux-x64 --self-contained true -o $app -p:DebugType=none "-p:Version=$version" --nologo -v quiet
