@@ -7,14 +7,14 @@ namespace MailLabs;
 
 /// <summary>A message as it is written into the cache, from the server's summary or from a whole MIME message.</summary>
 public sealed record NewMsg(long Uid, string MessageId, string Thread, string Subject, string FromName, string FromAddr,
-    string To, string Cc, DateTimeOffset Date, MF Flags, long Size, string Preview, bool Attach)
+    string To, string Cc, DateTimeOffset Date, MF Flags, long Size, string Preview, bool Attach, int Category = Kinds.Unknown)
 {
     public static NewMsg From(MimeMessage m, long uid, MF flags, long size)
     {
         var from = m.From.Mailboxes.FirstOrDefault();
         return new(uid, m.MessageId ?? "", ThreadKey(m.MessageId, m.InReplyTo, m.References), m.Subject ?? "",
             from?.Name ?? "", from?.Address ?? "", Addrs(m.To), Addrs(m.Cc), m.Date, flags, size,
-            Html.Preview(m), m.Attachments.Any());
+            Html.Preview(m), m.Attachments.Any(), Kinds.Of(from?.Address ?? "", h => m.Headers[h]));
     }
 
     public static string Addrs(InternetAddressList l) => string.Join(", ", l.Mailboxes.Select(a => a.Name is { Length: > 0 } n ? $"{n} <{a.Address}>" : a.Address));
@@ -22,6 +22,45 @@ public sealed record NewMsg(long Uid, string MessageId, string Thread, string Su
     /// <summary>The first message of a conversation: the oldest reference, else what it answers, else itself.</summary>
     public static string ThreadKey(string? id, string? inReplyTo, IList<string>? refs) =>
         (refs is { Count: > 0 } ? refs[0] : inReplyTo is { Length: > 0 } ? inReplyTo : id) ?? "";
+}
+
+/// <summary>What kind of mail a message is, from its headers: from a person, a newsletter (a mailing list), or a notification.</summary>
+public static class Kinds
+{
+    public const int Unknown = -1, People = 0, Newsletters = 1, Notifications = 2;
+    public static readonly string[] Headers = ["List-Id", "List-Unsubscribe", "Precedence", "Auto-Submitted"];
+
+    static readonly HashSet<string> Robots = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply", "notifications", "notification", "notify",
+        "alerts", "alert", "mailer-daemon", "postmaster", "bounce", "bounces", "automated", "system",
+    };
+
+    // ponytail: header rules only; a learned classifier would also catch marketing sent from a person's address.
+    public static int Of(string fromAddr, Func<string, string?> header)
+    {
+        var local = fromAddr.Contains('@') ? fromAddr[..fromAddr.IndexOf('@')] : fromAddr;
+        bool auto = header("Auto-Submitted") is { Length: > 0 } a && !a.Trim().Equals("no", StringComparison.OrdinalIgnoreCase);
+        if (auto || Robots.Contains(local)) return Notifications;
+        bool list = !string.IsNullOrWhiteSpace(header("List-Unsubscribe")) || !string.IsNullOrWhiteSpace(header("List-Id"))
+                    || header("Precedence")?.Trim().ToLowerInvariant() is "bulk" or "list" or "junk";
+        return list ? Newsletters : People;
+    }
+}
+
+/// <summary>A message waiting to go out: during the seconds Undo is offered, or until the time it was scheduled for.</summary>
+public sealed record Outgoing(long Id, string Account, byte[] Raw, DateTime SendAt, long Original, MF OriginalFlag, string Error);
+
+public sealed class TaskItem : Notify
+{
+    public long Id { get; set; }
+    public string Title { get; set; } = "";
+    public DateTime? Due { get; set; }
+    bool done;
+    public bool Done { get => done; set { done = value; RaiseAll(); } }
+    public string Notes { get; set; } = "";
+    public string DueText => Due is { } d ? (d.Date == DateTime.Today ? "Today, " + d.ToString("t") : d.ToString("ddd d MMM, t")) : "";
+    public bool Overdue => !done && Due is { } d && d < DateTime.Now;
 }
 
 /// <summary>
@@ -65,7 +104,19 @@ public static class Store
             CREATE TABLE IF NOT EXISTS bayes(token TEXT PRIMARY KEY, good INTEGER NOT NULL, bad INTEGER NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS pop_seen(account TEXT NOT NULL, uidl TEXT NOT NULL, PRIMARY KEY(account, uidl)) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY, account TEXT NOT NULL, raw BLOB NOT NULL, send_at INTEGER NOT NULL,
+                orig INTEGER NOT NULL DEFAULT 0, orig_flag INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS snooze(id INTEGER PRIMARY KEY, until INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS watch(msgid TEXT PRIMARY KEY, account TEXT NOT NULL, subject TEXT NOT NULL, recipients TEXT NOT NULL,
+                due INTEGER NOT NULL, notified INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, title TEXT NOT NULL, due INTEGER, done INTEGER NOT NULL DEFAULT 0,
+                notes TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL);
             """);
+        // Columns added after the first release: older caches get them here.
+        var cols = Query(c, "SELECT name FROM pragma_table_info('messages')", r => r.GetString(0));
+        if (!cols.Contains("category")) Exec(c, "ALTER TABLE messages ADD COLUMN category INTEGER NOT NULL DEFAULT -1");
+        // Pins are this computer's: IMAP has no flag for them.
+        if (!cols.Contains("pinned")) Exec(c, "ALTER TABLE messages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
     }
 
     public static SqliteConnection Open()
@@ -178,20 +229,20 @@ public static class Store
     }
 
     public static Dictionary<long, int> UnreadCounts() =>
-        Query("SELECT folder, count(*) FROM messages WHERE (flags & 1)=0 GROUP BY folder", r => (r.GetInt64(0), r.GetInt32(1)))
+        Query("SELECT folder, count(*) FROM messages WHERE (flags & 1)=0 AND id NOT IN (SELECT id FROM snooze) GROUP BY folder", r => (r.GetInt64(0), r.GetInt32(1)))
             .ToDictionary(x => x.Item1, x => x.Item2);
 
     // ---------- messages ----------
 
-    const string MsgCols = "id, folder, uid, msgid, thread, subject, from_name, from_addr, to_addr, cc, date, flags, size, preview, attach, tags";
-    const string MsgColsM = "m.id, m.folder, m.uid, m.msgid, m.thread, m.subject, m.from_name, m.from_addr, m.to_addr, m.cc, m.date, m.flags, m.size, m.preview, m.attach, m.tags";
+    const string MsgCols = "id, folder, uid, msgid, thread, subject, from_name, from_addr, to_addr, cc, date, flags, size, preview, attach, tags, category, pinned";
+    const string MsgColsM = "m.id, m.folder, m.uid, m.msgid, m.thread, m.subject, m.from_name, m.from_addr, m.to_addr, m.cc, m.date, m.flags, m.size, m.preview, m.attach, m.tags, m.category, m.pinned";
 
     static Msg ReadMsg(SqliteDataReader r) => new()
     {
         Id = r.GetInt64(0), Folder = r.GetInt64(1), Uid = r.GetInt64(2), MessageId = r.GetString(3), Thread = r.GetString(4),
         Subject = r.GetString(5), FromName = r.GetString(6), FromAddr = r.GetString(7), To = r.GetString(8), Cc = r.GetString(9),
         Date = DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(10)), Flags = (MF)r.GetInt32(11), Size = r.GetInt64(12),
-        Preview = r.GetString(13), HasAttachments = r.GetInt64(14) != 0, Tags = r.GetString(15),
+        Preview = r.GetString(13), HasAttachments = r.GetInt64(14) != 0, Tags = r.GetString(15), Category = r.GetInt32(16), Pinned = r.GetInt64(17) != 0,
     };
 
     /// <summary>Writes new messages in one transaction; returns their ids in the same order (0 where the uid was already there).</summary>
@@ -200,11 +251,11 @@ public static class Store
         var ids = new List<long>(msgs.Count);
         using var c = Open();
         Exec(c, "BEGIN IMMEDIATE");
-        using var ins = Cmd(c, $"INSERT OR IGNORE INTO messages(folder, uid, msgid, thread, subject, from_name, from_addr, to_addr, cc, date, flags, size, preview, attach) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id", new object?[14]);
+        using var ins = Cmd(c, $"INSERT OR IGNORE INTO messages(folder, uid, msgid, thread, subject, from_name, from_addr, to_addr, cc, date, flags, size, preview, attach, category) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id", new object?[15]);
         for (int i = 0; i < msgs.Count; i++)
         {
             var m = msgs[i];
-            object[] v = [folder, m.Uid, m.MessageId, m.Thread, m.Subject, m.FromName, m.FromAddr, m.To, m.Cc, m.Date.ToUnixTimeSeconds(), (int)m.Flags, m.Size, m.Preview, m.Attach ? 1 : 0];
+            object[] v = [folder, m.Uid, m.MessageId, m.Thread, m.Subject, m.FromName, m.FromAddr, m.To, m.Cc, m.Date.ToUnixTimeSeconds(), (int)m.Flags, m.Size, m.Preview, m.Attach ? 1 : 0, m.Category];
             for (int k = 0; k < v.Length; k++) ins.Parameters[k].Value = v[k];
             var id = ins.ExecuteScalar() is long l ? l : 0;
             ids.Add(id);
@@ -273,9 +324,12 @@ public static class Store
     [Flags] public enum Quick { None = 0, Unread = 1, Flagged = 2, Attachments = 4 }
 
     /// <summary>The list for some folders, newest first, optionally narrowed by a full-text search and quick filters.</summary>
-    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int limit = 200_000)
+    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000)
     {
-        var where = new StringBuilder("1=1");
+        // Snoozed messages are away until their time comes; a search still finds them.
+        var where = new StringBuilder(search.Trim().Length > 0 ? "1=1" : "m.id NOT IN (SELECT id FROM snooze)");
+        if (kind == Kinds.People) where.Append(" AND m.category IN (0,-1)");
+        else if (kind >= 0) where.Append($" AND m.category={kind}");
         var args = new List<object?>();
         if (folders.Count > 0) where.Append($" AND m.folder IN ({string.Join(",", folders)})");
         if (quick.HasFlag(Quick.Unread)) where.Append(" AND (m.flags & 1)=0");
@@ -288,7 +342,7 @@ public static class Store
             where.Append(" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH $1)");
         }
         args.Add(limit);
-        return Query($"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.date DESC LIMIT ${args.Count}",
+        return Query($"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, m.date DESC LIMIT ${args.Count}",
             ReadMsg, [.. args]);
     }
 
@@ -375,6 +429,123 @@ public static class Store
     }
 
     public static void DeleteEvent(long id) => Run("DELETE FROM events WHERE id=$1", id);
+
+    public static void SetPinned(IEnumerable<long> ids, bool on)
+    {
+        using var c = Open();
+        foreach (var id in ids) Exec(c, "UPDATE messages SET pinned=$2 WHERE id=$1", id, on ? 1 : 0);
+    }
+
+    public static Msg? MessageByMsgId(string msgid) => Query($"SELECT {MsgCols} FROM messages WHERE msgid=$1 ORDER BY id DESC LIMIT 1", ReadMsg, msgid).FirstOrDefault();
+
+    public static void SetCategories(IEnumerable<(long Id, int Kind)> rows)
+    {
+        using var c = Open();
+        Exec(c, "BEGIN IMMEDIATE");
+        foreach (var (id, k) in rows) Exec(c, "UPDATE messages SET category=$2 WHERE id=$1", id, k);
+        Exec(c, "COMMIT");
+    }
+
+    /// <summary>Sorts mail cached before categories existed, from the headers of the bodies already here.</summary>
+    public static void SortStoredBodies()
+    {
+        while (true)
+        {
+            var rows = Query("SELECT m.id, m.from_addr, b.raw FROM messages m JOIN bodies b ON b.id=m.id WHERE m.category=-1 LIMIT 500",
+                r => (Id: r.GetInt64(0), From: r.GetString(1), Raw: (byte[])r.GetValue(2)));
+            if (rows.Count == 0) return;
+            SetCategories(rows.Select(x =>
+            {
+                using var ms = new MemoryStream(x.Raw);
+                try { var h = HeaderList.Load(ms); return (x.Id, Kinds.Of(x.From, n => h[n])); }
+                catch (FormatException) { return (x.Id, Kinds.People); }
+            }).ToList());
+        }
+    }
+
+    // ---------- outbox: undo send, send later ----------
+
+    static Outgoing ReadOut(SqliteDataReader r) => new(r.GetInt64(0), r.GetString(1), (byte[])r.GetValue(2), new DateTime(r.GetInt64(3)), r.GetInt64(4), (MF)r.GetInt32(5), r.GetString(6));
+    const string OutCols = "id, account, raw, send_at, orig, orig_flag, error";
+
+    public static long Enqueue(string account, byte[] raw, DateTime sendAt, long original, MF originalFlag) =>
+        (long)Scalar("INSERT INTO outbox(account, raw, send_at, orig, orig_flag) VALUES($1,$2,$3,$4,$5) RETURNING id", account, raw, sendAt.Ticks, original, (int)originalFlag)!;
+
+    public static List<Outgoing> Outbox() => Query($"SELECT {OutCols} FROM outbox ORDER BY send_at", ReadOut);
+    public static Outgoing? Outgoing(long id) => Query($"SELECT {OutCols} FROM outbox WHERE id=$1", ReadOut, id).FirstOrDefault();
+    public static List<Outgoing> Due(DateTime now) => Query($"SELECT {OutCols} FROM outbox WHERE send_at <= $1 ORDER BY send_at", ReadOut, now.Ticks);
+
+    /// <summary>Takes a message out of the queue; false when it had already gone (the sender won the race against Undo).</summary>
+    public static bool Unqueue(long id)
+    {
+        using var c = Open();
+        return Exec(c, "DELETE FROM outbox WHERE id=$1", id) > 0;
+    }
+
+    public static void Retry(long id, string error, DateTime at) => Run("UPDATE outbox SET error=$2, send_at=$3 WHERE id=$1", id, error, at.Ticks);
+
+    // ---------- snooze ----------
+
+    public static void Snooze(IEnumerable<long> ids, DateTime until)
+    {
+        using var c = Open();
+        Exec(c, "BEGIN IMMEDIATE");
+        foreach (var id in ids) Exec(c, "INSERT OR REPLACE INTO snooze(id, until) VALUES($1,$2)", id, until.Ticks);
+        Exec(c, "COMMIT");
+    }
+
+    public static void Unsnooze(IEnumerable<long> ids)
+    {
+        using var c = Open();
+        foreach (var id in ids) Exec(c, "DELETE FROM snooze WHERE id=$1", id);
+    }
+
+    public static List<(Msg Msg, DateTime Until)> Snoozed() =>
+        Query($"SELECT {MsgColsM}, s.until FROM messages m JOIN snooze s ON s.id=m.id ORDER BY s.until", r => (ReadMsg(r), new DateTime(r.GetInt64(18))));
+
+    /// <summary>Snoozes that are over (they come back); rows of messages deleted meanwhile are dropped.</summary>
+    public static List<Msg> WakeUp(DateTime now)
+    {
+        Run("DELETE FROM snooze WHERE id NOT IN (SELECT id FROM messages)");
+        var back = Query($"SELECT {MsgColsM} FROM messages m JOIN snooze s ON s.id=m.id WHERE s.until <= $1", ReadMsg, now.Ticks);
+        Unsnooze(back.Select(m => m.Id));
+        return back;
+    }
+
+    // ---------- watch for replies ----------
+
+    public static void Watch(string msgid, string account, string subject, string recipients, DateTime due) =>
+        Run("INSERT OR REPLACE INTO watch(msgid, account, subject, recipients, due) VALUES($1,$2,$3,$4,$5)", msgid, account, subject, recipients, due.Ticks);
+
+    public static List<(string MsgId, string Account, string Subject, string Recipients, DateTime Due, bool Notified)> Watches() =>
+        Query("SELECT msgid, account, subject, recipients, due, notified FROM watch ORDER BY due",
+            r => (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), new DateTime(r.GetInt64(4)), r.GetInt64(5) != 0));
+
+    /// <summary>Someone else has written in the conversation this message belongs to.</summary>
+    public static bool Answered(string msgid, string myAddress) =>
+        Scalar("SELECT count(*) FROM messages WHERE (thread=$1 OR thread IN (SELECT thread FROM messages WHERE msgid=$1)) AND msgid<>$1 AND from_addr<>$2 COLLATE NOCASE",
+            msgid, myAddress) is long n && n > 0;
+
+    public static void Unwatch(string msgid) => Run("DELETE FROM watch WHERE msgid=$1", msgid);
+    public static void WatchNotified(string msgid) => Run("UPDATE watch SET notified=1 WHERE msgid=$1", msgid);
+
+    // ---------- tasks ----------
+
+    static TaskItem ReadTask(SqliteDataReader r) => new()
+    {
+        Id = r.GetInt64(0), Title = r.GetString(1), Due = r.IsDBNull(2) ? null : new DateTime(r.GetInt64(2)), Done = r.GetInt64(3) != 0, Notes = r.GetString(4),
+    };
+
+    public static List<TaskItem> Tasks() => Query("SELECT id, title, due, done, notes FROM tasks ORDER BY done, due IS NULL, due, created DESC", ReadTask);
+
+    public static void SaveTask(TaskItem t)
+    {
+        object? due = t.Due?.Ticks;
+        if (t.Id == 0) t.Id = (long)Scalar("INSERT INTO tasks(title, due, done, notes, created) VALUES($1,$2,$3,$4,$5) RETURNING id", t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks)!;
+        else Run("UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5 WHERE id=$1", t.Id, t.Title, due, t.Done ? 1 : 0, t.Notes);
+    }
+
+    public static void DeleteTask(long id) => Run("DELETE FROM tasks WHERE id=$1", id);
 
     // ---------- small things ----------
 

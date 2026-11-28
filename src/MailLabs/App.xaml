@@ -192,6 +192,9 @@
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                             </Border>
                             <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource HoverRing}" />
+                                </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.45" />
                                 </Trigger>
@@ -227,7 +230,7 @@
                 </Setter>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource CapsuleHover}" />
+                        <Setter Property="Background" Value="{DynamicResource PillHover}" />
                     </Trigger>
                 </Style.Triggers>
             </Style>
@@ -243,8 +246,19 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- The answer to a question that destroys something: filled red. -->
+            <Style x:Key="DangerFill" TargetType="Button" BasedOn="{StaticResource PrimaryPill}">
+                <Setter Property="Background" Value="{DynamicResource Danger}" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Danger}" /><Setter Property="Opacity" Value="0.9" /></Trigger>
+                </Style.Triggers>
+            </Style>
+
             <Style x:Key="DangerPill" TargetType="Button" BasedOn="{StaticResource Pill}">
                 <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource DangerTint}" /></Trigger>
+                </Style.Triggers>
             </Style>
 
             <!-- Small round icon button for card actions (move up/down, remove). -->
@@ -263,7 +277,11 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" />
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressFill}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>

@@ -19,6 +19,19 @@ public static partial class Html
     [GeneratedRegex(@"<\s*/?\s*(html|body|head|meta|link|base|script|style|iframe|object|embed|form)\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Unsafe();
     [GeneratedRegex(@"\son\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase)] private static partial Regex Handlers();
     [GeneratedRegex(@"\b(https?://[^\s<>""']+)", RegexOptions.IgnoreCase)] private static partial Regex Urls();
+    [GeneratedRegex(@"<img\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Images();
+    // Invisible pictures: 0 or 1 pixel in either direction, or hidden.
+    [GeneratedRegex(@"\b(width|height)\s*=\s*[""']?[01](px)?[""'\s/>]|(width|height)\s*:\s*[01]px|display\s*:\s*none|visibility\s*:\s*hidden", RegexOptions.IgnoreCase)] private static partial Regex Invisible();
+    // ponytail: the common open-tracking services by address; a full blocklist (like a browser's) would catch the long tail.
+    [GeneratedRegex(@"src\s*=\s*[""']?[^""'\s>]*(mailtrack\.io|list-manage\.com/track|/track/open|/wf/open|mandrillapp\.com/track|sendgrid\.net/(wf|trk)|hubspot\w*\.(com|net)/[^""'\s>]*(open|track)|mailchimp\.com/track|/e/o/|emltrk|mailstat|/pixel[./?]|/open\.(gif|png)|/o\.gif|beacon|getnotify|yesware|bananatag|mixmax\.com/api/track|superhuman\.com/[^""'\s>]*track|streak\.com/[^""'\s>]*track|cirrusinsight|/opened?/)", RegexOptions.IgnoreCase)] private static partial Regex TrackerSrc();
+
+    static bool IsTracker(string img) => TrackerSrc().IsMatch(img) || (Invisible().IsMatch(img) && Remote().IsMatch(img));
+
+    /// <summary>How many open-tracking pictures a message carries: they report when, where and whether you read it.</summary>
+    public static int Trackers(string html) => Images().Matches(html).Count(m => IsTracker(m.Value));
+
+    /// <summary>Tracking pictures taken out, so they stay blocked even when the sender's other pictures are allowed.</summary>
+    public static string WithoutTrackers(string html) => Images().Replace(html, m => IsTracker(m.Value) ? "" : m.Value);
 
     public static string ToText(string html)
     {
@@ -79,9 +92,9 @@ public static partial class Html
     const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.5 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f;margin:18px 22px;word-wrap:break-word}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #c8d3e0;color:#555}a{color:#0068d9}</style>";
 
     /// <summary>The page for the reader. Inline (cid:) images are served by the window from the message itself.</summary>
-    public static string ReaderPage(MimeMessage m)
+    public static string ReaderPage(MimeMessage m, bool remote)
     {
-        if (m.HtmlBody is { } h) return Base + h.Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
+        if (m.HtmlBody is { } h) return Base + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return Base + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
 

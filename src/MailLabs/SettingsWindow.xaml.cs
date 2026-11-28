@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
     public List<Choice> FolderChoices { get; } = [];
     public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(t.Name, t.Key))];
 
-    public SettingsWindow(Settings settings, Rule? newRule = null)
+    public SettingsWindow(Settings settings, Rule? newRule = null, string? tab = null)
     {
         s = settings;
         foreach (var f in Store.Folders().OrderBy(f => f.Account).ThenBy(f => f.Path))
@@ -55,6 +55,12 @@ public partial class SettingsWindow : Window
         DataPath.Text = Settings.Folder;
         VersionText.Text = $"Mail Labs {Updater.Current}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.";
         BuildThemePicker();
+        InboxCategories.IsChecked = s.InboxCategories;
+        UndoSeconds.ItemsSource = new[] { new Choice("Off", 0), new Choice("5 seconds", 5), new Choice("10 seconds", 10), new Choice("20 seconds", 20), new Choice("30 seconds", 30) };
+        UndoSeconds.SelectedValue = s.UndoSeconds;
+        if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
+        QuickTextList.ItemsSource = s.Templates;
+        if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == tab);
         if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
         if (newRule is not null)
         {
@@ -166,8 +172,8 @@ public partial class SettingsWindow : Window
     void RemoveAccount_Click(object sender, RoutedEventArgs e)
     {
         if (AccountList.SelectedItem is not Account a) return;
-        if (MessageBox.Show(this, $"Remove {a.Title}? Its mail stays on the server, but the copy on this computer is deleted" + (a.Kind != "imap" ? ". For POP or local folders that is the only copy." : "."),
-                "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (!Dialogs.Confirm(this, $"Remove {a.Title}? Its mail stays on the server, but the copy on this computer is deleted" + (a.Kind != "imap" ? ". For POP or local folders that is the only copy." : "."),
+                "Remove", danger: true)) return;
         Mailer.Stop(a.Id);
         Store.DeleteAccount(a.Id);
         s.Accounts.Remove(a);
@@ -324,6 +330,47 @@ public partial class SettingsWindow : Window
         CheckUpdatesButton.IsEnabled = true;
     }
 
+    // ---------- quick text ----------
+
+    QuickText? quick;
+    bool loadingQuick;
+
+    void QuickTextList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        quick = QuickTextList.SelectedItem as QuickText;
+        QuickTextForm.Visibility = quick is null ? Visibility.Hidden : Visibility.Visible;
+        if (quick is null) return;
+        loadingQuick = true;
+        QName.Text = quick.Name;
+        QText.Text = quick.Text;
+        loadingQuick = false;
+    }
+
+    void QuickText_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (quick is null || loadingQuick) return;
+        quick.Name = QName.Text;
+        quick.Text = QText.Text;
+        if (sender == QName) { var keep = quick; QuickTextList.Items.Refresh(); QuickTextList.SelectedItem = keep; }
+    }
+
+    void AddQuickText_Click(object sender, RoutedEventArgs e)
+    {
+        var q = new QuickText();
+        s.Templates.Add(q);
+        QuickTextList.Items.Refresh();
+        QuickTextList.SelectedItem = q;
+        QName.Focus();
+        QName.SelectAll();
+    }
+
+    void RemoveQuickText_Click(object sender, RoutedEventArgs e)
+    {
+        if (quick is null) return;
+        s.Templates.Remove(quick);
+        QuickTextList.Items.Refresh();
+    }
+
     void OpenData_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Settings.Folder) { UseShellExecute = true });
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -331,6 +378,9 @@ public partial class SettingsWindow : Window
         s.SpamFilter = SpamOn.IsChecked == true;
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
+        s.InboxCategories = InboxCategories.IsChecked == true;
+        if (UndoSeconds.SelectedValue is int u) s.UndoSeconds = u;
+        s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0); }
         s.Save();

@@ -33,7 +33,10 @@
                             <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Icon}" FontSize="18" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                            </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentTint}" />
                                 <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
@@ -196,6 +199,7 @@
                 <RadioButton x:Name="RailMail" Content="&#xE715;" Style="{StaticResource RailButton}" IsChecked="True" ToolTip="Mail (Ctrl+1)" Checked="Rail_Checked" />
                 <RadioButton x:Name="RailContacts" Content="&#xE77B;" Style="{StaticResource RailButton}" ToolTip="Contacts (Ctrl+2)" Checked="Rail_Checked" />
                 <RadioButton x:Name="RailCalendar" Content="&#xE787;" Style="{StaticResource RailButton}" ToolTip="Calendar (Ctrl+3)" Checked="Rail_Checked" />
+                <RadioButton x:Name="RailTasks" Content="&#xE73A;" Style="{StaticResource RailButton}" ToolTip="Tasks (Ctrl+4)" Checked="Rail_Checked" />
             </StackPanel>
         </DockPanel>
 
@@ -289,6 +293,15 @@
                             <ToggleButton x:Name="QuickAttach" Content="&#xE723;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Margin="0" Click="Quick_Click" ToolTip="With attachments" />
                         </StackPanel>
                     </DockPanel>
+                    <!-- Inbox split by kind of mail; only when turned on in Settings. -->
+                    <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" Visibility="Collapsed">
+                        <UniformGrid Rows="1">
+                            <RadioButton x:Name="KindAll" Content="All" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" IsChecked="True" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindPeople" Content="People" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindNews" Content="Newsletters" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindNotes" Content="Notifications" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                        </UniformGrid>
+                    </Border>
                     <Grid>
                         <ListBox x:Name="Messages" BorderThickness="0" Background="Transparent" SelectionMode="Extended"
                                  ItemContainerStyle="{StaticResource MsgItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -306,12 +319,17 @@
                                     <MenuItem Header="Star / unstar" InputGestureText="S" Click="ToggleStar_Click" />
                                     <MenuItem x:Name="TagMenu" Header="Tag" />
                                     <MenuItem x:Name="MoveMenu" Header="Move to" />
+                                    <MenuItem x:Name="SnoozeMenu" Header="Snooze" />
+                                    <MenuItem x:Name="PinMenu" Header="Pin to top" InputGestureText="P" Click="Pin_Click" />
+                                    <MenuItem x:Name="EditScheduledMenu" Header="Edit before it goes" Click="EditScheduled_Click" />
+                                    <MenuItem x:Name="StopWaitingMenu" Header="Stop waiting for a reply" Click="StopWaiting_Click" />
                                     <Separator />
                                     <MenuItem Header="Archive" InputGestureText="A" Click="Archive_Click" />
                                     <MenuItem Header="Spam" InputGestureText="J" Click="Spam_Click" />
                                     <MenuItem Header="Not spam" InputGestureText="Shift+J" Click="NotSpam_Click" />
                                     <MenuItem Header="Delete" InputGestureText="Del" Click="Delete_Click" />
                                     <Separator />
+                                    <MenuItem Header="Create task…" Click="TaskFromMessage_Click" />
                                     <MenuItem Header="Filter messages like this…" Click="FilterLikeThis_Click" />
                                     <MenuItem Header="Save as .eml…" Click="SaveEml_Click" />
                                 </ContextMenu>
@@ -347,6 +365,8 @@
                                                        Visibility="{Binding Clip, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="#E08A00" Margin="6,0,0,0"
                                                        Visibility="{Binding Flagged, Converter={StaticResource BoolVis}}" />
+                                            <TextBlock Text="&#xE840;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="Pinned"
+                                                       Visibility="{Binding Pinned, Converter={StaticResource BoolVis}}" />
                                         </StackPanel>
                                         <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
                                             <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding TagList}">
@@ -361,11 +381,39 @@
                                             </ItemsControl>
                                             <TextBlock Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
                                         </DockPanel>
+                                        <Border x:Name="QuickActions" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Archive" Click="QuickArchive_Click" />
+                                                <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Snooze" Click="QuickSnooze_Click" />
+                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Mark as read / unread" Click="QuickRead_Click" />
+                                                <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Pin to top" Click="QuickPin_Click" />
+                                                <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Delete" Click="QuickDelete_Click" />
+                                            </StackPanel>
+                                        </Border>
                                     </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                            <Setter TargetName="QuickActions" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock x:Name="ListEmpty" Text="Nothing here" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <!-- Undo send: a floating glass capsule, like Cron Labs' save capsule, in the theme's colours.
+                             The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
+                        <Grid x:Name="UndoBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
+                            <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
+                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" Effect="{StaticResource Ambient2}" />
+                            <Border CornerRadius="24" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{StaticResource Contact2}" />
+                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" Padding="22,8,8,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
+                                    <Button x:Name="UndoButton" Content="Undo" Style="{StaticResource PrimaryPill}" Click="Undo_Click" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
                 </DockPanel>
             </ContentControl>
@@ -410,12 +458,22 @@
                                 <Border Style="{StaticResource Avatar}" Width="38" Height="38" CornerRadius="19">
                                     <TextBlock x:Name="RInitials" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
                                 </Border>
-                                <TextBlock x:Name="RDate" DockPanel.Dock="Right" Style="{StaticResource Hint}" VerticalAlignment="Top" Margin="8,2,0,0" />
+                                <StackPanel DockPanel.Dock="Right" Margin="8,2,0,0">
+                                    <TextBlock x:Name="RDate" Style="{StaticResource Hint}" HorizontalAlignment="Right" />
+                                    <Button x:Name="UnsubButton" Content="Unsubscribe" Style="{StaticResource Pill}" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right"
+                                            Visibility="Collapsed" Click="Unsubscribe_Click" ToolTip="Ask this sender to stop" />
+                                </StackPanel>
                                 <StackPanel Margin="12,0,0,0">
                                     <TextBlock TextTrimming="CharacterEllipsis">
                                         <Run x:Name="RFromName" FontWeight="SemiBold" /> <Run x:Name="RFromAddr" Foreground="{DynamicResource Text2}" FontSize="12" />
                                     </TextBlock>
                                     <TextBlock x:Name="RTo" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock x:Name="TrackerIcon" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Success}" Margin="0,0,5,0"
+                                                   Visibility="{Binding Visibility, ElementName=TrackerNote}" />
+                                        <TextBlock x:Name="TrackerNote" FontSize="11.5" Foreground="{DynamicResource Success}" Visibility="Collapsed"
+                                                   ToolTip="Senders use invisible pictures to learn when and where you open their mail. These stay blocked, even when you allow images." />
+                                    </StackPanel>
                                 </StackPanel>
                             </DockPanel>
                             <!-- The conversation: one quiet bar; opened, a short list that scrolls, so the message keeps its room. -->
@@ -570,6 +628,59 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
+            </ContentControl>
+        </Grid>
+
+        <!-- ================= Tasks ================= -->
+        <Grid x:Name="TasksView" Grid.Column="1" Margin="8,14,14,14" Visibility="Collapsed">
+            <ContentControl Style="{StaticResource Card}" Padding="22" MaxWidth="760" HorizontalAlignment="Stretch">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
+                        <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="Show completed" VerticalAlignment="Center" Click="ShowDone_Click" />
+                        <TextBlock Text="Tasks" Style="{StaticResource SectionTitle}" FontSize="20" />
+                    </DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBox x:Name="NewTask" Padding="34,8,10,8" KeyDown="NewTask_KeyDown" />
+                        <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
+                        <TextBlock Text="Add a task and press Enter" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Text.IsEmpty, ElementName=NewTask, Converter={StaticResource BoolVis}}" />
+                    </Grid>
+                    <Grid>
+                        <TextBlock x:Name="TasksEmpty" Text="Nothing to do" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="TaskList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:TaskItem}">
+                                        <Border x:Name="Row" CornerRadius="10" Padding="10,8" Margin="0,0,0,2" Background="Transparent">
+                                            <DockPanel>
+                                                <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" MinWidth="0" Margin="0,0,8,0" Click="TaskDone_Click" />
+                                                <Border x:Name="DueChip" DockPanel.Dock="Right" CornerRadius="8" Background="{DynamicResource Well}" Padding="8,2" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="DueText" Text="{Binding DueText}" FontSize="12" Foreground="{DynamicResource Text1}" />
+                                                </Border>
+                                                <Button Click="TaskOpen_Click" Cursor="Hand" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent">
+                                                    <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter /></ControlTemplate></Button.Template>
+                                                    <TextBlock x:Name="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Text0}" />
+                                                </Button>
+                                            </DockPanel>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                                            <DataTrigger Binding="{Binding DueText}" Value=""><Setter TargetName="DueChip" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding Overdue}" Value="True">
+                                                <Setter TargetName="DueChip" Property="Background" Value="{DynamicResource DangerTint}" />
+                                                <Setter TargetName="DueText" Property="Foreground" Value="{DynamicResource Danger}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Done}" Value="True">
+                                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Text2}" />
+                                                <Setter TargetName="Title" Property="TextDecorations" Value="Strikethrough" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
             </ContentControl>
         </Grid>
 

@@ -60,6 +60,11 @@ public sealed class Settings
     public bool CloseToTray { get; set; } = true;
     /// <summary>Folders (and unified views) shown one message per row; everywhere else the list groups conversations.</summary>
     public List<string> FlatFolders { get; set; } = [];
+    /// <summary>Seconds a sent message waits so Send can be undone; 0 sends at once.</summary>
+    public int UndoSeconds { get; set; } = 10;
+    /// <summary>Inbox split into People, Newsletters and Notifications. Off unless chosen: not everyone likes it.</summary>
+    public bool InboxCategories { get; set; }
+    public List<QuickText> Templates { get; set; } = [new() { Name = "Thanks", Text = "Thank you, I'll get back to you soon." }];
     /// <summary>One of Theme.All's keys; "system" follows Windows' light or dark.</summary>
     public string Theme { get; set; } = "system";
     public bool SpamFilter { get; set; } = true;
@@ -116,6 +121,12 @@ public sealed class Msg : Notify
     public DateTimeOffset Date { get; init; }
     public string Preview { get; set; } = "";
     public bool HasAttachments { get; init; }
+    public int Category { get; set; } = -1;
+    bool pinned;
+    public bool Pinned { get => pinned; set { pinned = value; Raise(); } }
+    /// <summary>Set for a message waiting in the outbox (scheduled or in its Undo seconds); it has no row in the cache yet.</summary>
+    public long OutboxId { get; init; }
+    public DateTime? SnoozedUntil { get; init; }
     public long Size { get; init; }
 
     MF flags;
@@ -166,7 +177,7 @@ public sealed class FolderNode : Notify
     public string Icon => Role switch
     {
         "inbox" => "", "sent" => "", "drafts" => "", "trash" => "",
-        "spam" => "", "archive" => "", "account" => "", "all" => "", "flagged" => "",
+        "spam" => "", "archive" => "", "account" => "", "all" => "", "flagged" => "", "scheduled" => "", "snoozed" => "", "waiting" => "",
         _ => "",
     };
     public bool IsAccount => Role == "account";
@@ -175,6 +186,13 @@ public sealed class FolderNode : Notify
     public string Status { get => status; set { status = value; Raise(); } }
     bool statusError;
     public bool StatusError { get => statusError; set { statusError = value; Raise(); } }
+}
+
+/// <summary>A snippet inserted while writing (eM Client calls it Quick Text).</summary>
+public sealed class QuickText
+{
+    public string Name { get; set; } = "New quick text";
+    public string Text { get; set; } = "";
 }
 
 public enum Field { From, To, Cc, AnyRecipient, Subject, Body, AnyText, HasAttachment, Size }

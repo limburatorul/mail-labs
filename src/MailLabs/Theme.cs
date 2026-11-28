@@ -70,6 +70,7 @@ public sealed record Theme(string Key, string Name, bool Dark, string Accent, st
         {
             A("Text0", "#F2F2F7"); A("Text1", "#CCFFFFFF"); A("Text2", "#99FFFFFF"); A("Hairline", "#1FFFFFFF"); A("Muted", "#66FFFFFF");
             A("RowHover", "#14FFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#1FFFFFFF"); A("CapsuleHover", "#33FFFFFF");
+            A("HoverFill", "#24FFFFFF"); A("PressFill", "#36FFFFFF"); A("PillHover", "#3DFFFFFF"); A("HoverRing", "#40FFFFFF");
             B("GlassStrong", Mix(ground, Colors.White, 0.08)); A("ShadowRing", "#33000000");
             A("Danger", "#FF453A"); A("DangerTint", "#26FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340");
         }
@@ -77,6 +78,7 @@ public sealed record Theme(string Key, string Name, bool Dark, string Accent, st
         {
             A("Text0", "#1D1D1F"); A("Text1", "#BD000000"); A("Text2", "#99000000"); A("Hairline", "#1A000000"); A("Muted", "#5C000000");
             A("RowHover", "#0D000000"); A("Well", "#0F000000"); A("Capsule", "#C7FFFFFF"); A("CapsuleHover", "#F2FFFFFF");
+            A("HoverFill", "#17000000"); A("PressFill", "#26000000"); A("PillHover", "#FFFFFFFF"); A("HoverRing", "#29000000");
             A("GlassStrong", "#FBF6F7FA"); A("ShadowRing", "#0D000000");
             A("Danger", "#D70015"); A("DangerTint", "#1AD70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00");
         }

@@ -611,7 +611,7 @@ public sealed class AccountSync(Account account)
         {
             if (fresher.Count > 250) Mailer.Report(Account, $"{f.Name}: {Math.Min(i + 250, fresher.Count):N0} / {fresher.Count:N0}");
             var batch = fresher.Skip(i).Take(250).ToList();
-            var sums = await f.FetchAsync(batch, new FetchRequest(items), ct);
+            var sums = await f.FetchAsync(batch, new FetchRequest(items, Kinds.Headers), ct);
             var rows = new List<NewMsg>();
             foreach (var s in sums)
             {
@@ -619,7 +619,8 @@ public sealed class AccountSync(Account account)
                 var from = env?.From.Mailboxes.FirstOrDefault();
                 var nm = new NewMsg(s.UniqueId.Id, env?.MessageId ?? "", NewMsg.ThreadKey(env?.MessageId, env?.InReplyTo, s.References?.ToList()),
                     env?.Subject ?? "", from?.Name ?? "", from?.Address ?? "", env is null ? "" : NewMsg.Addrs(env.To), env is null ? "" : NewMsg.Addrs(env.Cc),
-                    env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, FlagsOf(s), s.Size ?? 0, (s.PreviewText ?? "").Trim(), s.Attachments?.Any() == true);
+                    env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, FlagsOf(s), s.Size ?? 0, (s.PreviewText ?? "").Trim(), s.Attachments?.Any() == true,
+                    Kinds.Of(from?.Address ?? "", h => s.Headers?[h]));
                 if (nm.MessageId.Length > 0 && placeholders.Remove(nm.MessageId, out var pid)) { Store.MoveRow(pid, row.Id, nm.Uid); continue; }
                 rows.Add(nm);
             }
@@ -648,6 +649,23 @@ public sealed class AccountSync(Account account)
         if (updates.Count > 0) { Store.SetFlags(updates); Store.Touch(row.Id); Store.Touch(0); }
 
         Store.SetFolderState(row.Id, f.UidValidity, (long)f.HighestModSeq, true);
+
+        // Inbox mail cached before it was sorted into people / newsletters / notifications: a few headers each, newest first.
+        if (row.Role == "inbox")
+        {
+            var unsorted = Store.Query("SELECT uid, id, from_addr FROM messages WHERE folder=$1 AND category=-1 AND uid>0 ORDER BY date DESC LIMIT 2000",
+                r => (Uid: r.GetInt64(0), Id: r.GetInt64(1), From: r.GetString(2)), row.Id);
+            for (int i = 0; i < unsorted.Count; i += 500)
+            {
+                var part = unsorted.Skip(i).Take(500).ToList();
+                var byUid = part.ToDictionary(x => (uint)x.Uid);
+                var heads = await f.FetchAsync(part.Select(x => new UniqueId((uint)x.Uid)).ToList(), new FetchRequest(MessageSummaryItems.UniqueId, Kinds.Headers), ct);
+                Store.SetCategories(heads.Where(h => byUid.ContainsKey(h.UniqueId.Id))
+                    .Select(h => (byUid[h.UniqueId.Id].Id, Kinds.Of(byUid[h.UniqueId.Id].From, n => h.Headers?[n]))).ToList());
+                if (jobs.Reader.Count > 0) { await RunJobs(c, ct); f = await Open(c, row.Path, FolderAccess.ReadOnly, ct); }
+            }
+            if (unsorted.Count > 0) Store.Touch(row.Id);
+        }
 
         if (arrived.Count > 0)
         {

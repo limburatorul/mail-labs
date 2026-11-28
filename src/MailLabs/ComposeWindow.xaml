@@ -20,6 +20,24 @@
         <DockPanel>
             <!-- Bottom bar -->
             <DockPanel DockPanel.Dock="Bottom" Margin="16,10,16,14">
+                <!-- Send, with its arrow: send later, and a reminder when nobody answers. -->
+                <Button x:Name="SendMenuButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="9,7" Margin="2,0,0,0" Click="SendMenu_Click" ToolTip="Send later, remind me">
+                    <TextBlock Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Foreground="White" />
+                    <Button.ContextMenu>
+                        <ContextMenu x:Name="SendMenu">
+                            <MenuItem x:Name="LaterHour" Header="Send in 1 hour" Click="Later_Click" />
+                            <MenuItem x:Name="LaterMorning" Header="Send tomorrow morning" Click="Later_Click" />
+                            <MenuItem x:Name="LaterMonday" Header="Send Monday morning" Click="Later_Click" />
+                            <MenuItem x:Name="LaterPick" Header="Pick a time…" Click="Later_Click" />
+                            <Separator />
+                            <MenuItem Header="Remind me if nobody replies" IsEnabled="False" />
+                            <MenuItem x:Name="WatchOff" Header="Off" IsCheckable="True" IsChecked="True" Click="Watch_Click" Tag="0" />
+                            <MenuItem Header="In 1 day" IsCheckable="True" Click="Watch_Click" Tag="1" />
+                            <MenuItem Header="In 3 days" IsCheckable="True" Click="Watch_Click" Tag="3" />
+                            <MenuItem Header="In a week" IsCheckable="True" Click="Watch_Click" Tag="7" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="18,7" Click="Send_Click" ToolTip="Send (Ctrl+Enter)">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE724;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0" />
@@ -100,6 +118,10 @@
                     <Button Content="&#xE8E5;" Style="{StaticResource Fmt}" ToolTip="Larger text" Tag="bigger" Click="Format_Click" />
                     <Button Content="&#xE8E6;" Style="{StaticResource Fmt}" ToolTip="Smaller text" Tag="smaller" Click="Format_Click" />
                     <Button Content="&#xE9E9;" Style="{StaticResource Fmt}" ToolTip="Clear formatting" Tag="removeFormat" Click="Format_Click" />
+                    <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                    <Button x:Name="TemplatesButton" Content="&#xE8A5;" Style="{StaticResource Fmt}" ToolTip="Insert quick text" Click="Templates_Click">
+                        <Button.ContextMenu><ContextMenu x:Name="TemplatesMenu" /></Button.ContextMenu>
+                    </Button>
                 </StackPanel>
             </StackPanel>
             <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">

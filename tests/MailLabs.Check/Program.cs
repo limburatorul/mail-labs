@@ -158,6 +158,46 @@ File.WriteAllBytes(fake, new byte[1000]);
 bool refused; try { Updater.Verify(fake, rel); refused = false; } catch (IOException) { refused = true; }
 Check(refused && !File.Exists(fake), "a download that doesn't match the checksum is refused and deleted");
 
+// ---- kinds of mail ----
+Check(Kinds.Of("ana@studio.ro", _ => null) == Kinds.People, "a person's mail is People");
+Check(Kinds.Of("news@shop.com", h => h == "List-Unsubscribe" ? "<https://shop.com/u>" : null) == Kinds.Newsletters, "List-Unsubscribe makes a newsletter");
+Check(Kinds.Of("noreply@github.com", h => h == "List-Id" ? "repo" : null) == Kinds.Notifications, "noreply sender is a notification even on a list");
+Check(Kinds.Of("bob@x.com", h => h == "Auto-Submitted" ? "auto-generated" : null) == Kinds.Notifications, "Auto-Submitted is a notification");
+Check(Kinds.Of("bob@x.com", h => h == "Auto-Submitted" ? "no" : null) == Kinds.People, "Auto-Submitted: no is a person");
+
+// ---- tracking pixels ----
+var tracked = "<p>Hi</p><img src=\"https://shop.com/logo.png\" width=\"120\"><img src=\"https://x.list-manage.com/track/open.php?u=1\"><img src=\"https://a.b/c.gif\" width=\"1\" height=\"1\">";
+Check(Html.Trackers(tracked) == 2, "two tracking pixels found, the logo isn't one");
+var clean = Html.WithoutTrackers(tracked);
+Check(clean.Contains("logo.png") && !clean.Contains("list-manage") && !clean.Contains("c.gif"), "trackers removed, the logo kept");
+Check(Html.Trackers("<img src=\"cid:sig\" width=\"1\" height=\"1\">") == 0, "an inline 1px picture isn't a tracker: it reports nothing");
+
+// ---- unsubscribe ----
+var news = Mail("news@shop.com", "Deals", "x");
+news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");
+news.Headers.Add("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+var (web, mailto, oneClick) = Outbox.UnsubscribeOf(news);
+Check(web?.Host == "shop.com" && mailto?.Scheme == "mailto" && oneClick, "List-Unsubscribe read: web, mail, one-click");
+var plain = Mail("news@shop.com", "Deals", "x");
+plain.Headers.Add("List-Unsubscribe", "<http://shop.com/unsub>");
+Check(Outbox.UnsubscribeOf(plain).Web is null, "plain http unsubscribe links aren't followed");
+
+// ---- outbox, snooze, pins, tasks ----
+var qid = Store.Enqueue("A1", Html.Bytes(Mail("me@example.com", "Later", "x")), DateTime.Now.AddMinutes(5), 0, MF.None);
+Check(Store.Due(DateTime.Now).Count == 0 && Store.Due(DateTime.Now.AddMinutes(6)).Any(o => o.Id == qid), "queued message is due only at its time");
+Check(Store.Unqueue(qid) && !Store.Unqueue(qid), "undo takes it back once; a second undo finds it gone");
+var first = Store.List([folder], "", Store.Quick.None)[1];
+Store.Snooze([first.Id], DateTime.Now.AddHours(1));
+Check(Store.List([folder], "", Store.Quick.None).All(m => m.Id != first.Id), "snoozed message leaves the list");
+Check(Store.WakeUp(DateTime.Now).Count == 0 && Store.WakeUp(DateTime.Now.AddHours(2)).Single().Id == first.Id, "it comes back at its time");
+Check(Store.List([folder], "", Store.Quick.None).Any(m => m.Id == first.Id), "and is in the list again");
+Store.SetPinned([first.Id], true);
+Check(Store.List([folder], "", Store.Quick.None)[0].Id == first.Id, "a pinned message is on top");
+var task = new TaskItem { Title = "Call Ana", Due = DateTime.Today.AddHours(9) };
+Store.SaveTask(task);
+task.Done = true; Store.SaveTask(task);
+Check(Store.Tasks().Single(t => t.Id == task.Id) is { Done: true, Title: "Call Ana" }, "task saved and completed");
+
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 try { File.Delete(db); } catch (IOException) { }
 Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} check(s) failed.");

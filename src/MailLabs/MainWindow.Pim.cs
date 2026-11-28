@@ -73,12 +73,12 @@ public partial class MainWindow
         var email = CEmail.Text.Trim();
         if (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@'))
         {
-            MessageBox.Show(this, "That email address doesn't look right.", "Mail Labs");
+            Dialogs.Tell(this, "That email address doesn't look right.");
             return;
         }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
         try { Store.SaveContact(editing); }
-        catch (Microsoft.Data.Sqlite.SqliteException) { MessageBox.Show(this, "Another contact already has this address.", "Mail Labs"); return; }
+        catch (Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, "Another contact already has this address."); return; }
         RefreshContacts();
     }
 
@@ -105,7 +105,7 @@ public partial class MainWindow
         int n = 0;
         foreach (var f in d.FileNames) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) { Store.SaveContact(c); n++; }
         RefreshContacts();
-        MessageBox.Show(this, $"{n} contact(s) imported.", "Mail Labs");
+        Dialogs.Tell(this, n == 1 ? "1 contact imported." : $"{n} contacts imported.");
     }
 
     void ContactsExport_Click(object sender, RoutedEventArgs e)
@@ -202,7 +202,7 @@ public partial class MainWindow
         int n = 0;
         foreach (var f in d.FileNames) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) { Store.SaveEvent(ev); n++; }
         RefreshCalendar();
-        MessageBox.Show(this, $"{n} event(s) imported.", "Mail Labs");
+        Dialogs.Tell(this, n == 1 ? "1 event imported." : $"{n} events imported.");
     }
 
     void IcsExport_Click(object sender, RoutedEventArgs e)
@@ -215,6 +215,7 @@ public partial class MainWindow
     void Remind()
     {
         var now = DateTime.Now;
+        RemindTasks(now);
         foreach (var ev in Store.Events(now, now.AddMinutes(16)))
         {
             if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;

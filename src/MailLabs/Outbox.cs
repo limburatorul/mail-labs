@@ -1,0 +1,119 @@
+using System.IO;
+using System.Net.Http;
+using MailKit;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>
+/// Everything sent goes through here. A message waits in the outbox (in the cache, so it survives a restart) until
+/// its time: a few seconds for Undo, or the time Send later picked. The window ticks this every second.
+/// ponytail: scheduled mail goes out only while Mail Labs runs (it keeps running in the tray); a message due while it
+/// was closed goes at the next start, which is how desktop clients without a server-side outbox all work.
+/// </summary>
+public static class Outbox
+{
+    /// <summary>The queue changed (something added, sent, cancelled).</summary>
+    public static event Action? Changed;
+    /// <summary>A message couldn't be sent: (subject, why). It stays queued and is tried again in two minutes.</summary>
+    public static event Action<string, string>? Failed;
+    static bool busy;
+
+    public static long Queue(Account a, MimeMessage m, DateTime at, Msg? original, MF originalFlag, int watchDays)
+    {
+        var id = Store.Enqueue(a.Id, Html.Bytes(m), at, original?.Id ?? 0, originalFlag);
+        if (watchDays > 0 && m.MessageId is { } mid)
+            Store.Watch(mid, a.Id, m.Subject ?? "", string.Join(", ", m.To.Mailboxes.Select(x => x.Name is { Length: > 0 } n ? n : x.Address)), at.AddDays(watchDays));
+        Changed?.Invoke();
+        return id;
+    }
+
+    /// <summary>Takes it back. False when it is already on its way.</summary>
+    public static bool Cancel(long id)
+    {
+        bool ok = Store.Unqueue(id);
+        if (ok) Changed?.Invoke();
+        return ok;
+    }
+
+    public static async Task Tick()
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            foreach (var o in Store.Due(DateTime.Now))
+            {
+                if (!Store.Unqueue(o.Id)) continue;   // undone at the last moment
+                Changed?.Invoke();
+                var mime = Html.Parse(o.Raw);
+                var acc = Mailer.S.Accounts.FirstOrDefault(x => x.Id == o.Account);
+                if (acc is null) continue;   // the account was removed meanwhile
+                try
+                {
+                    await Mailer.Send(acc, mime);
+                    if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
+                }
+                catch (Exception e) when (e is IOException or ProtocolException or CommandException or MailKit.Security.AuthenticationException
+                                              or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or ServiceNotConnectedException)
+                {
+                    var again = Store.Enqueue(o.Account, o.Raw, DateTime.Now.AddMinutes(2), o.Original, o.OriginalFlag);
+                    Store.Retry(again, e.Message, DateTime.Now.AddMinutes(2));
+                    Failed?.Invoke(mime.Subject ?? "", e.Message);
+                    Changed?.Invoke();
+                }
+            }
+        }
+        finally { busy = false; }
+    }
+
+    // ---------- unsubscribe ----------
+
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
+
+    /// <summary>What List-Unsubscribe offers: a web address, a mail address, and whether the web one takes a one-click POST (RFC 8058).</summary>
+    public static (Uri? Web, Uri? Mail, bool OneClick) UnsubscribeOf(MimeMessage m)
+    {
+        Uri? web = null, mail = null;
+        foreach (var part in (m.Headers["List-Unsubscribe"] ?? "").Split(','))
+        {
+            var t = part.Trim().TrimStart('<').TrimEnd('>').Trim();
+            if (!Uri.TryCreate(t, UriKind.Absolute, out var u)) continue;
+            if (u.Scheme == "https" && web is null) web = u;
+            else if (u.Scheme == "mailto" && mail is null) mail = u;
+        }
+        bool oneClick = web is not null && (m.Headers["List-Unsubscribe-Post"] ?? "").Contains("List-Unsubscribe=One-Click", StringComparison.OrdinalIgnoreCase);
+        return (web, mail, oneClick);
+    }
+
+    /// <summary>Unsubscribes the quiet way when the sender allows it; otherwise says what is left to do. Returns a sentence for the user.</summary>
+    public static async Task<string> Unsubscribe(Account a, MimeMessage m)
+    {
+        var (web, mail, oneClick) = UnsubscribeOf(m);
+        if (oneClick)
+        {
+            try
+            {
+                using var body = new FormUrlEncodedContent([new("List-Unsubscribe", "One-Click")]);
+                using var r = await http.PostAsync(web, body);
+                if (r.IsSuccessStatusCode) return "Unsubscribed.";
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // fall through to the other ways
+        }
+        if (mail is not null)
+        {
+            var q = System.Web.HttpUtility.ParseQueryString(mail.Query);
+            var msg = new MimeMessage { Subject = q["subject"] ?? "unsubscribe", Body = new TextPart("plain") { Text = q["body"] ?? "unsubscribe" } };
+            msg.From.Add(new MailboxAddress(a.DisplayName, a.Email));
+            msg.To.Add(MailboxAddress.Parse(Uri.UnescapeDataString(mail.AbsolutePath)));
+            Queue(a, msg, DateTime.Now, null, MF.None, 0);
+            return "Unsubscribe request sent.";
+        }
+        if (web is not null)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(web.AbsoluteUri) { UseShellExecute = true });
+            return "Finish on the page that opened in your browser.";
+        }
+        return "This sender doesn't offer a way to unsubscribe.";
+    }
+}

@@ -28,8 +28,13 @@ public partial class ComposeWindow : Window
     bool sent, changed;
     TextBox? suggestFor;
 
-    public ComposeWindow(Settings settings, Account account, ComposeMode mode, Msg? orig, MimeMessage? om, string? to)
+    /// <summary>What sending marks on the message answered: replied, forwarded, or nothing.</summary>
+    readonly MF answerFlag;
+    int watchDays;
+
+    public ComposeWindow(Settings settings, Account account, ComposeMode mode, Msg? orig, MimeMessage? om, string? to, MF? answerFlag = null)
     {
+        this.answerFlag = answerFlag ?? (orig is null ? MF.None : mode is ComposeMode.Reply or ComposeMode.ReplyAll ? MF.Answered : mode == ComposeMode.Forward ? MF.Forwarded : MF.None);
         s = settings;
         this.mode = mode;
         this.orig = orig;
@@ -181,27 +186,68 @@ public partial class ComposeWindow : Window
         return m;
     }
 
-    async void Send_Click(object sender, RoutedEventArgs e)
+    async void Send_Click(object sender, RoutedEventArgs e) => await Send(DateTime.Now.AddSeconds(s.UndoSeconds));
+
+    /// <summary>Into the outbox: it goes after the Undo seconds, or at the time picked. The window closes at once.</summary>
+    async Task Send(DateTime at)
     {
         if (await Build(forSending: true) is not { } m || Account is not { } a) return;
-        if (string.IsNullOrEmpty(m.Subject) && MessageBox.Show(this, "Send without a subject?", "Mail Labs", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
-        SendButton.IsEnabled = false;
-        Status.Text = "Sending…";
-        try
+        if (string.IsNullOrEmpty(m.Subject) && !Dialogs.Confirm(this, "Send without a subject?", "Send")) return;
+        var id = Outbox.Queue(a, m, at, orig, answerFlag, watchDays);
+        sent = true;
+        RemoveOldDrafts(includeOriginal: true);
+        (Application.Current.MainWindow as MainWindow)?.Queued(id, a, m, orig, answerFlag, at);
+        Close();
+    }
+
+    void SendMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var b = (Button)sender;
+        b.ContextMenu.PlacementTarget = b;
+        b.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        b.ContextMenu.IsOpen = true;
+    }
+
+    async void Later_Click(object sender, RoutedEventArgs e)
+    {
+        var now = DateTime.Now;
+        DateTime? at = sender == LaterHour ? now.AddHours(1)
+            : sender == LaterMorning ? now.Date.AddDays(1).AddHours(8)
+            : sender == LaterMonday ? now.Date.AddDays(((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7 is 0 ? 7 : ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7).AddHours(8)
+            : Dialogs.PickTime(this, "Send later", now.AddHours(1));
+        if (at is { } when && when > now) await Send(when);
+    }
+
+    void Watch_Click(object sender, RoutedEventArgs e)
+    {
+        var item = (MenuItem)sender;
+        watchDays = int.Parse((string)item.Tag);
+        foreach (var m in SendMenu.Items.OfType<MenuItem>().Where(m => m.IsCheckable)) m.IsChecked = m == item;
+        Status.Text = watchDays > 0 ? $"You'll be reminded if nobody replies in {(watchDays == 1 ? "a day" : watchDays == 7 ? "a week" : watchDays + " days")}." : "";
+    }
+
+    void Templates_Click(object sender, RoutedEventArgs e)
+    {
+        TemplatesMenu.Items.Clear();
+        foreach (var t in s.Templates)
         {
-            await Mailer.Send(a, m);
-            sent = true;
-            if (orig is not null && mode is ComposeMode.Reply or ComposeMode.ReplyAll) Mailer.SetFlag([orig], MF.Answered, true);
-            if (orig is not null && mode == ComposeMode.Forward) Mailer.SetFlag([orig], MF.Forwarded, true);
-            RemoveOldDrafts(includeOriginal: true);
-            Close();
+            var item = new MenuItem { Header = t.Name };
+            item.Click += async (_, _) =>
+            {
+                if (Editor.CoreWebView2 is not { } w) return;
+                var html = string.Join("<br>", Html.Encode(t.Text).Split('\n').Select(l => l.TrimEnd('\r')));
+                Editor.Focus();
+                await w.ExecuteScriptAsync("document.getElementById('ed').focus();document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(html) + ")");
+                changed = true;
+            };
+            TemplatesMenu.Items.Add(item);
         }
-        catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or MailKit.CommandException or MailKit.Security.AuthenticationException
-                                       or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or MailKit.ServiceNotConnectedException)
-        {
-            Status.Text = "Not sent: " + ex.Message;
-            SendButton.IsEnabled = true;
-        }
+        if (TemplatesMenu.Items.Count > 0) TemplatesMenu.Items.Add(new Separator());
+        var manage = new MenuItem { Header = "Manage quick text…" };
+        manage.Click += (_, _) => new SettingsWindow(s, tab: "Quick text") { Owner = this }.ShowDialog();
+        TemplatesMenu.Items.Add(manage);
+        TemplatesButton.ContextMenu.PlacementTarget = TemplatesButton;
+        TemplatesButton.ContextMenu.IsOpen = true;
     }
 
     void RemoveOldDrafts(bool includeOriginal)
@@ -226,9 +272,9 @@ public partial class ComposeWindow : Window
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (sent || !(changed || Subject.Text.Length > 0 && mode == ComposeMode.New)) return;
-        var r = MessageBox.Show(this, "Save this message as a draft?", "Mail Labs", MessageBoxButton.YesNoCancel);
-        if (r == MessageBoxResult.Cancel) { e.Cancel = true; return; }
-        if (r == MessageBoxResult.Yes)
+        var r = Dialogs.Ask(this, "Keep this message as a draft?", ["Save draft", "Discard", "Keep writing"]);
+        if (r is 2 or -1) { e.Cancel = true; return; }
+        if (r == 0)
         {
             e.Cancel = true;
             if (await SaveDraft()) { sent = true; Close(); }

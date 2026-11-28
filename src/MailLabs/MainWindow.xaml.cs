@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         BuildFolders();
         InitPim();
         InitUpdates();
+        InitExtras();
         if (s.Accounts.Count == 0) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);
     }
 
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
     {
         var rows = Store.Folders();
         var counts = Store.UnreadCounts();
-        folderSignature = string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title));
+        folderSignature = Signature(rows);
         (string AccountId, string Path, long Id)? keep = folder is null ? null : (folder.AccountId, folder.Path, folder.Id);
         roots.Clear();
         if (s.Accounts.Count > 1)
@@ -79,6 +80,10 @@ public partial class MainWindow : Window
             roots.Add(new FolderNode { Id = AllUnread, Name = "Unread", Role = "all" });
             roots.Add(new FolderNode { Id = AllStarred, Name = "Starred", Role = "flagged" });
         }
+        var (scheduled, snoozed, waiting) = VirtualPresence();
+        if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = "Scheduled", Role = "scheduled" });
+        if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = "Snoozed", Role = "snoozed" });
+        if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = "Awaiting reply", Role = "waiting" });
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
@@ -158,7 +163,7 @@ public partial class MainWindow : Window
     void RefreshFolders()
     {
         var rows = Store.Folders();
-        var sig = string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title));
+        var sig = Signature(rows);
         if (sig != folderSignature) { BuildFolders(); return; }
         var counts = Store.UnreadCounts();
         foreach (var n in All(roots).Where(n => n.Id > 0)) n.Unread = counts.GetValueOrDefault(n.Id);
@@ -168,6 +173,9 @@ public partial class MainWindow : Window
         if (tray is not null) tray.Text = total > 0 ? $"Mail Labs ({total} unread)" : "Mail Labs";
         Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
     }
+
+    string Signature(List<Store.FolderRow> rows) =>
+        string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence();
 
     void ShowStatus(string accountId, string text, bool error)
     {
@@ -195,6 +203,7 @@ public partial class MainWindow : Window
         folder = n;
         ListTitle.Text = n.IsAccount ? n.Name + " · Inbox" : n.Name;
         GroupToggle.IsChecked = Grouped;
+        UpdateKinds();
         Reload();
     }
 
@@ -209,11 +218,21 @@ public partial class MainWindow : Window
     {
         var version = ++listVersion;
         var search = Search.Text.Trim();
+        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting)
+        {
+            var id = folder.Id;
+            var v = await Task.Run(() => VirtualList(id));
+            if (version != listVersion) return;
+            ListCount.Text = v.Count > 0 ? v.Count.ToString("N0") : "";
+            SetList(v, keep ? Messages.SelectedItem as Msg : null);
+            return;
+        }
         var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
         if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
+        var k = kind;
         var quick = Quick;
         bool conversations = Grouped;
-        var list = await Task.Run(() => conversations ? Group(Store.List(folders, search, quick)) : Store.List(folders, search, quick));
+        var list = await Task.Run(() => conversations ? Group(Store.List(folders, search, quick, k)) : Store.List(folders, search, quick, k));
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
         if (keep && Messages.ItemsSource is List<Msg> old)
@@ -370,7 +389,7 @@ public partial class MainWindow : Window
         if (currentMime is null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not found", ""); return; }
         if (uri.AbsolutePath == "/view")
         {
-            var html = Html.ReaderPage(currentMime);
+            var html = Html.ReaderPage(currentMime, remoteAllowed);
             e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.Csp(remoteAllowed)}\r\nReferrer-Policy: no-referrer");
             return;
@@ -430,6 +449,11 @@ public partial class MainWindow : Window
         else ConversationBox.Visibility = Visibility.Collapsed;
 
         MimeMessage? mime;
+        if (m.OutboxId > 0)
+        {
+            if (Store.Outgoing(m.OutboxId) is { } o) Render(m, Html.Parse(o.Raw));
+            return;
+        }
         try { mime = await Mailer.LoadBody(m); }
         catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or MailKit.CommandException or OperationCanceledException)
         { mime = null; }
@@ -451,6 +475,13 @@ public partial class MainWindow : Window
         remoteAllowed = !inSpam && hasRemote && Trusted(m.FromAddr);
         RemoteBanner.Visibility = hasRemote && !remoteAllowed && !inSpam ? Visibility.Visible : Visibility.Collapsed;
         TrustButton.Content = $"Always from {m.FromAddr}";
+        var (web, mail, _) = Outbox.UnsubscribeOf(mime);
+        UnsubButton.Content = "Unsubscribe";
+        UnsubButton.IsEnabled = true;
+        UnsubButton.Visibility = (web ?? mail) is not null && !inSpam && m.OutboxId == 0 ? Visibility.Visible : Visibility.Collapsed;
+        int trackers = mime.HtmlBody is { } body ? Html.Trackers(body) : 0;
+        TrackerNote.Text = trackers == 1 ? "Tracking pixel blocked" : $"{trackers} tracking pixels blocked";
+        TrackerNote.Visibility = trackers > 0 ? Visibility.Visible : Visibility.Collapsed;
         Attachments.ItemsSource = mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
 
         var cal = mime.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") || (p.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
@@ -590,7 +621,17 @@ public partial class MainWindow : Window
     void Messages_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (current is null || (e.OriginalSource as FrameworkElement)?.DataContext is not Msg) return;
-        if (Store.Folder(current.Folder)?.Role == "drafts") Compose(ComposeMode.Draft);
+        if (current.OutboxId > 0) EditScheduled(current);
+        else if (Store.Folder(current.Folder)?.Role == "drafts") Compose(ComposeMode.Draft);
+    }
+
+    /// <summary>A scheduled message comes out of the queue and opens to be changed; sending puts it back.</summary>
+    void EditScheduled(Msg m)
+    {
+        if (Store.Outgoing(m.OutboxId) is not { } o || s.Accounts.FirstOrDefault(a => a.Id == o.Account) is not { } acc) return;
+        if (!Outbox.Cancel(o.Id)) return;
+        Remove([m]);
+        OpenAgain(acc, Html.Parse(o.Raw), o.Original > 0 ? Store.Message(o.Original) : null, o.OriginalFlag);
     }
 
     public void OpenMailto(string mailto)
@@ -629,9 +670,17 @@ public partial class MainWindow : Window
     {
         var sel = Selected();
         if (sel.Count == 0) return;
+        var queued = sel.Where(m => m.OutboxId > 0).ToList();
+        if (queued.Count > 0)
+        {
+            foreach (var m in queued) Outbox.Cancel(m.OutboxId);
+            Remove(queued);
+            sel = sel.Except(queued).ToList();
+            if (sel.Count == 0) return;
+        }
         bool permanent = sel.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null));
-        if (permanent && MessageBox.Show(this, sel.Count == 1 ? "Delete this message for good? It can't be undone." : $"Delete these {sel.Count} messages for good? It can't be undone.",
-                "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (permanent && !Dialogs.Confirm(this, sel.Count == 1 ? "Delete this message for good? It can't be undone." : $"Delete these {sel.Count} messages for good? It can't be undone.",
+                "Delete", danger: true)) return;
         Remove(sel);
         Mailer.Delete(sel);
     }
@@ -697,6 +746,21 @@ public partial class MainWindow : Window
             item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
             TagMenu.Items.Add(item);
         }
+        SnoozeMenu_Opening(SnoozeMenu, sel);
+        PinMenu.Header = sel.All(m => m.Pinned) ? "Unpin" : "Pin to top";
+        EditScheduledMenu.Visibility = sel[0].OutboxId > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StopWaitingMenu.Visibility = folder?.Id == Waiting ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Pin_Click(object sender, RoutedEventArgs e) => TogglePin(Selected());
+    void EditScheduled_Click(object sender, RoutedEventArgs e) { if (Selected().FirstOrDefault() is { OutboxId: > 0 } m) EditScheduled(m); }
+
+    void StopWaiting_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        foreach (var m in sel) Store.Unwatch(m.MessageId);
+        Remove(sel);
+        RefreshFolders();
     }
 
     void SaveEml_Click(object sender, RoutedEventArgs e)
@@ -771,7 +835,7 @@ public partial class MainWindow : Window
         if (Store.Folder(folderId) is not { } row || s.Accounts.FirstOrDefault(a => a.Id == row.Account) is not { } acc) return;
         if (acc.Kind == "imap")
         {
-            MessageBox.Show(this, "Mail is imported into local folders (a Local Folders account or a POP account). Drag messages to a server folder afterwards.", "Mail Labs");
+            Dialogs.Tell(this, "Mail is imported into local folders (a Local Folders account or a POP account). Drag messages to a server folder afterwards.");
             return;
         }
         int n = await Task.Run(() =>
@@ -786,7 +850,7 @@ public partial class MainWindow : Window
     async void EmptyFolder_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null) return;
-        if (MessageBox.Show(this, $"Delete everything in {menuFolder.Name} for good? It can't be undone.", "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (!Dialogs.Confirm(this, $"Delete everything in {menuFolder.Name} for good? It can't be undone.", "Empty", danger: true)) return;
         var id = menuFolder.Id;
         var list = await Task.Run(() => Store.List([id], "", Store.Quick.None));
         Mailer.Delete(list, permanent: true);
@@ -841,6 +905,8 @@ public partial class MainWindow : Window
         MailView.Visibility = RailMail.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ContactsView.Visibility = RailContacts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         CalendarView.Visibility = RailCalendar.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        TasksView.Visibility = RailTasks.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (RailTasks.IsChecked == true) RefreshTasks();
         if (RailContacts.IsChecked == true) RefreshContacts();
         if (RailCalendar.IsChecked == true) RefreshCalendar();
     }
@@ -861,6 +927,7 @@ public partial class MainWindow : Window
                 case Key.D1: RailMail.IsChecked = true; break;
                 case Key.D2: RailContacts.IsChecked = true; break;
                 case Key.D3: RailCalendar.IsChecked = true; break;
+                case Key.D4: RailTasks.IsChecked = true; break;
                 default: return;
             }
             e.Handled = true;
@@ -877,6 +944,8 @@ public partial class MainWindow : Window
             case Key.J when shift: NotSpam_Click(this, e); break;
             case Key.J: Spam_Click(this, e); break;
             case Key.A: Archive_Click(this, e); break;
+            case Key.P: Pin_Click(this, e); break;
+            case Key.Enter when current is { OutboxId: > 0 }: EditScheduled(current); break;
             case Key.Enter when current is not null: Compose(Store.Folder(current.Folder)?.Role == "drafts" ? ComposeMode.Draft : ComposeMode.Reply); break;
             default: return;
         }

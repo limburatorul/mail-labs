@@ -15,6 +15,22 @@ A mail client for Windows (WPF, the same "macOS 27" look as Event Labs and Cron 
 - Thunderbird-style keyboard: Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+L, Del, M, S, J / Shift+J, A, Enter, Ctrl+K, F5.
 - Notification-area icon with new-mail notifications; can be the default mail app (mailto: links).
 
+**Sending and following up**
+- Undo send: a message waits 10 seconds (5 to 30, or off) with an Undo capsule; Undo opens it again as it was.
+- Send later from the arrow next to Send (in an hour, tomorrow morning, Monday morning, any time). Scheduled mail is listed under Scheduled, where it can be opened, changed or cancelled. It goes out while Mail Labs runs (it stays in the notification area); anything due while it was closed goes at the next start.
+- Remind me if nobody replies (1 day, 3 days, a week): a notification when no answer came, and an Awaiting reply list.
+- Quick text: snippets inserted from the compose toolbar, managed in Settings.
+
+**Inbox tools**
+- Snooze (Later today, Tomorrow, This weekend, Next week, any time): the message leaves the list and comes back unread at that time.
+- Pin to top (P). Quick actions on hover: archive, snooze, read/unread, pin, delete.
+- One-click unsubscribe (RFC 8058) when the sender allows it, otherwise by mail or on their page.
+- Tracking pixels stay blocked even when a sender's images are allowed, and the message says so.
+- Optional inbox categories: People, Newsletters, Notifications (Settings > General).
+- Conversations grouped per folder, with a compact conversation bar.
+
+**Tasks**: a task list with due dates and reminders; a task can be made from a message.
+
 **Filters and spam**
 - Filters like Thunderbird's: conditions (from, to, cc, subject, body, anywhere, attachments, size; contains, is, begins/ends with, regex…), all/any, actions (move, copy, mark read, star, tag, spam, delete, stop). They run on new mail, or on a folder on demand.
 - Adaptive spam filter (Bayesian, Robinson–Fisher, like Thunderbird's): learns from Spam / Not spam.

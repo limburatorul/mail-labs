@@ -31,6 +31,51 @@ public static class Dialogs
         return p;
     }
 
+    /// <summary>
+    /// A question in the app's own style: a rounded card with a soft shadow over the window, in the theme's colours.
+    /// Buttons read left to right as given; the first one is the answer the question leads to (blue, or red when
+    /// <paramref name="danger"/>) and takes Enter. Returns the index of the button pressed; -1 for Esc.
+    /// </summary>
+    public static int Ask(Window owner, string text, string[] buttons, bool danger = false)
+    {
+        var w = new Window
+        {
+            Owner = owner, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13.5,
+        };
+        int result = -1;
+        var card = new Grid { Margin = new Thickness(40, 24, 40, 56), MaxWidth = 440, MinWidth = 320 };   // room around it for the shadow
+        var glass = new Border { CornerRadius = new CornerRadius(18), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Ambient2") };
+        glass.SetResourceReference(Border.BackgroundProperty, "GlassStrong");
+        var ring = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Contact2") };
+        ring.SetResourceReference(Border.BorderBrushProperty, "ShadowRing");
+        var body = new StackPanel { Margin = new Thickness(24, 22, 20, 18) };
+        var message = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
+        message.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
+        body.Children.Add(message);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
+        // Shown right to left so the leading answer sits at the right edge, where the eye ends.
+        for (int i = buttons.Length - 1; i >= 0; i--)
+        {
+            int index = i;
+            var b = new Button { Content = buttons[i], Margin = new Thickness(8, 0, 0, 0), MinWidth = 76 };
+            b.Style = (Style)Application.Current.FindResource(i == 0 ? (danger ? "DangerFill" : "PrimaryPill") : "Pill");
+            if (i == 0) b.IsDefault = true;
+            b.Click += (_, _) => { result = index; w.Close(); };
+            row.Children.Add(b);
+        }
+        body.Children.Add(row);
+        card.Children.Add(glass); card.Children.Add(ring); card.Children.Add(body);
+        w.Content = card;
+        w.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
+        w.ShowDialog();
+        return result;
+    }
+
+    public static bool Confirm(Window owner, string text, string yes, bool danger = false) => Ask(owner, text, [yes, "Cancel"], danger) == 0;
+    public static void Tell(Window owner, string text) => Ask(owner, text, ["OK"]);
+
     public static Button Pill(string text, bool primary = false) => new() { Content = text, Style = (Style)Application.Current.FindResource(primary ? "PrimaryPill" : "Pill") };
 
     public static string? Input(Window owner, string title, string label, string value = "", bool password = false)
@@ -58,6 +103,76 @@ public static class Dialogs
         var w = Frame(owner, title, 900, box);
         w.ResizeMode = ResizeMode.CanResize;
         w.ShowDialog();
+    }
+
+    /// <summary>A day and a time (send later, snooze until). Null when cancelled.</summary>
+    public static DateTime? PickTime(Window owner, string title, DateTime initial)
+    {
+        var p = new StackPanel();
+        var date = new DatePicker { SelectedDate = initial.Date, DisplayDateStart = DateTime.Today };
+        var time = new TextBox { Text = initial.ToString("t", CultureInfo.CurrentCulture), Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+        var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(Label("Day")); p.Children.Add(date);
+        var tl = Label("Time"); tl.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(tl); p.Children.Add(time);
+        p.Children.Add(error);
+        var ok = Pill("OK", true); ok.IsDefault = true;
+        var cancel = Pill("Cancel"); cancel.IsCancel = true;
+        p.Children.Add(Buttons(cancel, ok));
+        var w = Frame(owner, title, 340, p);
+        DateTime? result = null;
+        ok.Click += (_, _) =>
+        {
+            if (!DateTime.TryParse(time.Text, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var t)) { error.Text = "Write the time like " + DateTime.Now.ToString("t", CultureInfo.CurrentCulture) + "."; return; }
+            var when = (date.SelectedDate ?? DateTime.Today) + t.TimeOfDay;
+            if (when <= DateTime.Now) { error.Text = "Pick a time that hasn't passed."; return; }
+            result = when;
+            w.Close();
+        };
+        w.Loaded += (_, _) => time.Focus();
+        w.ShowDialog();
+        return result;
+    }
+
+    /// <summary>Edits a task. True: saved. False: cancelled. Null: Delete pressed.</summary>
+    public static bool? EditTask(Window owner, TaskItem t)
+    {
+        var p = new StackPanel();
+        var title = new TextBox { Text = t.Title };
+        var hasDue = new CheckBox { Content = "Due", IsChecked = t.Due is not null, Margin = new Thickness(0, 12, 0, 6) };
+        var date = new DatePicker { SelectedDate = (t.Due ?? DateTime.Today.AddDays(1)).Date };
+        var time = new TextBox { Text = (t.Due ?? DateTime.Today.AddDays(1).AddHours(9)).ToString("t", CultureInfo.CurrentCulture), Width = 110, Margin = new Thickness(8, 0, 0, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(date); row.Children.Add(time);
+        row.IsEnabled = hasDue.IsChecked == true;
+        hasDue.Checked += (_, _) => row.IsEnabled = true;
+        hasDue.Unchecked += (_, _) => row.IsEnabled = false;
+        var notes = new TextBox { Text = t.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80 };
+        var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(Label("Task")); p.Children.Add(title); p.Children.Add(hasDue); p.Children.Add(row);
+        var nl = Label("Notes"); nl.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(nl); p.Children.Add(notes); p.Children.Add(error);
+        var ok = Pill("Save", true); ok.IsDefault = true;
+        var cancel = Pill("Cancel"); cancel.IsCancel = true;
+        var del = new Button { Content = "Delete", Style = (Style)Application.Current.FindResource("DangerPill"), Visibility = t.Id > 0 ? Visibility.Visible : Visibility.Collapsed };
+        p.Children.Add(Buttons(del, cancel, ok));
+        var w = Frame(owner, t.Id > 0 ? "Task" : "New task", 420, p);
+        bool? result = false;
+        del.Click += (_, _) => { result = null; w.Close(); };
+        ok.Click += (_, _) =>
+        {
+            if (title.Text.Trim().Length == 0) { error.Text = "Give it a name."; return; }
+            if (hasDue.IsChecked == true)
+            {
+                if (!DateTime.TryParse(time.Text, CultureInfo.CurrentCulture, DateTimeStyles.NoCurrentDateDefault, out var tm)) { error.Text = "Write the time like " + DateTime.Now.ToString("t", CultureInfo.CurrentCulture) + "."; return; }
+                t.Due = (date.SelectedDate ?? DateTime.Today) + tm.TimeOfDay;
+            }
+            else t.Due = null;
+            t.Title = title.Text.Trim(); t.Notes = notes.Text;
+            result = true;
+            w.Close();
+        };
+        w.Loaded += (_, _) => title.Focus();
+        w.ShowDialog();
+        return result;
     }
 
     /// <summary>Edits an event. True: saved. False: cancelled. Null: Delete pressed.</summary>
