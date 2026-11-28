@@ -1,7 +1,7 @@
 # Maintainer: Protagonist Labs
 # Arch, CachyOS, Manjaro, EndeavourOS. The app is the prebuilt, self-contained build from the GitHub release.
 pkgname=mail-labs-bin
-pkgver=0.11.1
+pkgver=0.12.0
 pkgrel=1
 pkgdesc="Mail, contacts and calendar: IMAP/POP/SMTP, filters, adaptive spam filter, import from Thunderbird"
 arch=('x86_64')
