@@ -58,6 +58,8 @@ public sealed class Settings
     /// <summary>Senders (addresses or @domains) whose remote images load without asking.</summary>
     public List<string> TrustedSenders { get; set; } = [];
     public bool CloseToTray { get; set; } = true;
+    /// <summary>Folders (and unified views) shown one message per row; everywhere else the list groups conversations.</summary>
+    public List<string> FlatFolders { get; set; } = [];
     /// <summary>One of Theme.All's keys; "system" follows Windows' light or dark.</summary>
     public string Theme { get; set; } = "system";
     public bool SpamFilter { get; set; } = true;
@@ -121,8 +123,14 @@ public sealed class Msg : Notify
     string tags = "";
     public string Tags { get => tags; set { tags = value; Raise(); Raise(nameof(TagList)); } }
 
-    public bool Unread => !flags.HasFlag(MF.Seen);
-    public bool Flagged => flags.HasFlag(MF.Flagged);
+    /// <summary>With conversations on, the list shows one row per conversation: its messages here, newest first (this one too).</summary>
+    public List<Msg>? Members { get; set; }
+    public int Count => Members?.Count ?? 1;
+    public string CountText => Count > 1 ? Count.ToString(CultureInfo.CurrentCulture) : "";
+    public bool Unread => Members?.Any(x => !x.flags.HasFlag(MF.Seen)) ?? !flags.HasFlag(MF.Seen);
+    public bool Flagged => Members?.Any(x => x.flags.HasFlag(MF.Flagged)) ?? flags.HasFlag(MF.Flagged);
+    public bool Clip => Members?.Any(x => x.HasAttachments) ?? HasAttachments;
+    public void Refresh() => RaiseAll();
     public bool Answered => flags.HasFlag(MF.Answered);
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
     public string ShownSubject => Subject.Length > 0 ? Subject : "(no subject)";
@@ -250,6 +258,14 @@ public sealed class TagBrush : System.Windows.Data.IValueConverter
     public static readonly TagBrush Instance = new();
     public object Convert(object value, Type t, object p, CultureInfo c) =>
         new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(Tags.Color(value as string ?? "")));
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>Visible when the value is there (the conversation count badge).</summary>
+public sealed class NotNull : System.Windows.Data.IValueConverter
+{
+    public static readonly NotNull Instance = new();
+    public object Convert(object? value, Type t, object p, CultureInfo c) => value is null ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 

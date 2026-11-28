@@ -71,10 +71,28 @@
             </Setter>
         </Style>
 
+        <!-- A view mode, not a filter: stays a quiet capsule, the icon turns accent when on. -->
+        <Style x:Key="ModeChip" TargetType="ToggleButton" BasedOn="{StaticResource Chip}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentText}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MsgItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="Margin" Value="0,1" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource Text0}" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -264,6 +282,8 @@
                         <TextBlock x:Name="ListTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
                         <TextBlock x:Name="ListCount" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,2,0,0" />
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <ToggleButton x:Name="GroupToggle" Content="&#xE8BD;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeChip}" Click="Group_Click" IsChecked="True"
+                                          ToolTip="Group by conversation in this folder" />
                             <ToggleButton x:Name="QuickUnread" Content="Unread" Style="{StaticResource Chip}" Click="Quick_Click" />
                             <ToggleButton x:Name="QuickFlagged" Content="&#xE734;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Click="Quick_Click" ToolTip="Starred" />
                             <ToggleButton x:Name="QuickAttach" Content="&#xE723;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Margin="0" Click="Quick_Click" ToolTip="With attachments" />
@@ -311,14 +331,20 @@
                                         </Grid.RowDefinitions>
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                  Visibility="{Binding Unread, Converter={StaticResource BoolVis}}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Sender}" Style="{StaticResource Weighted}" FontSize="13.5" />
+                                        <DockPanel Grid.Column="1">
+                                            <Border DockPanel.Dock="Right" CornerRadius="7" Background="{DynamicResource Well}" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding Members, Converter={x:Static local:NotNull.Instance}}">
+                                                <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Sender}" Style="{StaticResource Weighted}" FontSize="13.5" />
+                                        </DockPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShownSubject}" Style="{StaticResource Weighted}" Margin="0,1,0,0" />
                                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
                                             <TextBlock Text="&#xE97A;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="Replied"
                                                        Visibility="{Binding Answered, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="6,0,0,0"
-                                                       Visibility="{Binding HasAttachments, Converter={StaticResource BoolVis}}" />
+                                                       Visibility="{Binding Clip, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="#E08A00" Margin="6,0,0,0"
                                                        Visibility="{Binding Flagged, Converter={StaticResource BoolVis}}" />
                                         </StackPanel>
@@ -392,27 +418,50 @@
                                     <TextBlock x:Name="RTo" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" />
                                 </StackPanel>
                             </DockPanel>
-                            <!-- Earlier and later messages of the same conversation. -->
-                            <ItemsControl x:Name="Conversation" Margin="0,10,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type local:Msg}">
-                                        <Button Style="{x:Null}" Cursor="Hand" Click="ConversationItem_Click" Tag="{Binding}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource Well}" Padding="10,5" Margin="0,0,0,4"><ContentPresenter /></Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                            <DockPanel>
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" />
-                                                <TextBlock TextTrimming="CharacterEllipsis" FontSize="12"><Run Text="{Binding Sender, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Preview, Mode=OneWay}" Foreground="{DynamicResource Text2}" /></TextBlock>
-                                            </DockPanel>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <!-- The conversation: one quiet bar; opened, a short list that scrolls, so the message keeps its room. -->
+                            <Border x:Name="ConversationBox" CornerRadius="10" Background="{DynamicResource Well}" Margin="0,12,0,0" Visibility="Collapsed">
+                                <StackPanel>
+                                    <Button Click="ConversationToggle_Click" Cursor="Hand" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" FocusVisualStyle="{StaticResource FocusRing}">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Bd" CornerRadius="10" Background="Transparent" Padding="12,7"><ContentPresenter /></Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <DockPanel>
+                                            <TextBlock x:Name="ConversationChevron" DockPanel.Dock="Right" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Foreground="{DynamicResource Text2}" Margin="10,0,0,0" />
+                                            <TextBlock x:Name="ConversationWhere" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" />
+                                            <TextBlock Text="&#xE8BD;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Text2}" Margin="0,0,10,0" />
+                                            <TextBlock x:Name="ConversationTitle" FontSize="12.5" Foreground="{DynamicResource Text1}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Button>
+                                    <ListBox x:Name="Conversation" MaxHeight="210" BorderThickness="0" Background="Transparent" Margin="4,0,4,4" Visibility="Collapsed"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" SelectionChanged="Conversation_SelectionChanged">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource MsgItem}">
+                                                <Setter Property="Padding" Value="8,4" />
+                                                <Setter Property="Margin" Value="0" />
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type local:Msg}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="140" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Sender}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="11.5" Foreground="{DynamicResource Text2}" Margin="10,0,0,0" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Border>
                             <!-- Banners -->
                             <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>

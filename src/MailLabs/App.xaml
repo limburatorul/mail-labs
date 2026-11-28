@@ -324,6 +324,8 @@
 
             <!-- Sidebar rows: hover darkens, selection is tinted with the accent and written in it. -->
             <Style x:Key="SidebarItem" TargetType="ListBoxItem">
+                <!-- Set here, not inherited: Fluent's list colours don't follow a theme switched while the app runs. -->
+                <Setter Property="Foreground" Value="{DynamicResource Text0}" />
                 <Setter Property="Padding" Value="10,8" />
                 <Setter Property="Margin" Value="0,1" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />

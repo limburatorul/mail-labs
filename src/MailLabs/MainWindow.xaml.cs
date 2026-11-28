@@ -194,6 +194,7 @@ public partial class MainWindow : Window
         if (e.NewValue is not FolderNode n) return;
         folder = n;
         ListTitle.Text = n.IsAccount ? n.Name + " · Inbox" : n.Name;
+        GroupToggle.IsChecked = Grouped;
         Reload();
     }
 
@@ -211,7 +212,8 @@ public partial class MainWindow : Window
         var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
         if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
         var quick = Quick;
-        var list = await Task.Run(() => Store.List(folders, search, quick));
+        bool conversations = Grouped;
+        var list = await Task.Run(() => conversations ? Group(Store.List(folders, search, quick)) : Store.List(folders, search, quick));
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
         if (keep && Messages.ItemsSource is List<Msg> old)
@@ -219,7 +221,14 @@ public partial class MainWindow : Window
             // Same objects for the same messages: selection and scroll position stay where they were.
             var byId = old.ToDictionary(m => m.Id);
             for (int i = 0; i < list.Count; i++)
-                if (byId.TryGetValue(list[i].Id, out var o)) { o.Flags = list[i].Flags; o.Tags = list[i].Tags; o.Folder = list[i].Folder; o.Preview = list[i].Preview; list[i] = o; }
+                if (byId.TryGetValue(list[i].Id, out var o))
+                {
+                    var n = list[i];
+                    if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
+                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members;
+                    o.Refresh();
+                    list[i] = o;
+                }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
         SetList(list, keep ? Messages.SelectedItem as Msg : null);
@@ -248,14 +257,47 @@ public partial class MainWindow : Window
         return null;
     }
 
-    List<Msg> Selected() => [.. Messages.SelectedItems.Cast<Msg>()];
+    /// <summary>Which folder the grouping choice belongs to: a folder, an account's inbox view, or a unified view.</summary>
+    string FolderKey => folder is null ? "" : folder.Id > 0 ? $"{folder.AccountId}|{folder.Path}" : folder.Id < 0 ? $"all{folder.Id}" : $"account|{folder.AccountId}";
+    bool Grouped => !s.FlatFolders.Contains(FolderKey);
+
+    void Group_Click(object sender, RoutedEventArgs e)
+    {
+        if (GroupToggle.IsChecked == true) s.FlatFolders.Remove(FolderKey);
+        else if (!s.FlatFolders.Contains(FolderKey)) s.FlatFolders.Add(FolderKey);
+        s.Save();
+        Reload(keep: true);   // the open message stays open; only its conversation bar comes or goes
+        if (current is not null) Show(current);
+    }
+
+    /// <summary>The messages behind the selected rows: a conversation row stands for all of its messages.</summary>
+    List<Msg> Selected() => [.. Messages.SelectedItems.Cast<Msg>().SelectMany(m => m.Members ?? [m])];
+
+    /// <summary>One row per conversation, at the place of its newest message. The list comes newest first.</summary>
+    static List<Msg> Group(List<Msg> flat)
+    {
+        var rows = new List<Msg>();
+        var byKey = new Dictionary<string, Msg>();
+        foreach (var m in flat)
+        {
+            var key = m.Thread.Length > 0 ? m.Thread : m.MessageId.Length > 0 ? m.MessageId : "#" + m.Id;
+            if (byKey.TryGetValue(key, out var row)) row.Members!.Add(m);
+            else { m.Members = [m]; byKey[key] = m; rows.Add(m); }
+        }
+        foreach (var r in rows.Where(r => r.Members!.Count == 1)) r.Members = null;
+        return rows;
+    }
+
+    void RefreshRows() { foreach (var r in Messages.SelectedItems.Cast<Msg>()) r.Refresh(); }
 
     /// <summary>Takes messages out of the list at once (moved, deleted) and selects the one that comes next, like Thunderbird.</summary>
     void Remove(List<Msg> gone)
     {
         if (Messages.ItemsSource is not List<Msg> list || gone.Count == 0) return;
-        int idx = gone.Select(m => list.IndexOf(m)).Where(i => i >= 0).DefaultIfEmpty(0).Min();
-        var rest = list.Except(gone).ToList();
+        var goneSet = gone.ToHashSet();
+        var rows = list.Where(r => (r.Members ?? [r]).Any(goneSet.Contains)).ToList();
+        int idx = rows.Select(m => list.IndexOf(m)).DefaultIfEmpty(0).Min();
+        var rest = list.Except(rows).ToList();
         var next = rest.Count == 0 ? null : rest[Math.Min(idx, rest.Count - 1)];
         Messages.SelectionChanged -= Messages_SelectionChanged;
         Messages.SelectedItems.Clear();
@@ -278,12 +320,12 @@ public partial class MainWindow : Window
 
     void Messages_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var sel = Selected();
-        if (sel.Count == 1) Show(sel[0]);
-        else if (sel.Count > 1)
+        var rows = Messages.SelectedItems.Cast<Msg>().ToList();
+        if (rows.Count == 1) Show(rows[0]);
+        else if (rows.Count > 1)
         {
             ShowNothing();
-            ReaderEmptyText.Text = $"{sel.Count} messages selected";
+            ReaderEmptyText.Text = $"{Selected().Count} messages selected";
         }
     }
 
@@ -376,12 +418,16 @@ public partial class MainWindow : Window
         ArchiveButton.IsEnabled = row is not null && Store.FolderByRole(row.Account, "archive") is not null;
         RemoteBanner.Visibility = InviteBanner.Visibility = Visibility.Collapsed;
         Attachments.ItemsSource = null;
-        Conversation.ItemsSource = null;
-        if (m.Unread) Mailer.SetFlag([m], MF.Seen, true);
+        var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
+        if (unread.Count > 0) { Mailer.SetFlag(unread, MF.Seen, true); m.Refresh(); }
 
-        var thread = await Task.Run(() => Store.ThreadOf(m));
-        if (current != m) return;
-        Conversation.ItemsSource = thread.Count > 1 ? thread.Where(t => t.Id != m.Id).ToList() : null;
+        if (Grouped)
+        {
+            var thread = await Task.Run(() => Store.ThreadOf(m));
+            if (current != m) return;
+            ShowConversation(thread, m);
+        }
+        else ConversationBox.Visibility = Visibility.Collapsed;
 
         MimeMessage? mime;
         try { mime = await Mailer.LoadBody(m); }
@@ -442,11 +488,40 @@ public partial class MainWindow : Window
         LoadRemote_Click(sender, e);
     }
 
-    void ConversationItem_Click(object sender, RoutedEventArgs e)
+    // ---------- the conversation above the message ----------
+
+    bool conversationOpen;   // for this session: open once, stays open while reading on
+    bool fillingConversation;
+
+    /// <summary>A one-line bar ("12 messages in this conversation") that opens into a short scrolling list, so the message keeps the room.</summary>
+    void ShowConversation(List<Msg> thread, Msg m)
     {
-        if ((sender as FrameworkElement)?.Tag is not Msg m) return;
-        if (Messages.ItemsSource is List<Msg> list && list.FirstOrDefault(x => x.Id == m.Id) is { } inList) { Messages.SelectedItem = inList; Messages.ScrollIntoView(inList); }
-        else Show(m);
+        if (thread.Count < 2) { ConversationBox.Visibility = Visibility.Collapsed; return; }
+        fillingConversation = true;
+        ConversationTitle.Text = $"{thread.Count} messages in this conversation";
+        var position = thread.FindIndex(t => t.Id == m.Id) + 1;
+        ConversationWhere.Text = position > 0 ? $"{position} of {thread.Count}" : "";
+        Conversation.ItemsSource = thread;
+        Conversation.SelectedItem = thread.FirstOrDefault(t => t.Id == m.Id);
+        Conversation.Visibility = conversationOpen ? Visibility.Visible : Visibility.Collapsed;
+        ConversationChevron.Text = conversationOpen ? "" : "";
+        ConversationBox.Visibility = Visibility.Visible;
+        if (conversationOpen && Conversation.SelectedItem is { } sel) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Conversation.ScrollIntoView(sel));
+        fillingConversation = false;
+    }
+
+    void ConversationToggle_Click(object sender, RoutedEventArgs e)
+    {
+        conversationOpen = !conversationOpen;
+        Conversation.Visibility = conversationOpen ? Visibility.Visible : Visibility.Collapsed;
+        ConversationChevron.Text = conversationOpen ? "" : "";
+        if (conversationOpen && Conversation.SelectedItem is { } sel) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Conversation.ScrollIntoView(sel));
+    }
+
+    void Conversation_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (fillingConversation || Conversation.SelectedItem is not Msg m || m.Id == current?.Id) return;
+        Show(m);
     }
 
     void AddInvite_Click(object sender, RoutedEventArgs e)
@@ -529,6 +604,7 @@ public partial class MainWindow : Window
         var sel = Selected();
         if (sel.Count == 0 && current is not null) sel = [current];
         if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, sel.Any(m => m.Unread));
+        RefreshRows();
     }
 
     void ToggleStar_Click(object sender, RoutedEventArgs e)
@@ -537,6 +613,7 @@ public partial class MainWindow : Window
         if (sel.Count == 0 && current is not null) sel = [current];
         if (sel.Count == 0) return;
         Mailer.SetFlag(sel, MF.Flagged, sel.Any(m => !m.Flagged));
+        RefreshRows();
         if (current is not null) StarButton.Content = current.Flagged ? "" : "";
     }
 
@@ -585,9 +662,19 @@ public partial class MainWindow : Window
 
     void More_Click(object sender, RoutedEventArgs e)
     {
+        // Opens below the button, right edges lined up, so it never runs off the window's right side.
         var b = (Button)sender;
-        b.ContextMenu.PlacementTarget = b;
-        b.ContextMenu.IsOpen = true;
+        var menu = b.ContextMenu;
+        menu.PlacementTarget = b;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Opened -= AlignRight;
+        menu.Opened += AlignRight;
+        menu.IsOpen = true;
+
+        static void AlignRight(object? sender, RoutedEventArgs e)
+        {
+            if (sender is ContextMenu m && m.PlacementTarget is FrameworkElement t) m.HorizontalOffset = t.ActualWidth - m.ActualWidth;
+        }
     }
 
     void Messages_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -607,7 +694,7 @@ public partial class MainWindow : Window
         {
             var on = sel.All(m => m.TagList.Contains(key));
             var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = on, Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = (Brush)new BrushConverter().ConvertFromString(color)! } };
-            item.Click += (_, _) => Mailer.SetTag(Selected(), key, !on);
+            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
             TagMenu.Items.Add(item);
         }
     }
