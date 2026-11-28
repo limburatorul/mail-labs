@@ -9,13 +9,15 @@ namespace MailLabs;
 /// </summary>
 static class Program
 {
-    const string Pipe = "mail-labs-show";
+    // Per user, not per session: on Linux a plain mutex name is scoped to the process session (getsid), so a start from
+    // the menu and one from a terminal wouldn't see each other. Global\ is machine-wide, hence the user name in both.
+    static readonly string Pipe = "mail-labs-show-" + Environment.UserName;
 
     [STAThread]
     public static int Main(string[] args)
     {
         var mailto = args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
-        using var single = new Mutex(true, "mail-labs-single", out bool first);
+        using var single = new Mutex(true, @"Global\mail-labs-" + Environment.UserName, out bool first);
         if (!first)
         {
             try
