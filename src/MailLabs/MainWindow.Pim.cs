@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -73,12 +74,12 @@ public partial class MainWindow
         var email = CEmail.Text.Trim();
         if (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@'))
         {
-            Dialogs.Tell(this, "That email address doesn't look right.");
+            Dialogs.Tell(this, T("That email address doesn't look right."));
             return;
         }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
         try { Store.SaveContact(editing); }
-        catch (Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, "Another contact already has this address."); return; }
+        catch (Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, T("Another contact already has this address.")); return; }
         RefreshContacts();
     }
 
@@ -100,12 +101,12 @@ public partial class MainWindow
 
     void ContactsImport_Click(object sender, RoutedEventArgs e)
     {
-        var d = new OpenFileDialog { Filter = "vCard|*.vcf|All files|*.*", Multiselect = true };
+        var d = new OpenFileDialog { Filter = "vCard|*.vcf|" + T("All files") + "|*.*", Multiselect = true };
         if (d.ShowDialog(this) != true) return;
         int n = 0;
         foreach (var f in d.FileNames) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) { Store.SaveContact(c); n++; }
         RefreshContacts();
-        Dialogs.Tell(this, n == 1 ? "1 contact imported." : $"{n} contacts imported.");
+        Dialogs.Tell(this, N(n, "{0} contact imported.", "{0} contacts imported."));
     }
 
     void ContactsExport_Click(object sender, RoutedEventArgs e)
@@ -149,7 +150,7 @@ public partial class MainWindow
                     CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(0, 0, 0, 2),
                     Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") },
                 });
-            if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = $"+{todays.Count - 3} more", FontSize = 11, Foreground = (Brush)FindResource("Text2") });
+            if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = T("+{0} more", todays.Count - 3), FontSize = 11, Foreground = (Brush)FindResource("Text2") });
             // One continuous grid with hairlines, not a field of separate cards.
             var border = new Border
             {
@@ -197,12 +198,12 @@ public partial class MainWindow
 
     void IcsImport_Click(object sender, RoutedEventArgs e)
     {
-        var d = new OpenFileDialog { Filter = "iCalendar|*.ics|All files|*.*", Multiselect = true };
+        var d = new OpenFileDialog { Filter = "iCalendar|*.ics|" + T("All files") + "|*.*", Multiselect = true };
         if (d.ShowDialog(this) != true) return;
         int n = 0;
         foreach (var f in d.FileNames) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) { Store.SaveEvent(ev); n++; }
         RefreshCalendar();
-        Dialogs.Tell(this, n == 1 ? "1 event imported." : $"{n} events imported.");
+        Dialogs.Tell(this, N(n, "{0} event imported.", "{0} events imported."));
     }
 
     void IcsExport_Click(object sender, RoutedEventArgs e)
@@ -221,7 +222,7 @@ public partial class MainWindow
             if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
             if (ev.AllDay && ev.Start.Date != now.Date) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
-            tray?.ShowBalloonTip(8000, ev.Title, (ev.AllDay ? "Today" : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""), System.Windows.Forms.ToolTipIcon.None);
+            tray?.ShowBalloonTip(8000, ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""), System.Windows.Forms.ToolTipIcon.None);
         }
     }
 }

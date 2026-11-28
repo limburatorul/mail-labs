@@ -194,13 +194,13 @@
 
         <!-- Rail: the three places, settings at the bottom. -->
         <DockPanel Margin="10,14,0,14">
-            <Button DockPanel.Dock="Bottom" Content="&#xE713;" Style="{StaticResource ToolButton}" Width="44" Height="44" ToolTip="Settings, accounts and filters" Click="Settings_Click" />
-            <Button DockPanel.Dock="Bottom" Content="&#xE896;" Style="{StaticResource ToolButton}" Width="44" Height="44" Margin="0,0,0,4" ToolTip="Import from Thunderbird, Outlook, eM Client, mbox or .eml" Click="Import_Click" />
+            <Button DockPanel.Dock="Bottom" Content="&#xE713;" Style="{StaticResource ToolButton}" Width="44" Height="44" ToolTip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
+            <Button DockPanel.Dock="Bottom" Content="&#xE896;" Style="{StaticResource ToolButton}" Width="44" Height="44" Margin="0,0,0,4" ToolTip="{local:T 'Import from Thunderbird, Outlook, eM Client, mbox or .eml'}" Click="Import_Click" />
             <StackPanel>
-                <RadioButton x:Name="RailMail" Content="&#xE715;" Style="{StaticResource RailButton}" IsChecked="True" ToolTip="Mail (Ctrl+1)" Checked="Rail_Checked" />
-                <RadioButton x:Name="RailContacts" Content="&#xE77B;" Style="{StaticResource RailButton}" ToolTip="Contacts (Ctrl+2)" Checked="Rail_Checked" />
-                <RadioButton x:Name="RailCalendar" Content="&#xE787;" Style="{StaticResource RailButton}" ToolTip="Calendar (Ctrl+3)" Checked="Rail_Checked" />
-                <RadioButton x:Name="RailTasks" Content="&#xE73A;" Style="{StaticResource RailButton}" ToolTip="Tasks (Ctrl+4)" Checked="Rail_Checked" />
+                <RadioButton x:Name="RailMail" Content="&#xE715;" Style="{StaticResource RailButton}" IsChecked="True" ToolTip="{local:T 'Mail (Ctrl+1)'}" Checked="Rail_Checked" />
+                <RadioButton x:Name="RailContacts" Content="&#xE77B;" Style="{StaticResource RailButton}" ToolTip="{local:T 'Contacts (Ctrl+2)'}" Checked="Rail_Checked" />
+                <RadioButton x:Name="RailCalendar" Content="&#xE787;" Style="{StaticResource RailButton}" ToolTip="{local:T 'Calendar (Ctrl+3)'}" Checked="Rail_Checked" />
+                <RadioButton x:Name="RailTasks" Content="&#xE73A;" Style="{StaticResource RailButton}" ToolTip="{local:T 'Tasks (Ctrl+4)'}" Checked="Rail_Checked" />
             </StackPanel>
         </DockPanel>
 
@@ -216,10 +216,10 @@
 
             <ContentControl Style="{StaticResource Card}" Padding="10">
                 <DockPanel>
-                    <Button DockPanel.Dock="Top" Style="{StaticResource PrimaryPill}" Margin="2,2,2,10" Padding="14,8" Click="New_Click" ToolTip="New message (Ctrl+N)">
+                    <Button DockPanel.Dock="Top" Style="{StaticResource PrimaryPill}" Margin="2,2,2,10" Padding="14,8" Click="New_Click" ToolTip="{local:T 'New message (Ctrl+N)'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE70F;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0" />
-                            <TextBlock Text="New message" />
+                            <TextBlock Text="{local:T 'New message'}" />
                         </StackPanel>
                     </Button>
                     <!-- A newer version: what it is, Install, Later. -->
@@ -229,8 +229,8 @@
                             <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" Style="{StaticResource Hint}" Margin="0,2,0,0" MaxHeight="48" TextTrimming="CharacterEllipsis" />
                             <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" />
                             <StackPanel x:Name="UpdateButtons" Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Content="Install" Style="{StaticResource PrimaryPill}" Padding="12,4" Click="UpdateInstall_Click" />
-                                <Button Content="Later" Style="{StaticResource Pill}" Padding="12,4" Margin="6,0,0,0" Click="UpdateLater_Click" />
+                                <Button Content="{local:T 'Install'}" Style="{StaticResource PrimaryPill}" Padding="12,4" Click="UpdateInstall_Click" />
+                                <Button Content="{local:T 'Later'}" Style="{StaticResource Pill}" Padding="12,4" Margin="6,0,0,0" Click="UpdateLater_Click" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -239,11 +239,11 @@
                               ItemContainerStyle="{StaticResource FolderItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ContextMenuOpening="Folders_ContextMenuOpening">
                         <TreeView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="Mark all as read" Click="MarkFolderRead_Click" />
-                                <MenuItem Header="Run filters on this folder" Click="RunFilters_Click" />
-                                <MenuItem Header="Import .eml / .mbox into this folder…" Click="ImportIntoFolder_Click" />
+                                <MenuItem Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
+                                <MenuItem Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
+                                <MenuItem Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
                                 <Separator />
-                                <MenuItem x:Name="EmptyMenu" Header="Empty" Click="EmptyFolder_Click" />
+                                <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
                             </ContextMenu>
                         </TreeView.ContextMenu>
                         <TreeView.ItemTemplate>
@@ -279,28 +279,28 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,10,7" ToolTip="Search all folders. Try from:, to:, subject: (Ctrl+K)" />
+                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,10,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
-                        <TextBlock x:Name="SearchHint" Text="Search mail" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <TextBlock x:Name="SearchHint" Text="{local:T 'Search mail'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False" />
                     </Grid>
                     <DockPanel DockPanel.Dock="Top" Margin="6,0,4,8" LastChildFill="False">
                         <TextBlock x:Name="ListTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
                         <TextBlock x:Name="ListCount" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,2,0,0" />
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                             <ToggleButton x:Name="GroupToggle" Content="&#xE8BD;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeChip}" Click="Group_Click" IsChecked="True"
-                                          ToolTip="Group by conversation in this folder" />
-                            <ToggleButton x:Name="QuickUnread" Content="Unread" Style="{StaticResource Chip}" Click="Quick_Click" />
-                            <ToggleButton x:Name="QuickFlagged" Content="&#xE734;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Click="Quick_Click" ToolTip="Starred" />
-                            <ToggleButton x:Name="QuickAttach" Content="&#xE723;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Margin="0" Click="Quick_Click" ToolTip="With attachments" />
+                                          ToolTip="{local:T 'Group by conversation in this folder'}" />
+                            <ToggleButton x:Name="QuickUnread" Content="{local:T 'Unread'}" Style="{StaticResource Chip}" Click="Quick_Click" />
+                            <ToggleButton x:Name="QuickFlagged" Content="&#xE734;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Click="Quick_Click" ToolTip="{local:T 'Starred'}" />
+                            <ToggleButton x:Name="QuickAttach" Content="&#xE723;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Margin="0" Click="Quick_Click" ToolTip="{local:T 'With attachments'}" />
                         </StackPanel>
                     </DockPanel>
                     <!-- Inbox split by kind of mail; only when turned on in Settings. -->
                     <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" Visibility="Collapsed">
                         <UniformGrid Rows="1">
-                            <RadioButton x:Name="KindAll" Content="All" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" IsChecked="True" Checked="Kind_Checked" />
-                            <RadioButton x:Name="KindPeople" Content="People" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
-                            <RadioButton x:Name="KindNews" Content="Newsletters" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
-                            <RadioButton x:Name="KindNotes" Content="Notifications" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindAll" Content="{local:T 'All'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" IsChecked="True" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindPeople" Content="{local:T 'People'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindNews" Content="{local:T 'Newsletters'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
+                            <RadioButton x:Name="KindNotes" Content="{local:T 'Notifications'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
                         </UniformGrid>
                     </Border>
                     <Grid>
@@ -312,27 +312,27 @@
                                  PreviewMouseLeftButtonDown="Messages_PreviewMouseLeftButtonDown" PreviewMouseMove="Messages_PreviewMouseMove" ContextMenuOpening="Messages_ContextMenuOpening">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Reply" InputGestureText="Ctrl+R" Click="Reply_Click" />
-                                    <MenuItem Header="Reply all" InputGestureText="Ctrl+Shift+R" Click="ReplyAll_Click" />
-                                    <MenuItem Header="Forward" InputGestureText="Ctrl+L" Click="Forward_Click" />
+                                    <MenuItem Header="{local:T 'Reply'}" InputGestureText="Ctrl+R" Click="Reply_Click" />
+                                    <MenuItem Header="{local:T 'Reply all'}" InputGestureText="Ctrl+Shift+R" Click="ReplyAll_Click" />
+                                    <MenuItem Header="{local:T 'Forward'}" InputGestureText="Ctrl+L" Click="Forward_Click" />
                                     <Separator />
-                                    <MenuItem Header="Mark as read / unread" InputGestureText="M" Click="ToggleRead_Click" />
-                                    <MenuItem Header="Star / unstar" InputGestureText="S" Click="ToggleStar_Click" />
-                                    <MenuItem x:Name="TagMenu" Header="Tag" />
-                                    <MenuItem x:Name="MoveMenu" Header="Move to" />
-                                    <MenuItem x:Name="SnoozeMenu" Header="Snooze" />
-                                    <MenuItem x:Name="PinMenu" Header="Pin to top" InputGestureText="P" Click="Pin_Click" />
-                                    <MenuItem x:Name="EditScheduledMenu" Header="Edit before it goes" Click="EditScheduled_Click" />
-                                    <MenuItem x:Name="StopWaitingMenu" Header="Stop waiting for a reply" Click="StopWaiting_Click" />
+                                    <MenuItem Header="{local:T 'Mark as read / unread'}" InputGestureText="M" Click="ToggleRead_Click" />
+                                    <MenuItem Header="{local:T 'Star / unstar'}" InputGestureText="S" Click="ToggleStar_Click" />
+                                    <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
+                                    <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
+                                    <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
+                                    <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGestureText="P" Click="Pin_Click" />
+                                    <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
+                                    <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
                                     <Separator />
-                                    <MenuItem Header="Archive" InputGestureText="A" Click="Archive_Click" />
-                                    <MenuItem Header="Spam" InputGestureText="J" Click="Spam_Click" />
-                                    <MenuItem Header="Not spam" InputGestureText="Shift+J" Click="NotSpam_Click" />
-                                    <MenuItem Header="Delete" InputGestureText="Del" Click="Delete_Click" />
+                                    <MenuItem Header="{local:T 'Archive'}" InputGestureText="A" Click="Archive_Click" />
+                                    <MenuItem Header="{local:T 'Spam'}" InputGestureText="J" Click="Spam_Click" />
+                                    <MenuItem Header="{local:T 'Not spam'}" InputGestureText="Shift+J" Click="NotSpam_Click" />
+                                    <MenuItem Header="{local:T 'Delete'}" InputGestureText="Del" Click="Delete_Click" />
                                     <Separator />
-                                    <MenuItem Header="Create task…" Click="TaskFromMessage_Click" />
-                                    <MenuItem Header="Filter messages like this…" Click="FilterLikeThis_Click" />
-                                    <MenuItem Header="Save as .eml…" Click="SaveEml_Click" />
+                                    <MenuItem Header="{local:T 'Create task…'}" Click="TaskFromMessage_Click" />
+                                    <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
+                                    <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
                             <ListBox.ItemTemplate>
@@ -360,13 +360,13 @@
                                         <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShownSubject}" Style="{StaticResource Weighted}" Margin="0,1,0,0" />
                                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <TextBlock Text="&#xE97A;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="Replied"
+                                            <TextBlock Text="&#xE97A;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="{local:T 'Replied'}"
                                                        Visibility="{Binding Answered, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="6,0,0,0"
                                                        Visibility="{Binding Clip, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="#E08A00" Margin="6,0,0,0"
                                                        Visibility="{Binding Flagged, Converter={StaticResource BoolVis}}" />
-                                            <TextBlock Text="&#xE840;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="Pinned"
+                                            <TextBlock Text="&#xE840;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="{local:T 'Pinned'}"
                                                        Visibility="{Binding Pinned, Converter={StaticResource BoolVis}}" />
                                         </StackPanel>
                                         <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
@@ -385,11 +385,11 @@
                                         <Border x:Name="QuickActions" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                 CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2" Visibility="Collapsed">
                                             <StackPanel Orientation="Horizontal">
-                                                <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Archive" Click="QuickArchive_Click" />
-                                                <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Snooze" Click="QuickSnooze_Click" />
-                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Mark as read / unread" Click="QuickRead_Click" />
-                                                <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Pin to top" Click="QuickPin_Click" />
-                                                <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="Delete" Click="QuickDelete_Click" />
+                                                <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+                                                <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Mark as read / unread'}" Click="QuickRead_Click" />
+                                                <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
+                                                <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
                                             </StackPanel>
                                         </Border>
                                     </Grid>
@@ -401,7 +401,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="ListEmpty" Text="Nothing here" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                         <!-- Undo send: a floating glass capsule, like Cron Labs' save capsule, in the theme's colours.
                              The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
                         <Grid x:Name="UndoBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
@@ -411,7 +411,7 @@
                             <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" Padding="22,8,8,8">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
-                                    <Button x:Name="UndoButton" Content="Undo" Style="{StaticResource PrimaryPill}" Click="Undo_Click" />
+                                    <Button x:Name="UndoButton" Content="{local:T 'Undo'}" Style="{StaticResource PrimaryPill}" Click="Undo_Click" />
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -425,29 +425,29 @@
                 <Grid>
                     <StackPanel x:Name="ReaderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <TextBlock Text="&#xE715;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="ReaderEmptyText" Text="Select a message" Style="{StaticResource Hint}" Margin="0,12,0,0" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="ReaderEmptyText" Text="{local:T 'Select a message'}" Style="{StaticResource Hint}" Margin="0,12,0,0" HorizontalAlignment="Center" />
                     </StackPanel>
                     <DockPanel x:Name="Reader" Visibility="Collapsed">
                         <!-- Header -->
                         <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
                             <DockPanel>
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                                    <Button Content="&#xE97A;" Style="{StaticResource ToolButton}" ToolTip="Reply (Ctrl+R)" Click="Reply_Click" />
-                                    <Button Content="&#xE8C2;" Style="{StaticResource ToolButton}" ToolTip="Reply all (Ctrl+Shift+R)" Click="ReplyAll_Click" />
-                                    <Button Content="&#xE72D;" Style="{StaticResource ToolButton}" ToolTip="Forward (Ctrl+L)" Click="Forward_Click" />
+                                    <Button Content="&#xE97A;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply (Ctrl+R)'}" Click="Reply_Click" />
+                                    <Button Content="&#xE8C2;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply all (Ctrl+Shift+R)'}" Click="ReplyAll_Click" />
+                                    <Button Content="&#xE72D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Forward (Ctrl+L)'}" Click="Forward_Click" />
                                     <Border Width="1" Height="18" Background="{DynamicResource Hairline}" Margin="6,0" />
-                                    <Button x:Name="ArchiveButton" Content="&#xE7B8;" Style="{StaticResource ToolButton}" ToolTip="Archive (A)" Click="Archive_Click" />
-                                    <Button x:Name="SpamButton" Content="&#xE7BA;" Style="{StaticResource ToolButton}" ToolTip="Spam (J)" Click="SpamToggle_Click" />
-                                    <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" ToolTip="Delete (Del)" Click="Delete_Click" />
-                                    <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="Star (S)" Click="ToggleStar_Click" />
-                                    <Button Content="&#xE712;" Style="{StaticResource ToolButton}" ToolTip="More" Click="More_Click">
+                                    <Button x:Name="ArchiveButton" Content="&#xE7B8;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Archive (A)'}" Click="Archive_Click" />
+                                    <Button x:Name="SpamButton" Content="&#xE7BA;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
+                                    <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
+                                    <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
+                                    <Button Content="&#xE712;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'More'}" Click="More_Click">
                                         <Button.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Mark as unread" Click="ToggleRead_Click" />
-                                                <MenuItem Header="Save as .eml…" Click="SaveEml_Click" />
-                                                <MenuItem Header="View source" Click="Source_Click" />
-                                                <MenuItem Header="Print…" Click="Print_Click" />
-                                                <MenuItem Header="Filter messages like this…" Click="FilterLikeThis_Click" />
+                                                <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
+                                                <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
+                                                <MenuItem Header="{local:T 'View source'}" Click="Source_Click" />
+                                                <MenuItem Header="{local:T 'Print…'}" Click="Print_Click" />
+                                                <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
@@ -461,8 +461,8 @@
                                 </Border>
                                 <StackPanel DockPanel.Dock="Right" Margin="8,2,0,0">
                                     <TextBlock x:Name="RDate" Style="{StaticResource Hint}" HorizontalAlignment="Right" />
-                                    <Button x:Name="UnsubButton" Content="Unsubscribe" Style="{StaticResource Pill}" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right"
-                                            Visibility="Collapsed" Click="Unsubscribe_Click" ToolTip="Ask this sender to stop" />
+                                    <Button x:Name="UnsubButton" Content="{local:T 'Unsubscribe'}" Style="{StaticResource Pill}" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right"
+                                            Visibility="Collapsed" Click="Unsubscribe_Click" ToolTip="{local:T 'Ask this sender to stop'}" />
                                 </StackPanel>
                                 <StackPanel Margin="12,0,0,0">
                                     <TextBlock TextTrimming="CharacterEllipsis">
@@ -473,7 +473,7 @@
                                         <TextBlock x:Name="TrackerIcon" Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Success}" Margin="0,0,5,0"
                                                    Visibility="{Binding Visibility, ElementName=TrackerNote}" />
                                         <TextBlock x:Name="TrackerNote" FontSize="11.5" Foreground="{DynamicResource Success}" Visibility="Collapsed"
-                                                   ToolTip="Senders use invisible pictures to learn when and where you open their mail. These stay blocked, even when you allow images." />
+                                                   ToolTip="{local:T 'Senders use invisible pictures to learn when and where you open their mail. These stay blocked, even when you allow images.'}" />
                                     </StackPanel>
                                 </StackPanel>
                             </DockPanel>
@@ -525,21 +525,21 @@
                             <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <Button Content="Load images" Style="{StaticResource Pill}" Padding="10,3" Click="LoadRemote_Click" />
-                                        <Button x:Name="TrustButton" Content="Always from this sender" Style="{StaticResource Pill}" Padding="10,3" Margin="6,0,0,0" Click="TrustSender_Click" />
+                                        <Button Content="{local:T 'Load images'}" Style="{StaticResource Pill}" Padding="10,3" Click="LoadRemote_Click" />
+                                        <Button x:Name="TrustButton" Content="{local:T 'Always from this sender'}" Style="{StaticResource Pill}" Padding="10,3" Margin="6,0,0,0" Click="TrustSender_Click" />
                                     </StackPanel>
-                                    <TextBlock Text="Images from the web are blocked." Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
+                                    <TextBlock Text="{local:T 'Images from the web are blocked.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
                                 </DockPanel>
                             </Border>
                             <Border x:Name="SpamBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="Not spam" Style="{StaticResource Pill}" Padding="10,3" Click="NotSpam_Click" />
-                                    <TextBlock Text="Spam. Links and images are turned off." Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Not spam'}" Style="{StaticResource Pill}" Padding="10,3" Click="NotSpam_Click" />
+                                    <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
                                 </DockPanel>
                             </Border>
                             <Border x:Name="InviteBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="Add to calendar" Style="{StaticResource Pill}" Padding="10,3" Click="AddInvite_Click" />
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Padding="10,3" Click="AddInvite_Click" />
                                     <TextBlock Text="&#xE787;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
                                     <TextBlock x:Name="InviteText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
@@ -548,12 +548,12 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource Pill}" Padding="10,4" Margin="0,0,6,6" Click="Attachment_Click" Tag="{Binding}" ToolTip="Right-click to save">
+                                        <Button Style="{StaticResource Pill}" Padding="10,4" Margin="0,0,6,6" Click="Attachment_Click" Tag="{Binding}" ToolTip="{local:T 'Right-click to save'}">
                                             <Button.ContextMenu>
                                                 <ContextMenu>
-                                                    <MenuItem Header="Open" Click="AttachmentOpen_Click" />
-                                                    <MenuItem Header="Save as…" Click="AttachmentSave_Click" />
-                                                    <MenuItem Header="Save all…" Click="AttachmentSaveAll_Click" />
+                                                    <MenuItem Header="{local:T 'Open'}" Click="AttachmentOpen_Click" />
+                                                    <MenuItem Header="{local:T 'Save as…'}" Click="AttachmentSave_Click" />
+                                                    <MenuItem Header="{local:T 'Save all…'}" Click="AttachmentSaveAll_Click" />
                                                 </ContextMenu>
                                             </Button.ContextMenu>
                                             <StackPanel Orientation="Horizontal">
@@ -584,14 +584,14 @@
             <ContentControl Style="{StaticResource Card}" Padding="10">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="4,2,4,10">
-                        <TextBlock Text="Contacts" Style="{StaticResource SectionTitle}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock Text="{local:T 'Contacts'}" Style="{StaticResource SectionTitle}" FontSize="18" VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="&#xE896;" Style="{StaticResource ToolButton}" ToolTip="Import vCard (.vcf)" Click="ContactsImport_Click" />
-                            <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="Export all as vCard (.vcf)" Click="ContactsExport_Click" />
-                            <Button Content="&#xE710;" Style="{StaticResource ToolButton}" ToolTip="New contact" Click="ContactNew_Click" />
+                            <Button Content="&#xE896;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Import vCard (.vcf)'}" Click="ContactsImport_Click" />
+                            <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Export all as vCard (.vcf)'}" Click="ContactsExport_Click" />
+                            <Button Content="&#xE710;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'New contact'}" Click="ContactNew_Click" />
                         </StackPanel>
                     </DockPanel>
-                    <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" ToolTip="Search contacts" />
+                    <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" ToolTip="{local:T 'Search contacts'}" />
                     <ListBox x:Name="ContactList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource MsgItem}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="ContactList_SelectionChanged">
                         <ListBox.ItemTemplate>
@@ -612,20 +612,20 @@
             </ContentControl>
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="28">
                 <Grid>
-                    <TextBlock x:Name="ContactEmpty" Text="Select or add a contact" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ContactEmpty" Text="{local:T 'Select or add a contact'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <StackPanel x:Name="ContactForm" MaxWidth="520" HorizontalAlignment="Left" Visibility="Collapsed" Width="520">
-                        <TextBlock Text="Name" Style="{StaticResource Label}" />
+                        <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CName" Margin="0,0,0,14" />
-                        <TextBlock Text="Email" Style="{StaticResource Label}" />
+                        <TextBlock Text="{local:T 'Email'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CEmail" Margin="0,0,0,14" />
-                        <TextBlock Text="Phone" Style="{StaticResource Label}" />
+                        <TextBlock Text="{local:T 'Phone'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CPhone" Margin="0,0,0,14" />
-                        <TextBlock Text="Notes" Style="{StaticResource Label}" />
+                        <TextBlock Text="{local:T 'Notes'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Save" Style="{StaticResource PrimaryPill}" Click="ContactSave_Click" />
-                            <Button Content="Write email" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="ContactWrite_Click" />
-                            <Button Content="Delete" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="ContactDelete_Click" />
+                            <Button Content="{local:T 'Save'}" Style="{StaticResource PrimaryPill}" Click="ContactSave_Click" />
+                            <Button Content="{local:T 'Write email'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="ContactWrite_Click" />
+                            <Button Content="{local:T 'Delete'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="ContactDelete_Click" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -637,17 +637,17 @@
             <ContentControl Style="{StaticResource Card}" Padding="22" MaxWidth="760" HorizontalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
-                        <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="Show completed" VerticalAlignment="Center" Click="ShowDone_Click" />
-                        <TextBlock Text="Tasks" Style="{StaticResource SectionTitle}" FontSize="20" />
+                        <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="{local:T 'Show completed'}" VerticalAlignment="Center" Click="ShowDone_Click" />
+                        <TextBlock Text="{local:T 'Tasks'}" Style="{StaticResource SectionTitle}" FontSize="20" />
                     </DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                         <TextBox x:Name="NewTask" Padding="34,8,10,8" KeyDown="NewTask_KeyDown" />
                         <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
-                        <TextBlock Text="Add a task and press Enter" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                        <TextBlock Text="{local:T 'Add a task and press Enter'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
                                    Visibility="{Binding Text.IsEmpty, ElementName=NewTask, Converter={StaticResource BoolVis}}" />
                     </Grid>
                     <Grid>
-                        <TextBlock x:Name="TasksEmpty" Text="Nothing to do" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TasksEmpty" Text="{local:T 'Nothing to do'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <ItemsControl x:Name="TaskList">
                                 <ItemsControl.ItemTemplate>
@@ -695,14 +695,14 @@
             <ContentControl Style="{StaticResource Card}" Padding="14">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
-                        <Button Content="&#xE76B;" Style="{StaticResource ToolButton}" Click="MonthPrev_Click" ToolTip="Previous month" />
-                        <Button Content="&#xE76C;" Style="{StaticResource ToolButton}" Click="MonthNext_Click" ToolTip="Next month" />
+                        <Button Content="&#xE76B;" Style="{StaticResource ToolButton}" Click="MonthPrev_Click" ToolTip="{local:T 'Previous month'}" />
+                        <Button Content="&#xE76C;" Style="{StaticResource ToolButton}" Click="MonthNext_Click" ToolTip="{local:T 'Next month'}" />
                         <TextBlock x:Name="MonthTitle" Style="{StaticResource SectionTitle}" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Content="Today" Style="{StaticResource Pill}" Click="Today_Click" />
-                            <Button Content="&#xE896;" Style="{StaticResource ToolButton}" Margin="6,0,0,0" ToolTip="Import .ics" Click="IcsImport_Click" />
-                            <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="Export all as .ics" Click="IcsExport_Click" />
-                            <Button Content="New event" Style="{StaticResource PrimaryPill}" Margin="6,0,0,0" Click="EventNew_Click" />
+                            <Button Content="{local:T 'Today'}" Style="{StaticResource Pill}" Click="Today_Click" />
+                            <Button Content="&#xE896;" Style="{StaticResource ToolButton}" Margin="6,0,0,0" ToolTip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
+                            <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
+                            <Button Content="{local:T 'New event'}" Style="{StaticResource PrimaryPill}" Margin="6,0,0,0" Click="EventNew_Click" />
                         </StackPanel>
                     </DockPanel>
                     <UniformGrid x:Name="WeekDays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4" />
@@ -712,7 +712,7 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="14">
                 <DockPanel>
                     <TextBlock x:Name="DayTitle" DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Margin="4,2,0,12" />
-                    <TextBlock x:Name="NoEvents" DockPanel.Dock="Top" Text="No events" Style="{StaticResource Hint}" Margin="4,0,0,0" />
+                    <TextBlock x:Name="NoEvents" DockPanel.Dock="Top" Text="{local:T 'No events'}" Style="{StaticResource Hint}" Margin="4,0,0,0" />
                     <ItemsControl x:Name="DayEvents">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type core:CalEvent}">

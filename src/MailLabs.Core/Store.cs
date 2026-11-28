@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -59,7 +60,7 @@ public sealed class TaskItem : Notify
     bool done;
     public bool Done { get => done; set { done = value; RaiseAll(); } }
     public string Notes { get; set; } = "";
-    public string DueText => Due is { } d ? (d.Date == DateTime.Today ? "Today, " + d.ToString("t") : d.ToString("ddd d MMM, t")) : "";
+    public string DueText => Due is { } d ? (d.Date == DateTime.Today ? T("Today, {0}", d.ToString("t")) : d.ToString("ddd d MMM, t")) : "";
     public bool Overdue => !done && Due is { } d && d < DateTime.Now;
 }
 

@@ -9,6 +9,7 @@ using MailKit.Net.Smtp;
 using MailKit.Search;
 using MailKit.Security;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -150,7 +151,7 @@ public static class Mailer
                 catch (Exception e) when (e is ImapCommandException or FolderNotFoundException)
                 {
                     foreach (var (id, uid) in old) Store.MoveRow(id, g.Key, uid);   // refused: put them back
-                    Report(sync.Account, "Couldn't move: " + e.Message, true);
+                    Report(sync.Account, T("Couldn't move: {0}", e.Message), true);
                 }
                 Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
             });
@@ -189,7 +190,7 @@ public static class Mailer
             var acc = Store.Folder(g.Key)?.Account;
             if (acc is null) continue;
             if (Store.FolderByRole(acc, spam ? "spam" : "inbox") is { } dest) Move(g.ToList(), dest.Id);
-            else if (S.Accounts.FirstOrDefault(a => a.Id == acc) is { } a) Report(a, "This account has no Spam folder; the filter still learned from it.");
+            else if (S.Accounts.FirstOrDefault(a => a.Id == acc) is { } a) Report(a, T("This account has no Spam folder; the filter still learned from it."));
         }
     }
 
@@ -374,7 +375,7 @@ public static class Mailer
             await s.DisconnectAsync(true, ct);
             return null;
         }
-        catch (AuthenticationException) { return "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password."; }
+        catch (AuthenticationException) { return T("The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password."); }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or SslHandshakeException or ProtocolException or CommandException or OperationCanceledException or TimeoutException)
         { return e.Message; }
     }
@@ -417,7 +418,7 @@ public sealed class AccountSync(Account account)
         {
             try
             {
-                if (Account.Password is null) { Mailer.Report(Account, "Password needed", true); await wake.WaitAsync(ct); continue; }
+                if (Account.Password is null) { Mailer.Report(Account, T("Password needed"), true); await wake.WaitAsync(ct); continue; }
                 if (Account.Kind == "pop3") { await PopOnce(ct); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
                 using var c = await Connect(ct);
                 backoff = TimeSpan.FromSeconds(5);
@@ -451,12 +452,12 @@ public sealed class AccountSync(Account account)
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (AuthenticationException)
             {
-                Mailer.Report(Account, "Wrong password", true);
+                Mailer.Report(Account, T("Wrong password"), true);
                 await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
             }
             catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException or TimeoutException or OperationCanceledException or ServiceNotConnectedException)
             {
-                Mailer.Report(Account, "Can't reach the server, trying again", true);
+                Mailer.Report(Account, T("Can't reach the server, trying again"), true);
                 try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
                 backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
                 fullDue = true;
@@ -472,7 +473,7 @@ public sealed class AccountSync(Account account)
 
     async Task<ImapClient> Connect(CancellationToken ct)
     {
-        Mailer.Report(Account, "Connecting…");
+        Mailer.Report(Account, T("Connecting…"));
         var c = new ImapClient { Timeout = 60_000 };
         try
         {
@@ -544,7 +545,7 @@ public sealed class AccountSync(Account account)
 
     async Task SyncAll(ImapClient c, CancellationToken ct)
     {
-        Mailer.Report(Account, "Checking folders…");
+        Mailer.Report(Account, T("Checking folders…"));
         var ns = c.PersonalNamespaces.Count > 0 ? c.PersonalNamespaces[0] : new FolderNamespace('/', "");
         delimiter = ns.DirectorySeparator.ToString();
         Store.Set("delim." + Account.Id, delimiter);
@@ -726,7 +727,7 @@ public sealed class AccountSync(Account account)
 
     async Task PopOnce(CancellationToken ct)
     {
-        Mailer.Report(Account, "Checking mail…");
+        Mailer.Report(Account, T("Checking mail…"));
         using var p = new Pop3Client { Timeout = 60_000 };
         await p.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
         await p.AuthenticateAsync(Account.User, Account.Password!, ct);

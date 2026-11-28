@@ -31,3 +31,19 @@ public sealed class NotConverter : System.Windows.Data.IValueConverter
     public object Convert(object value, Type t, object p, CultureInfo c) => value is not true;
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => value is not true;
 }
+
+/// <summary><c>{local:T 'English text'}</c> in XAML: the text in the current language, read when the element is built. A new language restarts the app.</summary>
+[System.Windows.Markup.MarkupExtensionReturnType(typeof(string))]
+public sealed class TExtension(string text) : System.Windows.Markup.MarkupExtension
+{
+    public string Text { get; set; } = text;
+    public override object ProvideValue(IServiceProvider services) => Strings.T(Text);
+}
+
+/// <summary>For bound values that are the app's own English words (a view's name), shown translated.</summary>
+public sealed class TConverter : System.Windows.Data.IValueConverter
+{
+    public static readonly TConverter Instance = new();
+    public object? Convert(object? value, Type t, object p, CultureInfo c) => value is string s ? Strings.T(s) : value;
+    public object? ConvertBack(object? value, Type t, object p, CultureInfo c) => value;
+}

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -17,21 +18,21 @@ public partial class SettingsWindow : Window
 
     public List<Choice> Fields { get; } =
     [
-        new("From", Field.From), new("To", Field.To), new("Cc", Field.Cc), new("To or Cc", Field.AnyRecipient), new("Subject", Field.Subject),
-        new("Body", Field.Body), new("Anywhere", Field.AnyText), new("Has attachments", Field.HasAttachment), new("Size (KB)", Field.Size),
+        new(T("From"), Field.From), new(T("To"), Field.To), new(T("Cc"), Field.Cc), new(T("To or Cc"), Field.AnyRecipient), new(T("Subject"), Field.Subject),
+        new(T("Body"), Field.Body), new(T("Anywhere"), Field.AnyText), new(T("Has attachments"), Field.HasAttachment), new(T("Size (KB)"), Field.Size),
     ];
     public List<Choice> Ops { get; } =
     [
-        new("contains", Op.Contains), new("doesn't contain", Op.NotContains), new("is", Op.Is), new("isn't", Op.IsNot), new("begins with", Op.StartsWith),
-        new("ends with", Op.EndsWith), new("matches (regex)", Op.Regex), new("is greater than", Op.GreaterThan), new("is less than", Op.LessThan),
+        new(T("contains"), Op.Contains), new(T("doesn't contain"), Op.NotContains), new(T("is"), Op.Is), new(T("isn't"), Op.IsNot), new(T("begins with"), Op.StartsWith),
+        new(T("ends with"), Op.EndsWith), new(T("matches (regex)"), Op.Regex), new(T("is greater than"), Op.GreaterThan), new(T("is less than"), Op.LessThan),
     ];
     public List<Choice> Acts { get; } =
     [
-        new("Move to", Act.Move), new("Copy to", Act.Copy), new("Mark as read", Act.MarkRead), new("Star", Act.Flag), new("Tag", Act.Tag),
-        new("Mark as spam", Act.Spam), new("Delete", Act.Delete), new("Stop other filters", Act.Stop),
+        new(T("Move to"), Act.Move), new(T("Copy to"), Act.Copy), new(T("Mark as read"), Act.MarkRead), new(T("Star"), Act.Flag), new(T("Tag"), Act.Tag),
+        new(T("Mark as spam"), Act.Spam), new(T("Delete"), Act.Delete), new(T("Stop other filters"), Act.Stop),
     ];
     public List<Choice> FolderChoices { get; } = [];
-    public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(t.Name, t.Key))];
+    public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(T(t.Name), t.Key))];
 
     public SettingsWindow(Settings settings, Rule? newRule = null, string? tab = null)
     {
@@ -39,28 +40,30 @@ public partial class SettingsWindow : Window
         foreach (var f in Store.Folders().OrderBy(f => f.Account).ThenBy(f => f.Path))
             if (s.Accounts.FirstOrDefault(a => a.Id == f.Account) is { } a) FolderChoices.Add(new Choice($"{a.Title} › {f.Path}", $"{a.Id}|{f.Path}"));
         InitializeComponent();
-        foreach (var box in new[] { AInSec, AOutSec }) box.ItemsSource = new[] { new Choice("SSL/TLS", Sec.Ssl), new Choice("STARTTLS", Sec.StartTls), new Choice("None", Sec.None) };
+        foreach (var box in new[] { AInSec, AOutSec }) box.ItemsSource = new[] { new Choice("SSL/TLS", Sec.Ssl), new Choice("STARTTLS", Sec.StartTls), new Choice(T("None"), Sec.None) };
         AInSec.DisplayMemberPath = AOutSec.DisplayMemberPath = "Text";
         AInSec.SelectedValuePath = AOutSec.SelectedValuePath = "Value";
         AccountList.ItemsSource = s.Accounts;
-        RAccount.ItemsSource = new List<object> { new Account { Name = "Every account", Id = "" } }.Concat(s.Accounts).ToList();
+        RAccount.ItemsSource = new List<object> { new Account { Name = T("Every account"), Id = "" } }.Concat(s.Accounts).ToList();
         RuleList.ItemsSource = s.Rules;
         SpamOn.IsChecked = s.SpamFilter;
         Threshold.Value = s.SpamThreshold;
         var (good, bad) = Spam.Trained;
-        Trained.Text = $"Trained on {good:N0} good and {bad:N0} spam messages." + (good == 0 || bad == 0 ? " It starts deciding once it has seen some of each." : "");
+        Trained.Text = T("Trained on {0:N0} good and {1:N0} spam messages.", good, bad) + (good == 0 || bad == 0 ? " " + T("It starts deciding once it has seen some of each.") : "");
         TrustedList.ItemsSource = s.TrustedSenders.ToList();
         CloseToTray.IsChecked = s.CloseToTray;
         SyncMinutes.Text = s.SyncMinutes.ToString();
         DataPath.Text = Settings.Folder;
-        VersionText.Text = $"Mail Labs {Updater.Current}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.";
+        VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
         BuildThemePicker();
         InboxCategories.IsChecked = s.InboxCategories;
-        UndoSeconds.ItemsSource = new[] { new Choice("Off", 0), new Choice("5 seconds", 5), new Choice("10 seconds", 10), new Choice("20 seconds", 20), new Choice("30 seconds", 30) };
+        LanguageBox.ItemsSource = Strings.Available.Select(l => new Choice(l.Name, l.Code)).Prepend(new Choice(T("Same as Windows"), "auto")).ToList();
+        LanguageBox.SelectedValue = Strings.Setting;
+        UndoSeconds.ItemsSource = new[] { new Choice(T("Off"), 0), new Choice(N(5, "{0} second", "{0} seconds"), 5), new Choice(N(10, "{0} second", "{0} seconds"), 10), new Choice(N(20, "{0} second", "{0} seconds"), 20), new Choice(N(30, "{0} second", "{0} seconds"), 30) };
         UndoSeconds.SelectedValue = s.UndoSeconds;
         if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
         QuickTextList.ItemsSource = s.Templates;
-        if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == tab);
+        if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == T(tab));
         if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
         if (newRule is not null)
         {
@@ -104,7 +107,7 @@ public partial class SettingsWindow : Window
         ALeave.Visibility = kind == "pop3" ? Visibility.Visible : Visibility.Collapsed;
         ServerFields.Visibility = kind == "local" ? Visibility.Collapsed : Visibility.Visible;
         SaveNoCheck.Visibility = ServerFields.Visibility;
-        SaveAccountButton.Content = kind == "local" ? "Save" : "Check and save";
+        SaveAccountButton.Content = kind == "local" ? T("Save") : T("Check and save");
         if (kind == "pop3" && AInPort.Text is "993" or "143") AInPort.Text = "995";
         if (kind == "imap" && AInPort.Text is "995" or "110") AInPort.Text = "993";
     }
@@ -112,14 +115,14 @@ public partial class SettingsWindow : Window
     async void Detect_Click(object sender, RoutedEventArgs e)
     {
         var email = AEmail.Text.Trim();
-        if (!email.Contains('@')) { DetectStatus.Text = "Write the email address first."; return; }
-        DetectStatus.Text = "Looking…";
+        if (!email.Contains('@')) { DetectStatus.Text = T("Write the email address first."); return; }
+        DetectStatus.Text = T("Looking…");
         var found = await Autoconfig.Find(email, CancellationToken.None);
         AKind.SelectedIndex = found.Kind == "pop3" ? 1 : 0;
         AInHost.Text = found.InHost; AInPort.Text = found.InPort.ToString(); AInSec.SelectedValue = found.InSec; AUser.Text = found.User;
         AOutHost.Text = found.OutHost; AOutPort.Text = found.OutPort.ToString(); AOutSec.SelectedValue = found.OutSec; AOutUser.Text = found.OutUser;
         if (AName.Text.Length == 0) AName.Text = email;
-        DetectStatus.Text = "Settings found.";
+        DetectStatus.Text = T("Settings found.");
     }
 
     Account? ReadForm()
@@ -129,9 +132,9 @@ public partial class SettingsWindow : Window
         var email = AEmail.Text.Trim();
         if (kind != "local")
         {
-            if (!email.Contains('@') || !MimeKit.MailboxAddress.TryParse(email, out _)) { AccountStatus.Text = "That email address doesn't look right."; return null; }
-            if (AInHost.Text.Trim().Length == 0 || AOutHost.Text.Trim().Length == 0) { AccountStatus.Text = "Fill in both servers, or use Find server settings."; return null; }
-            if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = "Ports are numbers from 1 to 65535."; return null; }
+            if (!email.Contains('@') || !MimeKit.MailboxAddress.TryParse(email, out _)) { AccountStatus.Text = T("That email address doesn't look right."); return null; }
+            if (AInHost.Text.Trim().Length == 0 || AOutHost.Text.Trim().Length == 0) { AccountStatus.Text = T("Fill in both servers, or use Find server settings."); return null; }
+            if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = T("Ports are numbers from 1 to 65535."); return null; }
         }
         var a = new Account
         {
@@ -153,7 +156,7 @@ public partial class SettingsWindow : Window
         if (check && a.Kind != "local")
         {
             SaveAccountButton.IsEnabled = false;
-            AccountStatus.Text = "Connecting…";
+            AccountStatus.Text = T("Connecting…");
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
             var error = await Mailer.Test(a, cts.Token);
             SaveAccountButton.IsEnabled = true;
@@ -165,15 +168,17 @@ public partial class SettingsWindow : Window
         Mailer.Restart(a);
         AccountList.Items.Refresh();
         AccountList.SelectedItem = a;
-        AccountStatus.Text = "Saved.";
+        AccountStatus.Text = T("Saved.");
         isNew = false;
     }
 
     void RemoveAccount_Click(object sender, RoutedEventArgs e)
     {
         if (AccountList.SelectedItem is not Account a) return;
-        if (!Dialogs.Confirm(this, $"Remove {a.Title}? Its mail stays on the server, but the copy on this computer is deleted" + (a.Kind != "imap" ? ". For POP or local folders that is the only copy." : "."),
-                "Remove", danger: true)) return;
+        if (!Dialogs.Confirm(this, a.Kind != "imap"
+                ? T("Remove {0}? Its mail stays on the server, but the copy on this computer is deleted. For POP or local folders that is the only copy.", a.Title)
+                : T("Remove {0}? Its mail stays on the server, but the copy on this computer is deleted.", a.Title),
+                T("Remove"), danger: true)) return;
         Mailer.Stop(a.Id);
         Store.DeleteAccount(a.Id);
         s.Accounts.Remove(a);
@@ -276,7 +281,7 @@ public partial class SettingsWindow : Window
         var exe = Environment.ProcessPath!;
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\MailLabs.mailto"))
         {
-            k.SetValue("", "Mail Labs mailto link");
+            k.SetValue("", T("Mail Labs mailto link"));
             k.SetValue("URL Protocol", "");
             using var cmd = k.CreateSubKey(@"shell\open\command");
             cmd.SetValue("", $"\"{exe}\" \"%1\"");
@@ -284,7 +289,7 @@ public partial class SettingsWindow : Window
         using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Mail Labs\Capabilities"))
         {
             k.SetValue("ApplicationName", "Mail Labs");
-            k.SetValue("ApplicationDescription", "Mail, contacts and calendar");
+            k.SetValue("ApplicationDescription", T("Mail, contacts and calendar"));
             using var url = k.CreateSubKey("URLAssociations");
             url.SetValue("mailto", "MailLabs.mailto");
         }
@@ -325,7 +330,7 @@ public partial class SettingsWindow : Window
     {
         if (Application.Current.MainWindow is not MainWindow main) return;
         CheckUpdatesButton.IsEnabled = false;
-        UpdateStatus.Text = "Checking…";
+        UpdateStatus.Text = T("Checking…");
         UpdateStatus.Text = await main.CheckForUpdate(manual: true);
         CheckUpdatesButton.IsEnabled = true;
     }
@@ -369,6 +374,17 @@ public partial class SettingsWindow : Window
         if (quick is null) return;
         s.Templates.Remove(quick);
         QuickTextList.Items.Refresh();
+    }
+
+    // Every word on screen was read when its window was built, so a new language means starting again.
+    void LanguageBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || LanguageBox.SelectedValue is not string code || code == Strings.Setting) return;
+        s.Language = code;
+        s.Save();
+        if (!Dialogs.Confirm(this, T("Mail Labs restarts to show the new language."), T("Restart now"))) return;
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
+        ((MainWindow)Application.Current.MainWindow).Exit();
     }
 
     void OpenData_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Settings.Folder) { UseShellExecute = true });

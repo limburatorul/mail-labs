@@ -1,4 +1,5 @@
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -34,8 +35,8 @@ public static class Files
 
     public static string Size(long bytes) => bytes switch
     {
-        < 1024 => $"{bytes} B",
-        < 1024 * 1024 => $"{bytes / 1024.0:0} KB",
-        _ => $"{bytes / 1024.0 / 1024.0:0.0} MB",
+        < 1024 => T("{0} B", bytes),
+        < 1024 * 1024 => T("{0:0} KB", bytes / 1024.0),
+        _ => T("{0:0.0} MB", bytes / 1024.0 / 1024.0),
     };
 }

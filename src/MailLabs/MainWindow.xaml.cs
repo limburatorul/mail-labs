@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -59,7 +60,7 @@ public partial class MainWindow : Window
 
     void FirstRun()
     {
-        ReaderEmptyText.Text = "Add an account, or import your accounts from another mail app.";
+        ReaderEmptyText.Text = T("Add an account, or import your accounts from another mail app.");
         var d = new ImportWindow(s) { Owner = this };
         if (d.ShowDialog() != true) return;
         AfterAccountsChanged();
@@ -76,14 +77,14 @@ public partial class MainWindow : Window
         roots.Clear();
         if (s.Accounts.Count > 1)
         {
-            roots.Add(new FolderNode { Id = AllInboxes, Name = "All inboxes", Role = "inbox" });
-            roots.Add(new FolderNode { Id = AllUnread, Name = "Unread", Role = "all" });
-            roots.Add(new FolderNode { Id = AllStarred, Name = "Starred", Role = "flagged" });
+            roots.Add(new FolderNode { Id = AllInboxes, Name = T("All inboxes"), Role = "inbox" });
+            roots.Add(new FolderNode { Id = AllUnread, Name = T("Unread"), Role = "all" });
+            roots.Add(new FolderNode { Id = AllStarred, Name = T("Starred"), Role = "flagged" });
         }
         var (scheduled, snoozed, waiting) = VirtualPresence();
-        if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = "Scheduled", Role = "scheduled" });
-        if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = "Snoozed", Role = "snoozed" });
-        if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = "Awaiting reply", Role = "waiting" });
+        if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
+        if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
+        if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
@@ -93,7 +94,9 @@ public partial class MainWindow : Window
             var byPath = new Dictionary<string, FolderNode>();
             foreach (var r in mine.OrderBy(r => r.Path.Length))
             {
-                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? "Inbox" : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id), IsExpanded = false };
+                // Local folders keep their English names in the database: shown in the user's language.
+                var english = r.Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
+                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id), IsExpanded = false };
                 byPath[r.Path] = node;
             }
             foreach (var r in mine)
@@ -170,7 +173,7 @@ public partial class MainWindow : Window
         foreach (var r in roots.Where(r => r.IsAccount)) r.Unread = r.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
         UpdateUnifiedCounts(counts);
         var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
-        if (tray is not null) tray.Text = total > 0 ? $"Mail Labs ({total} unread)" : "Mail Labs";
+        if (tray is not null) tray.Text = total > 0 ? T("Mail Labs ({0} unread)", total) : "Mail Labs";
         Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
     }
 
@@ -201,7 +204,7 @@ public partial class MainWindow : Window
     {
         if (e.NewValue is not FolderNode n) return;
         folder = n;
-        ListTitle.Text = n.IsAccount ? n.Name + " · Inbox" : n.Name;
+        ListTitle.Text = n.IsAccount ? n.Name + " · " + T("Inbox") : n.Name;
         GroupToggle.IsChecked = Grouped;
         UpdateKinds();
         Reload();
@@ -330,7 +333,7 @@ public partial class MainWindow : Window
     void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ListTitle.Text = Search.Text.Length > 0 ? "Search" : folder?.Name ?? "";
+        ListTitle.Text = Search.Text.Length > 0 ? T("Search") : folder?.Name ?? "";
         searchTimer.Stop();
         searchTimer.Start();
     }
@@ -344,7 +347,7 @@ public partial class MainWindow : Window
         else if (rows.Count > 1)
         {
             ShowNothing();
-            ReaderEmptyText.Text = $"{Selected().Count} messages selected";
+            ReaderEmptyText.Text = N(Selected().Count, "{0} message selected", "{0} messages selected");
         }
     }
 
@@ -354,7 +357,7 @@ public partial class MainWindow : Window
         currentMime = null;
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
-        ReaderEmptyText.Text = "Select a message";
+        ReaderEmptyText.Text = T("Select a message");
     }
 
     // ---------- the reader ----------
@@ -427,13 +430,13 @@ public partial class MainWindow : Window
         RFromName.Text = m.Sender;
         RFromAddr.Text = m.FromName.Length > 0 ? m.FromAddr : "";
         RInitials.Text = Html.Initials(m.Sender);
-        RTo.Text = "To " + m.To + (m.Cc.Length > 0 ? "   Cc " + m.Cc : "");
+        RTo.Text = T("To {0}", m.To) + (m.Cc.Length > 0 ? "   " + T("Cc {0}", m.Cc) : "");
         RDate.Text = m.Date.ToLocalTime().ToString("f");
         StarButton.Content = m.Flagged ? "" : "";
         var row = Store.Folder(m.Folder);
         bool inSpam = row?.Role == "spam";
         SpamBanner.Visibility = inSpam ? Visibility.Visible : Visibility.Collapsed;
-        SpamButton.ToolTip = inSpam ? "Not spam (Shift+J)" : "Spam (J)";
+        SpamButton.ToolTip = inSpam ? T("Not spam (Shift+J)") : T("Spam (J)");
         ArchiveButton.IsEnabled = row is not null && Store.FolderByRole(row.Account, "archive") is not null;
         RemoteBanner.Visibility = InviteBanner.Visibility = Visibility.Collapsed;
         Attachments.ItemsSource = null;
@@ -460,7 +463,7 @@ public partial class MainWindow : Window
         if (current != m) return;
         if (mime is null)
         {
-            currentMime = new MimeMessage { Body = new TextPart("plain") { Text = m.Preview + "\n\n(The full message couldn't be downloaded. It will be when the account is back online.)" } };
+            currentMime = new MimeMessage { Body = new TextPart("plain") { Text = m.Preview + "\n\n" + T("(The full message couldn't be downloaded. It will be when the account is back online.)") } };
             Render(m, currentMime);
             return;
         }
@@ -474,13 +477,13 @@ public partial class MainWindow : Window
         bool hasRemote = mime.HtmlBody is { } h && Html.HasRemote(h);
         remoteAllowed = !inSpam && hasRemote && Trusted(m.FromAddr);
         RemoteBanner.Visibility = hasRemote && !remoteAllowed && !inSpam ? Visibility.Visible : Visibility.Collapsed;
-        TrustButton.Content = $"Always from {m.FromAddr}";
+        TrustButton.Content = T("Always from {0}", m.FromAddr);
         var (web, mail, _) = Outbox.UnsubscribeOf(mime);
-        UnsubButton.Content = "Unsubscribe";
+        UnsubButton.Content = T("Unsubscribe");
         UnsubButton.IsEnabled = true;
         UnsubButton.Visibility = (web ?? mail) is not null && !inSpam && m.OutboxId == 0 ? Visibility.Visible : Visibility.Collapsed;
         int trackers = mime.HtmlBody is { } body ? Html.Trackers(body) : 0;
-        TrackerNote.Text = trackers == 1 ? "Tracking pixel blocked" : $"{trackers} tracking pixels blocked";
+        TrackerNote.Text = N(trackers, "Tracking pixel blocked", "{0} tracking pixels blocked");
         TrackerNote.Visibility = trackers > 0 ? Visibility.Visible : Visibility.Collapsed;
         Attachments.ItemsSource = mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
 
@@ -529,9 +532,9 @@ public partial class MainWindow : Window
     {
         if (thread.Count < 2) { ConversationBox.Visibility = Visibility.Collapsed; return; }
         fillingConversation = true;
-        ConversationTitle.Text = $"{thread.Count} messages in this conversation";
+        ConversationTitle.Text = N(thread.Count, "{0} message in this conversation", "{0} messages in this conversation");
         var position = thread.FindIndex(t => t.Id == m.Id) + 1;
-        ConversationWhere.Text = position > 0 ? $"{position} of {thread.Count}" : "";
+        ConversationWhere.Text = position > 0 ? T("{0} of {1}", position, thread.Count) : "";
         Conversation.ItemsSource = thread;
         Conversation.SelectedItem = thread.FirstOrDefault(t => t.Id == m.Id);
         Conversation.Visibility = conversationOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -558,7 +561,7 @@ public partial class MainWindow : Window
     void AddInvite_Click(object sender, RoutedEventArgs e)
     {
         foreach (var ev in invite) Store.SaveEvent(ev);
-        InviteText.Text = "Added to your calendar.";
+        InviteText.Text = T("Added to your calendar.");
         RefreshCalendar();
     }
 
@@ -575,7 +578,7 @@ public partial class MainWindow : Window
     void AttachmentSaveAll_Click(object sender, RoutedEventArgs e)
     {
         if (Attachments.ItemsSource is not List<AttachmentItem> all) return;
-        var d = new OpenFolderDialog { Title = "Save all attachments to" };
+        var d = new OpenFolderDialog { Title = T("Save all attachments to") };
         if (d.ShowDialog(this) != true) return;
         foreach (var a in all) Files.Save(a.Part, Files.Unique(Path.Combine(d.FolderName, a.FileName)));
     }
@@ -679,8 +682,9 @@ public partial class MainWindow : Window
             if (sel.Count == 0) return;
         }
         bool permanent = sel.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null));
-        if (permanent && !Dialogs.Confirm(this, sel.Count == 1 ? "Delete this message for good? It can't be undone." : $"Delete these {sel.Count} messages for good? It can't be undone.",
-                "Delete", danger: true)) return;
+        if (permanent && !Dialogs.Confirm(this, sel.Count == 1 ? T("Delete this message for good? It can't be undone.")
+                : N(sel.Count, "Delete this {0} message for good? It can't be undone.", "Delete these {0} messages for good? It can't be undone."),
+                T("Delete"), danger: true)) return;
         Remove(sel);
         Mailer.Delete(sel);
     }
@@ -742,12 +746,12 @@ public partial class MainWindow : Window
         foreach (var (key, name, color) in Tags.Standard)
         {
             var on = sel.All(m => m.TagList.Contains(key));
-            var item = new MenuItem { Header = name, IsCheckable = true, IsChecked = on, Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = (Brush)new BrushConverter().ConvertFromString(color)! } };
+            var item = new MenuItem { Header = T(name), IsCheckable = true, IsChecked = on, Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = (Brush)new BrushConverter().ConvertFromString(color)! } };
             item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
             TagMenu.Items.Add(item);
         }
         SnoozeMenu_Opening(SnoozeMenu, sel);
-        PinMenu.Header = sel.All(m => m.Pinned) ? "Unpin" : "Pin to top";
+        PinMenu.Header = sel.All(m => m.Pinned) ? T("Unpin") : T("Pin to top");
         EditScheduledMenu.Visibility = sel[0].OutboxId > 0 ? Visibility.Visible : Visibility.Collapsed;
         StopWaitingMenu.Visibility = folder?.Id == Waiting ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -767,14 +771,14 @@ public partial class MainWindow : Window
     {
         var m = Selected().FirstOrDefault() ?? current;
         if (m is null || Store.Body(m.Id) is not { } raw) return;
-        var d = new SaveFileDialog { FileName = Files.Safe(m.ShownSubject) + ".eml", Filter = "Email message|*.eml" };
+        var d = new SaveFileDialog { FileName = Files.Safe(m.ShownSubject) + ".eml", Filter = T("Email message") + "|*.eml" };
         if (d.ShowDialog(this) == true) File.WriteAllBytes(d.FileName, raw);
     }
 
     void Source_Click(object sender, RoutedEventArgs e)
     {
         if (current is null || Store.Body(current.Id) is not { } raw) return;
-        Dialogs.ShowText(this, "Message source", Encoding.UTF8.GetString(raw));
+        Dialogs.ShowText(this, T("Message source"), Encoding.UTF8.GetString(raw));
     }
 
     void Print_Click(object sender, RoutedEventArgs e) => Web.CoreWebView2?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
@@ -783,7 +787,7 @@ public partial class MainWindow : Window
     {
         var m = Selected().FirstOrDefault() ?? current;
         if (m is null) return;
-        var rule = new Rule { Name = "From " + m.Sender, AccountId = Mailer.AccountOf(m.Folder)?.Id, Conds = [new Cond { Field = Field.From, Op = Op.Contains, Value = m.FromAddr }] };
+        var rule = new Rule { Name = T("From {0}", m.Sender), AccountId = Mailer.AccountOf(m.Folder)?.Id, Conds = [new Cond { Field = Field.From, Op = Op.Contains, Value = m.FromAddr }] };
         var d = new SettingsWindow(s, newRule: rule) { Owner = this };
         d.ShowDialog();
         AfterAccountsChanged();
@@ -799,7 +803,7 @@ public partial class MainWindow : Window
         menuFolder = tvi?.DataContext as FolderNode;
         if (menuFolder is null || menuFolder.Id <= 0) { e.Handled = true; return; }
         EmptyMenu.Visibility = menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
-        EmptyMenu.Header = "Empty " + menuFolder.Name;
+        EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
 
     static T? Ancestor<T>(DependencyObject? d) where T : DependencyObject
@@ -820,13 +824,13 @@ public partial class MainWindow : Window
     {
         if (menuFolder is null) return;
         int n = await Mailer.RunFilters(menuFolder.Id, s.Rules);
-        SyncStatus.Text = n == 0 ? "No filter matched." : $"Filters applied to {n} message(s).";
+        SyncStatus.Text = n == 0 ? T("No filter matched.") : N(n, "Filters applied to {0} message.", "Filters applied to {0} messages.");
     }
 
     void ImportIntoFolder_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null) return;
-        var d = new OpenFileDialog { Multiselect = true, Filter = "Mail files|*.eml;*.mbox;*.mbx|All files|*.*" };
+        var d = new OpenFileDialog { Multiselect = true, Filter = T("Mail files") + "|*.eml;*.mbox;*.mbx|" + T("All files") + "|*.*" };
         if (d.ShowDialog(this) == true) ImportFiles(d.FileNames, menuFolder.Id);
     }
 
@@ -835,7 +839,7 @@ public partial class MainWindow : Window
         if (Store.Folder(folderId) is not { } row || s.Accounts.FirstOrDefault(a => a.Id == row.Account) is not { } acc) return;
         if (acc.Kind == "imap")
         {
-            Dialogs.Tell(this, "Mail is imported into local folders (a Local Folders account or a POP account). Drag messages to a server folder afterwards.");
+            Dialogs.Tell(this, T("Mail is imported into local folders (a Local Folders account or a POP account). Drag messages to a server folder afterwards."));
             return;
         }
         int n = await Task.Run(() =>
@@ -844,13 +848,13 @@ public partial class MainWindow : Window
             foreach (var f in files.Where(f => !f.EndsWith(".eml", StringComparison.OrdinalIgnoreCase))) c += Import.Mbox(f, acc, row.Path);
             return c;
         });
-        SyncStatus.Text = $"{n:N0} message(s) imported.";
+        SyncStatus.Text = N(n, "{0:N0} message imported.", "{0:N0} messages imported.");
     }
 
     async void EmptyFolder_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null) return;
-        if (!Dialogs.Confirm(this, $"Delete everything in {menuFolder.Name} for good? It can't be undone.", "Empty", danger: true)) return;
+        if (!Dialogs.Confirm(this, T("Delete everything in {0} for good? It can't be undone.", menuFolder.Name), T("Empty"), danger: true)) return;
         var id = menuFolder.Id;
         var list = await Task.Run(() => Store.List([id], "", Store.Quick.None));
         Mailer.Delete(list, permanent: true);
@@ -964,11 +968,11 @@ public partial class MainWindow : Window
         using var icon = Application.GetResourceStream(new Uri("pack://application:,,,/maillabs.ico")).Stream;
         tray = new System.Windows.Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon), Text = "Mail Labs", Visible = true };
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Open Mail Labs", null, (_, _) => ShowFromTray());
-        menu.Items.Add("New message", null, (_, _) => { ShowFromTray(); Compose(ComposeMode.New); });
-        menu.Items.Add("Check mail", null, (_, _) => Mailer.SyncNow());
+        menu.Items.Add(T("Open Mail Labs"), null, (_, _) => ShowFromTray());
+        menu.Items.Add(T("New message"), null, (_, _) => { ShowFromTray(); Compose(ComposeMode.New); });
+        menu.Items.Add(T("Check mail"), null, (_, _) => Mailer.SyncNow());
         menu.Items.Add("-");
-        menu.Items.Add("Exit", null, (_, _) => Exit());
+        menu.Items.Add(T("Exit"), null, (_, _) => Exit());
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray(); };
         tray.BalloonTipClicked += (_, _) => ShowFromTray();
@@ -977,8 +981,8 @@ public partial class MainWindow : Window
     void Notify(string account, List<(string From, string Subject)> items)
     {
         if (tray is null) return;
-        var text = items.Count == 1 ? $"{items[0].From}\n{items[0].Subject}" : string.Join("\n", items.Take(3).Select(i => $"{i.From}: {i.Subject}")) + (items.Count > 3 ? $"\n…and {items.Count - 3} more" : "");
-        tray.ShowBalloonTip(6000, items.Count == 1 ? $"New mail · {account}" : $"{items.Count} new messages · {account}", text, System.Windows.Forms.ToolTipIcon.None);
+        var text = items.Count == 1 ? $"{items[0].From}\n{items[0].Subject}" : string.Join("\n", items.Take(3).Select(i => $"{i.From}: {i.Subject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
+        tray.ShowBalloonTip(6000, items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account, text, System.Windows.Forms.ToolTipIcon.None);
     }
 
     public void ShowFromTray()
@@ -988,7 +992,7 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    void Exit()
+    internal void Exit()
     {
         exiting = true;
         Close();

@@ -9,6 +9,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using MimeKit;
 using MimeKit.Utils;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -67,13 +68,14 @@ public partial class ComposeWindow : Window
                 if (toList.All(Me) && om.To.Mailboxes.Any()) toList = [.. om.To.Mailboxes];   // replying to your own sent mail
                 To.Text = string.Join(", ", toList.DistinctBy(x => x.Address.ToLowerInvariant()));
                 Subject.Text = Regex.IsMatch(subject, @"^\s*re\s*:", RegexOptions.IgnoreCase) ? subject : "Re: " + subject;
-                body = "<br>" + sig + $"<br><div>On {om.Date.ToLocalTime():f}, {Html.Encode(om.From.ToString())} wrote:</div><blockquote type=\"cite\">{Inline(Html.Quotable(om))}</blockquote>";
+                body = "<br>" + sig + "<br><div>" + Html.Encode(T("On {0:f}, {1} wrote:", om.Date.ToLocalTime(), om.From.ToString())) + $"</div><blockquote type=\"cite\">{Inline(Html.Quotable(om))}</blockquote>";
                 break;
             case ComposeMode.Forward:
                 Subject.Text = Regex.IsMatch(subject, @"^\s*fwd?\s*:", RegexOptions.IgnoreCase) ? subject : "Fwd: " + subject;
                 foreach (var part in om.Attachments) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
-                body = "<br>" + sig + "<br><div>---------- Forwarded message ----------<br>" +
-                       $"From: {Html.Encode(om.From.ToString())}<br>Date: {om.Date.ToLocalTime():f}<br>Subject: {Html.Encode(subject)}<br>To: {Html.Encode(om.To.ToString())}</div><br>" +
+                body = "<br>" + sig + "<br><div>" + Html.Encode(T("---------- Forwarded message ----------")) + "<br>" +
+                       Html.Encode(T("From: {0}", om.From.ToString())) + "<br>" + Html.Encode(T("Date: {0:f}", om.Date.ToLocalTime())) + "<br>" +
+                       Html.Encode(T("Subject: {0}", subject)) + "<br>" + Html.Encode(T("To: {0}", om.To.ToString())) + "</div><br>" +
                        Inline(Html.Quotable(om));
                 break;
             case ComposeMode.Draft:
@@ -135,7 +137,7 @@ public partial class ComposeWindow : Window
 
     async Task<MimeMessage?> Build(bool forSending)
     {
-        if (Account is not { } a) { Status.Text = "Add an account first."; return null; }
+        if (Account is not { } a) { Status.Text = T("Add an account first."); return null; }
         var m = new MimeMessage { Subject = Subject.Text.Trim(), MessageId = messageId, Date = DateTimeOffset.Now };
         m.From.Add(new MailboxAddress(a.DisplayName, a.Email));
         foreach (var (box, list) in new[] { (To, m.To), (Cc, m.Cc), (Bcc, m.Bcc) })
@@ -144,13 +146,13 @@ public partial class ComposeWindow : Window
             if (text.Length == 0) continue;
             if (!InternetAddressList.TryParse(text.Replace(';', ','), out var parsed) || parsed.Mailboxes.Any(x => !x.Address.Contains('@')))
             {
-                Status.Text = "One of the addresses doesn't look right: " + text;
+                Status.Text = T("One of the addresses doesn't look right: {0}", text);
                 box.Focus();
                 return null;
             }
             list.AddRange(parsed);
         }
-        if (forSending && m.To.Count + m.Cc.Count + m.Bcc.Count == 0) { Status.Text = "Who is it for?"; To.Focus(); return null; }
+        if (forSending && m.To.Count + m.Cc.Count + m.Bcc.Count == 0) { Status.Text = T("Who is it for?"); To.Focus(); return null; }
         if (om is not null && mode is ComposeMode.Reply or ComposeMode.ReplyAll or ComposeMode.Forward)
         {
             m.InReplyTo = om.MessageId;
@@ -191,7 +193,7 @@ public partial class ComposeWindow : Window
     async Task Send(DateTime at)
     {
         if (await Build(forSending: true) is not { } m || Account is not { } a) return;
-        if (string.IsNullOrEmpty(m.Subject) && !Dialogs.Confirm(this, "Send without a subject?", "Send")) return;
+        if (string.IsNullOrEmpty(m.Subject) && !Dialogs.Confirm(this, T("Send without a subject?"), T("Send"))) return;
         var id = Outbox.Queue(a, m, at, orig, answerFlag, watchDays);
         sent = true;
         RemoveOldDrafts(includeOriginal: true);
@@ -213,7 +215,7 @@ public partial class ComposeWindow : Window
         DateTime? at = sender == LaterHour ? now.AddHours(1)
             : sender == LaterMorning ? now.Date.AddDays(1).AddHours(8)
             : sender == LaterMonday ? now.Date.AddDays(((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7 is 0 ? 7 : ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7).AddHours(8)
-            : Dialogs.PickTime(this, "Send later", now.AddHours(1));
+            : Dialogs.PickTime(this, T("Send later"), now.AddHours(1));
         if (at is { } when && when > now) await Send(when);
     }
 
@@ -222,7 +224,13 @@ public partial class ComposeWindow : Window
         var item = (MenuItem)sender;
         watchDays = int.Parse((string)item.Tag);
         foreach (var m in SendMenu.Items.OfType<MenuItem>().Where(m => m.IsCheckable)) m.IsChecked = m == item;
-        Status.Text = watchDays > 0 ? $"You'll be reminded if nobody replies in {(watchDays == 1 ? "a day" : watchDays == 7 ? "a week" : watchDays + " days")}." : "";
+        Status.Text = watchDays switch
+        {
+            <= 0 => "",
+            1 => T("You'll be reminded if nobody replies in a day."),
+            7 => T("You'll be reminded if nobody replies in a week."),
+            _ => N(watchDays, "You'll be reminded if nobody replies in {0} day.", "You'll be reminded if nobody replies in {0} days."),
+        };
     }
 
     void Templates_Click(object sender, RoutedEventArgs e)
@@ -242,7 +250,7 @@ public partial class ComposeWindow : Window
             TemplatesMenu.Items.Add(item);
         }
         if (TemplatesMenu.Items.Count > 0) TemplatesMenu.Items.Add(new Separator());
-        var manage = new MenuItem { Header = "Manage quick text…" };
+        var manage = new MenuItem { Header = T("Manage quick text…") };
         manage.Click += (_, _) => new SettingsWindow(s, tab: "Quick text") { Owner = this }.ShowDialog();
         TemplatesMenu.Items.Add(manage);
         TemplatesButton.ContextMenu.PlacementTarget = TemplatesButton;
@@ -264,14 +272,14 @@ public partial class ComposeWindow : Window
         RemoveOldDrafts(includeOriginal: true);
         Mailer.SaveCopy(a, m, "drafts", MF.Seen | MF.Draft);
         changed = false;
-        Status.Text = $"Draft saved {DateTime.Now:t}";
+        Status.Text = T("Draft saved {0:t}", DateTime.Now);
         return true;
     }
 
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (sent || !(changed || Subject.Text.Length > 0 && mode == ComposeMode.New)) return;
-        var r = Dialogs.Ask(this, "Keep this message as a draft?", ["Save draft", "Discard", "Keep writing"]);
+        var r = Dialogs.Ask(this, T("Keep this message as a draft?"), [T("Save draft"), T("Discard"), T("Keep writing")]);
         if (r is 2 or -1) { e.Cancel = true; return; }
         if (r == 0)
         {
@@ -289,7 +297,7 @@ public partial class ComposeWindow : Window
 
     void Subject_TextChanged(object sender, TextChangedEventArgs e)
     {
-        Title = Subject.Text.Length > 0 ? Subject.Text : "New message";
+        Title = Subject.Text.Length > 0 ? Subject.Text : T("New message");
         changed = true;
     }
 
@@ -316,7 +324,7 @@ public partial class ComposeWindow : Window
         Files.ItemsSource = files.ToList();
         changed = true;
         var total = files.Where(f => f.Path is not null).Sum(f => new FileInfo(f.Path!).Length);
-        Status.Text = total > 20 * 1024 * 1024 ? $"Attachments total {MailLabs.Files.Size(total)}: many servers refuse messages over 20–25 MB." : "";
+        Status.Text = total > 20 * 1024 * 1024 ? T("Attachments total {0}: many servers refuse messages over 20–25 MB.", MailLabs.Files.Size(total)) : "";
     }
 
     void RemoveFile_Click(object sender, RoutedEventArgs e)
@@ -335,7 +343,7 @@ public partial class ComposeWindow : Window
             "quote" => "document.execCommand('formatBlock', false, 'blockquote')",
             "bigger" => "document.execCommand('fontSize', false, '5')",
             "smaller" => "document.execCommand('fontSize', false, '2')",
-            "link" => Dialogs.Input(this, "Link", "Address (https://…)", "https://") is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "mailto"
+            "link" => Dialogs.Input(this, T("Link"), T("Address (https://…)"), "https://") is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "mailto"
                 ? $"document.execCommand('createLink', false, {JsonSerializer.Serialize(u.AbsoluteUri)})" : null,
             "image" => PickImage(),
             _ => $"document.execCommand('{cmd}')",
@@ -348,7 +356,7 @@ public partial class ComposeWindow : Window
 
     string? PickImage()
     {
-        var d = new OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.gif;*.webp" };
+        var d = new OpenFileDialog { Filter = T("Pictures") + "|*.png;*.jpg;*.jpeg;*.gif;*.webp" };
         if (d.ShowDialog(this) != true) return null;
         var ext = System.IO.Path.GetExtension(d.FileName).TrimStart('.').ToLowerInvariant().Replace("jpg", "jpeg");
         return $"document.execCommand('insertImage', false, 'data:image/{ext};base64,{Convert.ToBase64String(File.ReadAllBytes(d.FileName))}')";

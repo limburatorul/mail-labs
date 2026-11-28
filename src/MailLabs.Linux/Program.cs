@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using Avalonia;
+using Avalonia.Media;
 
 namespace MailLabs;
 
@@ -18,6 +19,9 @@ static class Program
     {
         var mailto = args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
         using var single = new Mutex(true, @"Global\mail-labs-" + Environment.UserName, out bool first);
+        if (!first && args.Contains("--restart"))   // started by the copy that is quitting (a new language): wait for it
+            try { first = single.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
         if (!first)
         {
             try
@@ -33,6 +37,7 @@ static class Program
         LinuxSecrets.Use();
         Store.Init();
         App.S = Settings.Load();
+        Strings.Use(App.S.Language);   // before any window: they read their words once
         App.Mailto = mailto;
         _ = Task.Run(Listen);
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
@@ -62,5 +67,12 @@ static class Program
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTextWriter(Console.Error, Avalonia.Logging.LogEventLevel.Warning);
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        var app = AppBuilder.Configure<App>().UsePlatformDetect().LogToTextWriter(Console.Error, Avalonia.Logging.LogEventLevel.Warning);
+        // Han characters missing from the UI font are taken from the CJK font of the language shown, or Chinese would be
+        // drawn with Japanese shapes (or the reverse). Without that font, fontconfig's own choice still applies.
+        string? cjk = Strings.Code switch { "zh" => "Noto Sans CJK SC", "zh-Hant" => "Noto Sans CJK TC", "ja" => "Noto Sans CJK JP", _ => null };
+        return cjk is null ? app : app.With(new FontManagerOptions { FontFallbacks = [new FontFallback { FontFamily = new Avalonia.Media.FontFamily(cjk) }] });
+    }
 }

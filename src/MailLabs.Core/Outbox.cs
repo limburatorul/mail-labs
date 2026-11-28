@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using MailKit;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -96,7 +97,7 @@ public static class Outbox
             {
                 using var body = new FormUrlEncodedContent([new("List-Unsubscribe", "One-Click")]);
                 using var r = await http.PostAsync(web, body);
-                if (r.IsSuccessStatusCode) return "Unsubscribed.";
+                if (r.IsSuccessStatusCode) return T("Unsubscribed.");
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // fall through to the other ways
         }
@@ -107,13 +108,13 @@ public static class Outbox
             msg.From.Add(new MailboxAddress(a.DisplayName, a.Email));
             msg.To.Add(MailboxAddress.Parse(Uri.UnescapeDataString(mail.AbsolutePath)));
             Queue(a, msg, DateTime.Now, null, MF.None, 0);
-            return "Unsubscribe request sent.";
+            return T("Unsubscribe request sent.");
         }
         if (web is not null)
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(web.AbsoluteUri) { UseShellExecute = true });
-            return "Finish on the page that opened in your browser.";
+            return T("Finish on the page that opened in your browser.");
         }
-        return "This sender doesn't offer a way to unsubscribe.";
+        return T("This sender doesn't offer a way to unsubscribe.");
     }
 }

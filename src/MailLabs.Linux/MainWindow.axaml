@@ -15,13 +15,13 @@
   <Grid ColumnDefinitions="64,*">
     <!-- Rail -->
     <DockPanel Margin="10,14,0,14">
-      <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Content="{x:Static local:Icons.Settings}" ToolTip.Tip="Settings, accounts and filters" Click="Settings_Click" />
-      <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Margin="0,0,0,4" Content="{x:Static local:Icons.Download}" ToolTip.Tip="Import from Thunderbird, mbox or .eml" Click="Import_Click" />
+      <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Content="{x:Static local:Icons.Settings}" ToolTip.Tip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
+      <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Margin="0,0,0,4" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import from Thunderbird, mbox or .eml'}" Click="Import_Click" />
       <StackPanel>
-        <RadioButton x:Name="RailMail" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Mail}" IsChecked="True" ToolTip.Tip="Mail (Ctrl+1)" IsCheckedChanged="Rail_Changed" />
-        <RadioButton x:Name="RailContacts" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Person}" ToolTip.Tip="Contacts (Ctrl+2)" IsCheckedChanged="Rail_Changed" />
-        <RadioButton x:Name="RailCalendar" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Calendar}" ToolTip.Tip="Calendar (Ctrl+3)" IsCheckedChanged="Rail_Changed" />
-        <RadioButton x:Name="RailTasks" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Tasks}" ToolTip.Tip="Tasks (Ctrl+4)" IsCheckedChanged="Rail_Changed" />
+        <RadioButton x:Name="RailMail" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Mail}" IsChecked="True" ToolTip.Tip="{local:T 'Mail (Ctrl+1)'}" IsCheckedChanged="Rail_Changed" />
+        <RadioButton x:Name="RailContacts" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Person}" ToolTip.Tip="{local:T 'Contacts (Ctrl+2)'}" IsCheckedChanged="Rail_Changed" />
+        <RadioButton x:Name="RailCalendar" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Calendar}" ToolTip.Tip="{local:T 'Calendar (Ctrl+3)'}" IsCheckedChanged="Rail_Changed" />
+        <RadioButton x:Name="RailTasks" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Tasks}" ToolTip.Tip="{local:T 'Tasks (Ctrl+4)'}" IsCheckedChanged="Rail_Changed" />
       </StackPanel>
     </DockPanel>
 
@@ -29,10 +29,10 @@
     <Grid x:Name="MailView" Grid.Column="1" Margin="8,14,14,14" ColumnDefinitions="250,10,400,10,*">
       <Border Classes="card" Padding="10">
         <DockPanel>
-          <Button DockPanel.Dock="Top" Classes="pill primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,8" Margin="2,2,2,10" Click="New_Click" ToolTip.Tip="New message (Ctrl+N)">
+          <Button DockPanel.Dock="Top" Classes="pill primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,8" Margin="2,2,2,10" Click="New_Click" ToolTip.Tip="{local:T 'New message (Ctrl+N)'}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Classes="icon" Text="{x:Static local:Icons.Compose}" Foreground="White" />
-              <TextBlock Text="New message" VerticalAlignment="Center" />
+              <TextBlock Text="{local:T 'New message'}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource AccentTint}" Padding="12,10" Margin="2,8,2,0" IsVisible="False">
@@ -40,8 +40,8 @@
               <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Foreground="{DynamicResource AccentText}" FontWeight="SemiBold" />
               <TextBlock x:Name="UpdateNotes" Classes="hint" MaxHeight="48" />
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
-                <Button Classes="pill primary" Padding="12,4" Content="Download" Click="UpdateDownload_Click" />
-                <Button Classes="pill" Padding="12,4" Content="Later" Click="UpdateLater_Click" />
+                <Button Classes="pill primary" Padding="12,4" Content="{local:T 'Download'}" Click="UpdateDownload_Click" />
+                <Button Classes="pill" Padding="12,4" Content="{local:T 'Later'}" Click="UpdateLater_Click" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -49,11 +49,11 @@
           <TreeView x:Name="Folders" Classes="folders" SelectionChanged="Folders_SelectionChanged">
             <TreeView.ContextMenu>
               <ContextMenu Opening="Folders_ContextMenuOpening">
-                <MenuItem Header="Mark all as read" Click="MarkFolderRead_Click" />
-                <MenuItem Header="Run filters on this folder" Click="RunFilters_Click" />
-                <MenuItem Header="Import .eml / .mbox into this folder…" Click="ImportIntoFolder_Click" />
+                <MenuItem Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
+                <MenuItem Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
+                <MenuItem Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
                 <Separator />
-                <MenuItem x:Name="EmptyMenu" Header="Empty" Click="EmptyFolder_Click" />
+                <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
               </ContextMenu>
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
@@ -76,15 +76,15 @@
       <Border Grid.Column="2" Classes="card" Padding="8">
         <DockPanel>
           <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-            <TextBox x:Name="Search" PlaceholderText="Search mail" Padding="34,6,10,6" TextChanged="Search_TextChanged" ToolTip.Tip="Search all folders. Try from:, to:, subject: (Ctrl+K)" />
+            <TextBox x:Name="Search" PlaceholderText="{local:T 'Search mail'}" Padding="34,6,10,6" TextChanged="Search_TextChanged" ToolTip.Tip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
             <TextBlock Classes="icon" Text="{x:Static local:Icons.Search}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
           </Grid>
           <DockPanel DockPanel.Dock="Top" Margin="6,0,4,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <ToggleButton x:Name="GroupToggle" Classes="chip mode" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Conversation}" IsChecked="True" Click="Group_Click" ToolTip.Tip="Group by conversation in this folder" />
-              <ToggleButton x:Name="QuickUnread" Classes="chip" Content="Unread" Click="Quick_Click" />
-              <ToggleButton x:Name="QuickFlagged" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Star}" Click="Quick_Click" ToolTip.Tip="Starred" />
-              <ToggleButton x:Name="QuickAttach" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0" Content="{x:Static local:Icons.Attach}" Click="Quick_Click" ToolTip.Tip="With attachments" />
+              <ToggleButton x:Name="GroupToggle" Classes="chip mode" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Conversation}" IsChecked="True" Click="Group_Click" ToolTip.Tip="{local:T 'Group by conversation in this folder'}" />
+              <ToggleButton x:Name="QuickUnread" Classes="chip" Content="{local:T 'Unread'}" Click="Quick_Click" />
+              <ToggleButton x:Name="QuickFlagged" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Star}" Click="Quick_Click" ToolTip.Tip="{local:T 'Starred'}" />
+              <ToggleButton x:Name="QuickAttach" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0" Content="{x:Static local:Icons.Attach}" Click="Quick_Click" ToolTip.Tip="{local:T 'With attachments'}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock x:Name="ListTitle" Classes="title" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="160" />
@@ -93,37 +93,37 @@
           </DockPanel>
           <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" IsVisible="False">
             <UniformGrid Rows="1">
-              <RadioButton x:Name="KindAll" Classes="segment" GroupName="Kind" Padding="8,4" Content="All" IsChecked="True" IsCheckedChanged="Kind_Changed" />
-              <RadioButton x:Name="KindPeople" Classes="segment" GroupName="Kind" Padding="8,4" Content="People" IsCheckedChanged="Kind_Changed" />
-              <RadioButton x:Name="KindNews" Classes="segment" GroupName="Kind" Padding="8,4" Content="Newsletters" IsCheckedChanged="Kind_Changed" />
-              <RadioButton x:Name="KindNotes" Classes="segment" GroupName="Kind" Padding="8,4" Content="Notifications" IsCheckedChanged="Kind_Changed" />
+              <RadioButton x:Name="KindAll" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'All'}" IsChecked="True" IsCheckedChanged="Kind_Changed" />
+              <RadioButton x:Name="KindPeople" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'People'}" IsCheckedChanged="Kind_Changed" />
+              <RadioButton x:Name="KindNews" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'Newsletters'}" IsCheckedChanged="Kind_Changed" />
+              <RadioButton x:Name="KindNotes" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'Notifications'}" IsCheckedChanged="Kind_Changed" />
             </UniformGrid>
           </Border>
           <Grid>
             <ListBox x:Name="Messages" Classes="rows" SelectionMode="Multiple" SelectionChanged="Messages_SelectionChanged" DoubleTapped="Messages_DoubleTapped">
               <ListBox.ContextMenu>
                 <ContextMenu Opening="Messages_ContextMenuOpening">
-                  <MenuItem Header="Reply" InputGesture="Ctrl+R" Click="Reply_Click" />
-                  <MenuItem Header="Reply all" InputGesture="Ctrl+Shift+R" Click="ReplyAll_Click" />
-                  <MenuItem Header="Forward" InputGesture="Ctrl+L" Click="Forward_Click" />
+                  <MenuItem Header="{local:T 'Reply'}" InputGesture="Ctrl+R" Click="Reply_Click" />
+                  <MenuItem Header="{local:T 'Reply all'}" InputGesture="Ctrl+Shift+R" Click="ReplyAll_Click" />
+                  <MenuItem Header="{local:T 'Forward'}" InputGesture="Ctrl+L" Click="Forward_Click" />
                   <Separator />
-                  <MenuItem Header="Mark as read / unread" InputGesture="M" Click="ToggleRead_Click" />
-                  <MenuItem Header="Star / unstar" InputGesture="S" Click="ToggleStar_Click" />
-                  <MenuItem x:Name="TagMenu" Header="Tag" />
-                  <MenuItem x:Name="MoveMenu" Header="Move to" />
-                  <MenuItem x:Name="SnoozeMenu" Header="Snooze" />
-                  <MenuItem x:Name="PinMenu" Header="Pin to top" InputGesture="P" Click="Pin_Click" />
-                  <MenuItem x:Name="EditScheduledMenu" Header="Edit before it goes" Click="EditScheduled_Click" />
-                  <MenuItem x:Name="StopWaitingMenu" Header="Stop waiting for a reply" Click="StopWaiting_Click" />
+                  <MenuItem Header="{local:T 'Mark as read / unread'}" InputGesture="M" Click="ToggleRead_Click" />
+                  <MenuItem Header="{local:T 'Star / unstar'}" InputGesture="S" Click="ToggleStar_Click" />
+                  <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
+                  <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
+                  <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
+                  <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGesture="P" Click="Pin_Click" />
+                  <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
+                  <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
                   <Separator />
-                  <MenuItem Header="Archive" InputGesture="A" Click="Archive_Click" />
-                  <MenuItem Header="Spam" InputGesture="J" Click="Spam_Click" />
-                  <MenuItem Header="Not spam" InputGesture="Shift+J" Click="NotSpam_Click" />
-                  <MenuItem Header="Delete" InputGesture="Delete" Click="Delete_Click" />
+                  <MenuItem Header="{local:T 'Archive'}" InputGesture="A" Click="Archive_Click" />
+                  <MenuItem Header="{local:T 'Spam'}" InputGesture="J" Click="Spam_Click" />
+                  <MenuItem Header="{local:T 'Not spam'}" InputGesture="Shift+J" Click="NotSpam_Click" />
+                  <MenuItem Header="{local:T 'Delete'}" InputGesture="Delete" Click="Delete_Click" />
                   <Separator />
-                  <MenuItem Header="Create task…" Click="TaskFromMessage_Click" />
-                  <MenuItem Header="Filter messages like this…" Click="FilterLikeThis_Click" />
-                  <MenuItem Header="Save as .eml…" Click="SaveEml_Click" />
+                  <MenuItem Header="{local:T 'Create task…'}" Click="TaskFromMessage_Click" />
+                  <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
+                  <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
                 </ContextMenu>
               </ListBox.ContextMenu>
               <ListBox.ItemTemplate>
@@ -161,18 +161,18 @@
                     <Border Classes="quick" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
                             CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
                       <StackPanel Orientation="Horizontal">
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="Archive" Click="QuickArchive_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="Snooze" Click="QuickSnooze_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="Mark as read / unread" Click="QuickRead_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="Pin to top" Click="QuickPin_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="Delete" Click="QuickDelete_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{local:T 'Mark as read / unread'}" Click="QuickRead_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" Click="QuickDelete_Click" />
                       </StackPanel>
                     </Border>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock x:Name="ListEmpty" Text="Nothing here" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+            <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
             <!-- Undo send: a floating glass capsule in the theme's colours. -->
             <Border x:Name="UndoBar" Classes="capsule" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="22,8,8,8" IsVisible="False">
               <Border.Transitions>
@@ -180,7 +180,7 @@
               </Border.Transitions>
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
-                <Button x:Name="UndoButton" Classes="pill primary" Content="Undo" Click="Undo_Click" />
+                <Button x:Name="UndoButton" Classes="pill primary" Content="{local:T 'Undo'}" Click="Undo_Click" />
               </StackPanel>
             </Border>
           </Grid>
@@ -193,27 +193,27 @@
         <Grid>
           <StackPanel x:Name="ReaderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
             <TextBlock Classes="icon" Text="{x:Static local:Icons.Mail}" FontSize="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
-            <TextBlock x:Name="ReaderEmptyText" Text="Select a message" Classes="hint" HorizontalAlignment="Center" />
+            <TextBlock x:Name="ReaderEmptyText" Text="{local:T 'Select a message'}" Classes="hint" HorizontalAlignment="Center" />
           </StackPanel>
           <DockPanel x:Name="Reader" IsVisible="False">
             <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                  <Button Classes="icon" Content="{x:Static local:Icons.Reply}" ToolTip.Tip="Reply (Ctrl+R)" Click="Reply_Click" />
-                  <Button Classes="icon" Content="{x:Static local:Icons.ReplyAll}" ToolTip.Tip="Reply all (Ctrl+Shift+R)" Click="ReplyAll_Click" />
-                  <Button Classes="icon" Content="{x:Static local:Icons.Forward}" ToolTip.Tip="Forward (Ctrl+L)" Click="Forward_Click" />
+                  <Button Classes="icon" Content="{x:Static local:Icons.Reply}" ToolTip.Tip="{local:T 'Reply (Ctrl+R)'}" Click="Reply_Click" />
+                  <Button Classes="icon" Content="{x:Static local:Icons.ReplyAll}" ToolTip.Tip="{local:T 'Reply all (Ctrl+Shift+R)'}" Click="ReplyAll_Click" />
+                  <Button Classes="icon" Content="{x:Static local:Icons.Forward}" ToolTip.Tip="{local:T 'Forward (Ctrl+L)'}" Click="Forward_Click" />
                   <Border Width="1" Height="18" Background="{DynamicResource Hairline}" Margin="6,0" />
-                  <Button x:Name="ArchiveButton" Classes="icon" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="Archive (A)" Click="Archive_Click" />
-                  <Button x:Name="SpamButton" Classes="icon" Content="{x:Static local:Icons.Spam}" ToolTip.Tip="Spam (J)" Click="SpamToggle_Click" />
-                  <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="Delete (Del)" Click="Delete_Click" />
-                  <Button x:Name="StarButton" Classes="icon" Content="{x:Static local:Icons.Star}" ToolTip.Tip="Star (S)" Click="ToggleStar_Click" />
-                  <Button x:Name="MoreButton" Classes="icon" Content="{x:Static local:Icons.More}" ToolTip.Tip="More">
+                  <Button x:Name="ArchiveButton" Classes="icon" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive (A)'}" Click="Archive_Click" />
+                  <Button x:Name="SpamButton" Classes="icon" Content="{x:Static local:Icons.Spam}" ToolTip.Tip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
+                  <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
+                  <Button x:Name="StarButton" Classes="icon" Content="{x:Static local:Icons.Star}" ToolTip.Tip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
+                  <Button x:Name="MoreButton" Classes="icon" Content="{x:Static local:Icons.More}" ToolTip.Tip="{local:T 'More'}">
                     <Button.Flyout>
                       <MenuFlyout Placement="BottomEdgeAlignedRight">
-                        <MenuItem Header="Mark as unread" Click="ToggleRead_Click" />
-                        <MenuItem Header="Save as .eml…" Click="SaveEml_Click" />
-                        <MenuItem Header="View source" Click="Source_Click" />
-                        <MenuItem Header="Filter messages like this…" Click="FilterLikeThis_Click" />
+                        <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
+                        <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
+                        <MenuItem Header="{local:T 'View source'}" Click="Source_Click" />
+                        <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
                       </MenuFlyout>
                     </Button.Flyout>
                   </Button>
@@ -226,7 +226,7 @@
                 </Border>
                 <StackPanel DockPanel.Dock="Right" Margin="8,2,0,0">
                   <TextBlock x:Name="RDate" Classes="hint" HorizontalAlignment="Right" />
-                  <Button x:Name="UnsubButton" Classes="pill" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right" Content="Unsubscribe" IsVisible="False" Click="Unsubscribe_Click" ToolTip.Tip="Ask this sender to stop" />
+                  <Button x:Name="UnsubButton" Classes="pill" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right" Content="{local:T 'Unsubscribe'}" IsVisible="False" Click="Unsubscribe_Click" ToolTip.Tip="{local:T 'Ask this sender to stop'}" />
                 </StackPanel>
                 <StackPanel Margin="12,0,0,0">
                   <TextBlock TextTrimming="CharacterEllipsis">
@@ -234,7 +234,7 @@
                   </TextBlock>
                   <TextBlock x:Name="RTo" Classes="hint" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" />
                   <StackPanel x:Name="TrackerRow" Orientation="Horizontal" Spacing="5" Margin="0,4,0,0" IsVisible="False"
-                              ToolTip.Tip="Senders use invisible pictures to learn when and where you open their mail. These stay blocked, even when you allow images.">
+                              ToolTip.Tip="{local:T 'Senders use invisible pictures to learn when and where you open their mail. These stay blocked, even when you allow images.'}">
                     <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Shield}" Foreground="{DynamicResource Success}" />
                     <TextBlock x:Name="TrackerNote" FontSize="11.5" Foreground="{DynamicResource Success}" />
                   </StackPanel>
@@ -267,21 +267,21 @@
               <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
                 <DockPanel>
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                    <Button Classes="pill" Padding="10,3" Content="Load images" Click="LoadRemote_Click" />
+                    <Button Classes="pill" Padding="10,3" Content="{local:T 'Load images'}" Click="LoadRemote_Click" />
                     <Button x:Name="TrustButton" Classes="pill" Padding="10,3" Click="TrustSender_Click" />
                   </StackPanel>
-                  <TextBlock Text="Images from the web are blocked." Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
+                  <TextBlock Text="{local:T 'Images from the web are blocked.'}" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
                 </DockPanel>
               </Border>
               <Border x:Name="SpamBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="Not spam" Click="NotSpam_Click" />
-                  <TextBlock Text="Spam. Links and images are turned off." Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Not spam'}" Click="NotSpam_Click" />
+                  <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
                 </DockPanel>
               </Border>
               <Border x:Name="InviteBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="Add to calendar" Click="AddInvite_Click" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Add to calendar'}" Click="AddInvite_Click" />
                   <TextBlock Classes="icon" Text="{x:Static local:Icons.Calendar}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
                   <TextBlock x:Name="InviteText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
@@ -290,12 +290,12 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="local:AttachmentItem">
-                    <Button Classes="pill" Padding="10,4" Margin="0,0,6,6" Click="Attachment_Click" ToolTip.Tip="Open · right-click to save">
+                    <Button Classes="pill" Padding="10,4" Margin="0,0,6,6" Click="Attachment_Click" ToolTip.Tip="{local:T 'Open · right-click to save'}">
                       <Button.ContextMenu>
                         <ContextMenu>
-                          <MenuItem Header="Open" Click="Attachment_Click" />
-                          <MenuItem Header="Save as…" Click="AttachmentSave_Click" />
-                          <MenuItem Header="Save all…" Click="AttachmentSaveAll_Click" />
+                          <MenuItem Header="{local:T 'Open'}" Click="Attachment_Click" />
+                          <MenuItem Header="{local:T 'Save as…'}" Click="AttachmentSave_Click" />
+                          <MenuItem Header="{local:T 'Save all…'}" Click="AttachmentSaveAll_Click" />
                         </ContextMenu>
                       </Button.ContextMenu>
                       <StackPanel Orientation="Horizontal" Spacing="6">
@@ -320,13 +320,13 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="4,2,4,10">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-              <Button Classes="icon" Content="{x:Static local:Icons.Download}" ToolTip.Tip="Import vCard (.vcf)" Click="ContactsImport_Click" />
-              <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="Export all as vCard (.vcf)" Click="ContactsExport_Click" />
-              <Button Classes="icon" Content="{x:Static local:Icons.Add}" ToolTip.Tip="New contact" Click="ContactNew_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import vCard (.vcf)'}" Click="ContactsImport_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="{local:T 'Export all as vCard (.vcf)'}" Click="ContactsExport_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Add}" ToolTip.Tip="{local:T 'New contact'}" Click="ContactNew_Click" />
             </StackPanel>
-            <TextBlock Text="Contacts" Classes="title" FontSize="18" VerticalAlignment="Center" />
+            <TextBlock Text="{local:T 'Contacts'}" Classes="title" FontSize="18" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" PlaceholderText="Search contacts" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" />
+          <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" PlaceholderText="{local:T 'Search contacts'}" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" />
           <ListBox x:Name="ContactList" Classes="rows" SelectionChanged="ContactList_SelectionChanged">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:Contact">
@@ -346,16 +346,16 @@
       </Border>
       <Border Grid.Column="2" Classes="card" Padding="28">
         <Grid>
-          <TextBlock x:Name="ContactEmpty" Text="Select or add a contact" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock x:Name="ContactEmpty" Text="{local:T 'Select or add a contact'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" />
           <StackPanel x:Name="ContactForm" Width="520" HorizontalAlignment="Left" IsVisible="False">
-            <TextBlock Text="Name" Classes="label" /><TextBox x:Name="CName" Margin="0,0,0,14" />
-            <TextBlock Text="Email" Classes="label" /><TextBox x:Name="CEmail" Margin="0,0,0,14" />
-            <TextBlock Text="Phone" Classes="label" /><TextBox x:Name="CPhone" Margin="0,0,0,14" />
-            <TextBlock Text="Notes" Classes="label" /><TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
+            <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="CName" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Email'}" Classes="label" /><TextBox x:Name="CEmail" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Phone'}" Classes="label" /><TextBox x:Name="CPhone" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Notes'}" Classes="label" /><TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="pill primary" Content="Save" Click="ContactSave_Click" />
-              <Button Classes="pill" Content="Write email" Click="ContactWrite_Click" />
-              <Button Classes="pill danger" Content="Delete" Click="ContactDelete_Click" />
+              <Button Classes="pill primary" Content="{local:T 'Save'}" Click="ContactSave_Click" />
+              <Button Classes="pill" Content="{local:T 'Write email'}" Click="ContactWrite_Click" />
+              <Button Classes="pill danger" Content="{local:T 'Delete'}" Click="ContactDelete_Click" />
             </StackPanel>
           </StackPanel>
         </Grid>
@@ -367,12 +367,12 @@
       <Border Classes="card" Padding="22" MaxWidth="760">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
-            <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="Show completed" VerticalAlignment="Center" IsCheckedChanged="ShowDone_Changed" />
-            <TextBlock Text="Tasks" Classes="title" FontSize="20" />
+            <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="{local:T 'Show completed'}" VerticalAlignment="Center" IsCheckedChanged="ShowDone_Changed" />
+            <TextBlock Text="{local:T 'Tasks'}" Classes="title" FontSize="20" />
           </DockPanel>
-          <TextBox x:Name="NewTask" DockPanel.Dock="Top" PlaceholderText="Add a task and press Enter" Margin="0,0,0,12" KeyDown="NewTask_KeyDown" />
+          <TextBox x:Name="NewTask" DockPanel.Dock="Top" PlaceholderText="{local:T 'Add a task and press Enter'}" Margin="0,0,0,12" KeyDown="NewTask_KeyDown" />
           <Grid>
-            <TextBlock x:Name="TasksEmpty" Text="Nothing to do" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <TextBlock x:Name="TasksEmpty" Text="{local:T 'Nothing to do'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <ScrollViewer>
               <ItemsControl x:Name="TaskList">
                 <ItemsControl.ItemTemplate>
@@ -402,13 +402,13 @@
       <Border Classes="card" Padding="14">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
-            <Button Classes="icon" Content="{x:Static local:Icons.ChevronLeft}" Click="MonthPrev_Click" ToolTip.Tip="Previous month" />
-            <Button Classes="icon" Content="{x:Static local:Icons.ChevronRight}" Click="MonthNext_Click" ToolTip.Tip="Next month" />
+            <Button Classes="icon" Content="{x:Static local:Icons.ChevronLeft}" Click="MonthPrev_Click" ToolTip.Tip="{local:T 'Previous month'}" />
+            <Button Classes="icon" Content="{x:Static local:Icons.ChevronRight}" Click="MonthNext_Click" ToolTip.Tip="{local:T 'Next month'}" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-              <Button Classes="pill" Content="Today" Click="Today_Click" />
-              <Button Classes="icon" Content="{x:Static local:Icons.Download}" ToolTip.Tip="Import .ics" Click="IcsImport_Click" />
-              <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="Export all as .ics" Click="IcsExport_Click" />
-              <Button Classes="pill primary" Content="New event" Click="EventNew_Click" />
+              <Button Classes="pill" Content="{local:T 'Today'}" Click="Today_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
+              <Button Classes="pill primary" Content="{local:T 'New event'}" Click="EventNew_Click" />
             </StackPanel>
             <TextBlock x:Name="MonthTitle" Classes="title" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />
           </DockPanel>
@@ -419,7 +419,7 @@
       <Border Grid.Column="2" Classes="card" Padding="14">
         <DockPanel>
           <TextBlock x:Name="DayTitle" DockPanel.Dock="Top" Classes="title" Margin="4,2,0,12" />
-          <TextBlock x:Name="NoEvents" DockPanel.Dock="Top" Text="No events" Classes="hint" Margin="4,0,0,0" />
+          <TextBlock x:Name="NoEvents" DockPanel.Dock="Top" Text="{local:T 'No events'}" Classes="hint" Margin="4,0,0,0" />
           <ItemsControl x:Name="DayEvents">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="local:CalEvent">

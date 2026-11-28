@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -100,8 +101,8 @@ public static class Updater
     public static void Verify(string path, Release release)
     {
         long length = new FileInfo(path).Length;
-        string? problem = length != release.Size ? $"The download is {length:N0} bytes, expected {release.Size:N0}."
-            : !Hash(path).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase) ? "The download doesn't match the checksum published for it."
+        string? problem = length != release.Size ? T("The download is {0:N0} bytes, expected {1:N0}.", length, release.Size)
+            : !Hash(path).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase) ? T("The download doesn't match the checksum published for it.")
             : null;
         if (problem is null) return;
         File.Delete(path);

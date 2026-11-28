@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -35,11 +36,11 @@ public partial class App : Application
     {
         var menu = new NativeMenu();
         void Item(string text, Action act) { var i = new NativeMenuItem(text); i.Click += (_, _) => act(); menu.Add(i); }
-        Item("Open Mail Labs", window.ShowFromTray);
-        Item("New message", () => { window.ShowFromTray(); window.NewMessage(); });
-        Item("Check mail", Mailer.SyncNow);
+        Item(T("Open Mail Labs"), window.ShowFromTray);
+        Item(T("New message"), () => { window.ShowFromTray(); window.NewMessage(); });
+        Item(T("Check mail"), Mailer.SyncNow);
         menu.Add(new NativeMenuItemSeparator());
-        Item("Quit", () => { window.Quitting = true; S.Save(); desktop.Shutdown(); });
+        Item(T("Quit"), () => { window.Quitting = true; S.Save(); desktop.Shutdown(); });
         tray = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://mail-labs/Assets/mail-labs.png"))),

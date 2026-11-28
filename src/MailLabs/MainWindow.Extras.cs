@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -25,7 +26,7 @@ public partial class MainWindow
         laterTimer.Start();
         Outbox.Changed += () => Dispatcher.BeginInvoke(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
         Outbox.Failed += (subject, why) => Dispatcher.BeginInvoke(() =>
-            tray?.ShowBalloonTip(6000, "Not sent yet", $"{subject}\n{why}\nMail Labs tries again in two minutes.", System.Windows.Forms.ToolTipIcon.None));
+            tray?.ShowBalloonTip(6000, T("Not sent yet"), subject + "\n" + why + "\n" + T("Mail Labs tries again in two minutes."), System.Windows.Forms.ToolTipIcon.None));
         _ = Task.Run(Store.SortStoredBodies);
         Loaded += (_, _) => { WakeSnoozed(); CheckWatches(); };
     }
@@ -37,7 +38,7 @@ public partial class MainWindow
     {
         undoId = id;
         undoMessage = (a, m, original, flag);
-        UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? $"Scheduled for {at.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)}" : "Sending…";
+        UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? T("Scheduled for {0}", at.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)) : T("Sending…");
         ShowUndoBar();
         UpdateUndo();
     }
@@ -69,13 +70,13 @@ public partial class MainWindow
         if (o is null)
         {
             // Sent (or failed and requeued under another id): say so briefly, then go.
-            if (UndoButton.Visibility == Visibility.Visible) { UndoText.Text = "Sent"; UndoButton.Visibility = Visibility.Collapsed; }
+            if (UndoButton.Visibility == Visibility.Visible) { UndoText.Text = T("Sent"); UndoButton.Visibility = Visibility.Collapsed; }
             else HideUndoBar();
             return;
         }
         UndoButton.Visibility = Visibility.Visible;
         var left = o.SendAt - DateTime.Now;
-        if (left <= TimeSpan.FromMinutes(1)) UndoText.Text = $"Sending in {Math.Max(0, (int)Math.Ceiling(left.TotalSeconds))} s";
+        if (left <= TimeSpan.FromMinutes(1)) UndoText.Text = T("Sending in {0} s", Math.Max(0, (int)Math.Ceiling(left.TotalSeconds)));
     }
 
     void Undo_Click(object sender, RoutedEventArgs e)
@@ -106,15 +107,15 @@ public partial class MainWindow
             return new Msg
             {
                 Id = -o.Id, OutboxId = o.Id, Subject = h[HeaderId.Subject] ?? "",
-                FromName = "To " + (first?.Name is { Length: > 0 } n ? n : first?.Address ?? ""), To = to, Date = new DateTimeOffset(o.SendAt),
-                Preview = o.Error.Length > 0 ? "Not sent yet: " + o.Error : "Sends " + o.SendAt.ToString("dddd d MMMM, t", CultureInfo.CurrentCulture),
+                FromName = T("To {0}", first?.Name is { Length: > 0 } n ? n : first?.Address ?? ""), To = to, Date = new DateTimeOffset(o.SendAt),
+                Preview = o.Error.Length > 0 ? T("Not sent yet: {0}", o.Error) : T("Sends {0}", o.SendAt.ToString("dddd d MMMM, t", CultureInfo.CurrentCulture)),
                 Flags = MF.Seen,
             };
         })],
-        Snoozed => [.. Store.Snoozed().Select(x => { x.Msg.Preview = $"Back {x.Until.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)} · {x.Msg.Preview}"; return x.Msg; })],
+        Snoozed => [.. Store.Snoozed().Select(x => { x.Msg.Preview = T("Back {0}", x.Until.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)) + " · " + x.Msg.Preview; return x.Msg; })],
         Waiting => [.. Store.Watches().Select(w => (w, m: Store.MessageByMsgId(w.MsgId))).Where(x => x.m is not null).Select(x =>
         {
-            x.m!.Preview = (x.w.Due <= DateTime.Now ? "No reply yet" : "Waiting until " + x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture)) + " · " + x.m.Preview;
+            x.m!.Preview = (x.w.Due <= DateTime.Now ? T("No reply yet") : T("Waiting until {0}", x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture))) + " · " + x.m.Preview;
             return x.m;
         })],
         _ => [],
@@ -132,25 +133,25 @@ public partial class MainWindow
         menu.Items.Clear();
         var now = DateTime.Now;
         var options = new List<(string, DateTime)>();
-        if (now.Hour < 18) options.Add(("Later today", now.AddHours(3)));
-        options.Add(("Tomorrow", now.Date.AddDays(1).AddHours(8)));
+        if (now.Hour < 18) options.Add((T("Later today"), now.AddHours(3)));
+        options.Add((T("Tomorrow"), now.Date.AddDays(1).AddHours(8)));
         if (now.DayOfWeek is not (DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday))
-            options.Add(("This weekend", now.Date.AddDays(((int)DayOfWeek.Saturday - (int)now.DayOfWeek + 7) % 7).AddHours(9)));
+            options.Add((T("This weekend"), now.Date.AddDays(((int)DayOfWeek.Saturday - (int)now.DayOfWeek + 7) % 7).AddHours(9)));
         int toMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
-        options.Add(("Next week", now.Date.AddDays(toMonday == 0 ? 7 : toMonday).AddHours(8)));
+        options.Add((T("Next week"), now.Date.AddDays(toMonday == 0 ? 7 : toMonday).AddHours(8)));
         foreach (var (label, when) in options)
         {
             var item = new MenuItem { Header = $"{label}  ·  {when.ToString(when.Date == now.Date ? "t" : "ddd t", CultureInfo.CurrentCulture)}" };
             item.Click += (_, _) => SnoozeUntil(msgs, when);
             menu.Items.Add(item);
         }
-        var pick = new MenuItem { Header = "Pick a time…" };
-        pick.Click += (_, _) => { if (Dialogs.PickTime(this, "Snooze until", now.Date.AddDays(1).AddHours(8)) is { } t) SnoozeUntil(msgs, t); };
+        var pick = new MenuItem { Header = T("Pick a time…") };
+        pick.Click += (_, _) => { if (Dialogs.PickTime(this, T("Snooze until"), now.Date.AddDays(1).AddHours(8)) is { } t) SnoozeUntil(msgs, t); };
         menu.Items.Add(pick);
         if (folder?.Id == Snoozed)
         {
             menu.Items.Add(new Separator());
-            var back = new MenuItem { Header = "Bring back now" };
+            var back = new MenuItem { Header = T("Bring back now") };
             back.Click += (_, _) => { Store.Unsnooze(msgs.Select(m => m.Id)); Remove(msgs); Store.Touch(0); RefreshFolders(); };
             menu.Items.Add(back);
         }
@@ -164,7 +165,7 @@ public partial class MainWindow
         Remove(msgs);
         Store.Touch(0);
         RefreshFolders();
-        SyncStatus.Text = $"Back {when.ToString(when.Date == DateTime.Today ? "t" : "ddd t", CultureInfo.CurrentCulture)}";
+        SyncStatus.Text = T("Back {0}", when.ToString(when.Date == DateTime.Today ? "t" : "ddd t", CultureInfo.CurrentCulture));
     }
 
     void WakeSnoozed()
@@ -174,7 +175,7 @@ public partial class MainWindow
         Mailer.SetFlag(back, MF.Seen, false);   // back as new, so it is noticed
         foreach (var f in back.Select(m => m.Folder).Distinct()) Store.Touch(f);
         Store.Touch(0);
-        tray?.ShowBalloonTip(6000, back.Count == 1 ? "Back from snooze" : $"{back.Count} messages back from snooze",
+        tray?.ShowBalloonTip(6000, back.Count == 1 ? T("Back from snooze") : N(back.Count, "{0} message back from snooze", "{0} messages back from snooze"),
             string.Join("\n", back.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")), System.Windows.Forms.ToolTipIcon.None);
     }
 
@@ -189,7 +190,7 @@ public partial class MainWindow
             if (Store.Answered(w.MsgId, me)) { Store.Unwatch(w.MsgId); changed = true; continue; }
             if (w.Due > DateTime.Now || w.Notified) continue;
             Store.WatchNotified(w.MsgId);
-            tray?.ShowBalloonTip(8000, "No reply yet", $"{w.Subject}\nto {w.Recipients}", System.Windows.Forms.ToolTipIcon.None);
+            tray?.ShowBalloonTip(8000, T("No reply yet"), w.Subject + "\n" + T("to {0}", w.Recipients), System.Windows.Forms.ToolTipIcon.None);
             changed = true;
         }
         if (changed) { RefreshFolders(); if (folder?.Id == Waiting) Reload(keep: true); }
@@ -212,9 +213,9 @@ public partial class MainWindow
     async void Unsubscribe_Click(object sender, RoutedEventArgs e)
     {
         if (current is null || currentMime is null || Mailer.AccountOf(current.Folder) is not { } a) return;
-        if (!Dialogs.Confirm(this, $"Unsubscribe from {current.Sender}? They'll be asked to stop sending to {a.Email}.", "Unsubscribe")) return;
+        if (!Dialogs.Confirm(this, T("Unsubscribe from {0}? They'll be asked to stop sending to {1}.", current.Sender, a.Email), T("Unsubscribe"))) return;
         UnsubButton.IsEnabled = false;
-        UnsubButton.Content = "Unsubscribing…";
+        UnsubButton.Content = T("Unsubscribing…");
         UnsubButton.Content = await Outbox.Unsubscribe(a, currentMime);
     }
 
@@ -244,7 +245,7 @@ public partial class MainWindow
     void QuickArchive_Click(object sender, RoutedEventArgs e)
     {
         var msgs = RowOf(sender).Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
-        if (msgs.Count == 0) { SyncStatus.Text = "This account has no Archive folder."; return; }
+        if (msgs.Count == 0) { SyncStatus.Text = T("This account has no Archive folder."); return; }
         Remove(msgs);
         Mailer.Archive(msgs);
     }
@@ -320,14 +321,14 @@ public partial class MainWindow
     {
         var m = Messages.SelectedItem as Msg ?? current;
         if (m is null) return;
-        var t = new TaskItem { Title = m.ShownSubject, Notes = $"From {m.Sender}, {m.Date.ToLocalTime():f}" };
-        if (Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = "Task added."; }
+        var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()) };
+        if (Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = T("Task added."); }
     }
 
     void RemindTasks(DateTime now)
     {
         foreach (var t in Store.Tasks().Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
             if (reminded.Add("task" + t.Id + t.Due!.Value.Ticks))
-                tray?.ShowBalloonTip(8000, "Task due", t.Title, System.Windows.Forms.ToolTipIcon.None);
+                tray?.ShowBalloonTip(8000, T("Task due"), t.Title, System.Windows.Forms.ToolTipIcon.None);
     }
 }

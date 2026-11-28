@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -13,18 +14,18 @@ public sealed class ImportWindow : Window
     readonly List<Found> found = [];
     readonly string? tbProfile;
     readonly StackPanel list = new();
-    readonly CheckBox tbMail = new() { Content = "Local Folders and POP mail", IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
-    readonly CheckBox tbFilters = new() { Content = "Filters", IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
-    readonly CheckBox tbContacts = new() { Content = "Address books", IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
-    readonly CheckBox tbCalendar = new() { Content = "Calendar", IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
-    readonly CheckBox tbTraining = new() { Content = "Spam training", IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
+    readonly CheckBox tbMail = new() { Content = T("Local Folders and POP mail"), IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
+    readonly CheckBox tbFilters = new() { Content = T("Filters"), IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
+    readonly CheckBox tbContacts = new() { Content = T("Address books"), IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
+    readonly CheckBox tbCalendar = new() { Content = T("Calendar"), IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
+    readonly CheckBox tbTraining = new() { Content = T("Spam training"), IsChecked = true, Margin = new Thickness(0, 0, 16, 6) };
     readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
     readonly Button go;
 
     public ImportWindow(Settings settings)
     {
         s = settings;
-        Title = "Import";
+        Title = T("Import");
         Width = 700; Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
@@ -43,33 +44,35 @@ public sealed class ImportWindow : Window
 
         var root = new DockPanel { Margin = new Thickness(22) };
         var head = new StackPanel();
-        head.Children.Add(new TextBlock { Text = "Import", Style = (Style)FindResource("SectionTitle"), FontSize = 20 });
+        head.Children.Add(new TextBlock { Text = T("Import"), Style = (Style)FindResource("SectionTitle"), FontSize = 20 });
         head.Children.Add(new TextBlock
         {
-            Text = found.Count == 0 ? "No Thunderbird, Outlook or eM Client accounts on this computer."
-                : "Found on this computer. IMAP mail downloads again from the server; passwords are asked once.",
+            Text = found.Count == 0 ? T("No Thunderbird, Outlook or eM Client accounts on this computer.")
+                : T("Found on this computer. IMAP mail downloads again from the server; passwords are asked once."),
             Style = (Style)FindResource("Hint"), Margin = new Thickness(0, 6, 0, 14),
         });
         DockPanel.SetDock(head, Dock.Top);
         root.Children.Add(head);
 
         var buttons = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-        go = Dialogs.Pill("Import selected", true);
+        go = Dialogs.Pill(T("Import selected"), true);
         go.IsEnabled = found.Count > 0;
         go.Click += async (_, _) => await Run();
-        var files = Dialogs.Pill("Import .mbox / .eml files…");
+        var files = Dialogs.Pill(T("Import .mbox / .eml files…"));
         files.Click += async (_, _) => await ImportFiles();
-        var manual = Dialogs.Pill("Add an account by hand");
+        var manual = Dialogs.Pill(T("Add an account by hand"));
         manual.Click += (_, _) => { new SettingsWindow(s) { Owner = this }.ShowDialog(); DialogResult = true; };
-        var close = Dialogs.Pill("Close");
+        var close = Dialogs.Pill(T("Close"));
         close.Click += (_, _) => Close();
         close.IsCancel = true;
         DockPanel.SetDock(go, Dock.Right);
         DockPanel.SetDock(close, Dock.Right);
         close.Margin = new Thickness(0, 0, 8, 0);
-        var left = new StackPanel { Orientation = Orientation.Horizontal };
+        go.VerticalAlignment = close.VerticalAlignment = VerticalAlignment.Top;
+        // Wraps: in German or Russian the four buttons don't fit on one line.
+        var left = new WrapPanel();
+        manual.Margin = files.Margin = new Thickness(0, 0, 8, 8);
         left.Children.Add(manual);
-        files.Margin = new Thickness(8, 0, 0, 0);
         left.Children.Add(files);
         buttons.Children.Add(go);
         buttons.Children.Add(close);
@@ -84,7 +87,7 @@ public sealed class ImportWindow : Window
             var extras = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
             foreach (var c in new[] { tbMail, tbFilters, tbContacts, tbCalendar, tbTraining }) extras.Children.Add(c);
             var box = new StackPanel();
-            box.Children.Add(new TextBlock { Text = "Also from Thunderbird", Style = (Style)FindResource("Label") });
+            box.Children.Add(new TextBlock { Text = T("Also from Thunderbird"), Style = (Style)FindResource("Label") });
             box.Children.Add(extras);
             DockPanel.SetDock(box, Dock.Bottom);
             root.Children.Add(box);
@@ -125,10 +128,10 @@ public sealed class ImportWindow : Window
             if (existing is null && f.MailDir is not null && tbMail.IsChecked == true)
             {
                 int n = await Task.Run(() => Import.MboxFiles(f.MailDir).Sum(x => Import.Mbox(x.File, a, x.Path, progress)));
-                status.Text = $"{a.Title}: {n:N0} messages";
+                status.Text = a.Title + ": " + N(n, "{0:N0} message", "{0:N0} messages");
             }
         }
-        var notes = new List<string> { $"{added.Count} account(s) added." };
+        var notes = new List<string> { N(added.Count, "{0} account added.", "{0} accounts added.") };
         if (tbProfile is not null)
         {
             if (tbFilters.IsChecked == true)
@@ -145,39 +148,39 @@ public sealed class ImportWindow : Window
                         n++;
                     }
                 }
-                notes.Add($"{n} filter(s).");
+                notes.Add(N(n, "{0} filter.", "{0} filters."));
             }
             if (tbContacts.IsChecked == true)
             {
                 var contacts = await Task.Run(() => Import.ThunderbirdContacts(tbProfile));
                 foreach (var c in contacts) Store.SaveContact(c);
-                notes.Add($"{contacts.Count} contact(s).");
+                notes.Add(N(contacts.Count, "{0} contact.", "{0} contacts."));
             }
             if (tbCalendar.IsChecked == true)
             {
                 var events = await Task.Run(() => Import.ThunderbirdCalendar(tbProfile));
                 foreach (var ev in events) Store.SaveEvent(ev);
-                notes.Add($"{events.Count} event(s).");
+                notes.Add(N(events.Count, "{0} event.", "{0} events."));
             }
-            if (tbTraining.IsChecked == true && await Task.Run(() => Import.ThunderbirdTraining(tbProfile))) notes.Add("Spam training merged.");
+            if (tbTraining.IsChecked == true && await Task.Run(() => Import.ThunderbirdTraining(tbProfile))) notes.Add(T("Spam training merged."));
         }
         s.Save();
         foreach (var a in added.Where(a => a.Kind != "local" && a.Secret is null))
         {
-            var pw = Dialogs.Input(this, "Password", $"Password for {a.Title} ({a.User} on {a.InHost}). Gmail, Outlook.com, iCloud and Yahoo need an app password.", password: true);
+            var pw = Dialogs.Input(this, T("Password"), T("Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.", a.Title, a.User, a.InHost), password: true);
             if (string.IsNullOrEmpty(pw)) continue;
             a.Password = pw;
             s.Save();
             Mailer.Restart(a);
         }
-        status.Text = string.Join(" ", notes) + " Mail is downloading now.";
+        status.Text = string.Join(" ", notes) + " " + T("Mail is downloading now.");
         Store.Touch(0);
         DialogResult = true;
     }
 
     async Task ImportFiles()
     {
-        var d = new OpenFileDialog { Multiselect = true, Filter = "Mail files|*.eml;*.mbox;*.mbx;*.*" };
+        var d = new OpenFileDialog { Multiselect = true, Filter = T("Mail files") + "|*.eml;*.mbox;*.mbx;*.*" };
         if (d.ShowDialog(this) != true) return;
         var local = s.Accounts.FirstOrDefault(a => a.Kind == "local");
         if (local is null)
@@ -197,7 +200,7 @@ public sealed class ImportWindow : Window
                 c += Import.Mbox(f, target, Path.GetFileNameWithoutExtension(f), progress);
             return c;
         });
-        status.Text = $"{n:N0} message(s) imported into Local Folders.";
+        status.Text = N(n, "{0:N0} message imported into Local Folders.", "{0:N0} messages imported into Local Folders.");
         DialogResult = true;
     }
 }

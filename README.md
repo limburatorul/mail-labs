@@ -45,6 +45,8 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 
 **Themes**: Follow Windows, Light, Dark, Midnight, Graphite, Forest, Ocean, Rose, Lavender, Sand (Settings › Appearance), switched live.
 
+**Languages**: English, Deutsch, Español, Français, Italiano, 日本語, Polski, Русский, Türkçe, 简体中文, 繁體中文. Mail Labs follows the system's language; Settings › General picks another. The translations were made by Claude and haven't been checked by native speakers yet: corrections are welcome (`src/MailLabs.Core/Lang/<code>.json`, keyed by the English text; `dotnet run --project tests/MailLabs.Check` checks them).
+
 ## Install and updates
 
 Download `MailLabs-v<version>-setup.exe` from [Releases](https://github.com/limburatorul/mail-labs/releases). It installs for the current Windows user (no administrator rights), adds Mail Labs to Windows' Default apps for mailto: links, and uninstalls cleanly; your mail and settings stay in `%APPDATA%`.

@@ -20,6 +20,9 @@ public partial class App : Application
         base.OnStartup(e);
         var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
         mutex = new Mutex(true, MutexName, out bool first);
+        if (!first && e.Args.Contains("--restart"))   // started by the copy that is quitting (a new language): wait for it
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
         if (!first)
         {
             if (mailto is not null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "mailto.txt"), mailto);
@@ -41,6 +44,10 @@ public partial class App : Application
         };
         Store.Init();
         var settings = Settings.Load();
+        Strings.Use(settings.Language);   // before any window: they read their words once
+        // The text's language, or Chinese is drawn with Japanese glyph shapes on a Windows that isn't Chinese.
+        FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(Strings.TextLanguage)));
         Theme.Apply(settings.Theme);   // before any window: they take their colours from it
         var window = new MainWindow(settings);
         MainWindow = window;

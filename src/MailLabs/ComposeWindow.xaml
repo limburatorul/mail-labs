@@ -1,8 +1,9 @@
 <Window x:Class="MailLabs.ComposeWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MailLabs"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        Title="New message" Icon="maillabs.ico" Width="860" Height="720" MinWidth="560" MinHeight="420"
+        Title="{local:T 'New message'}" Icon="maillabs.ico" Width="860" Height="720" MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
         Background="{DynamicResource Ground}" UseLayoutRounding="True" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" AllowDrop="True" Drop="Window_Drop">
     <Window.Resources>
@@ -21,57 +22,57 @@
             <!-- Bottom bar -->
             <DockPanel DockPanel.Dock="Bottom" Margin="16,10,16,14">
                 <!-- Send, with its arrow: send later, and a reminder when nobody answers. -->
-                <Button x:Name="SendMenuButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="9,7" Margin="2,0,0,0" Click="SendMenu_Click" ToolTip="Send later, remind me">
+                <Button x:Name="SendMenuButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="9,7" Margin="2,0,0,0" Click="SendMenu_Click" ToolTip="{local:T 'Send later, remind me'}">
                     <TextBlock Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Foreground="White" />
                     <Button.ContextMenu>
                         <ContextMenu x:Name="SendMenu">
-                            <MenuItem x:Name="LaterHour" Header="Send in 1 hour" Click="Later_Click" />
-                            <MenuItem x:Name="LaterMorning" Header="Send tomorrow morning" Click="Later_Click" />
-                            <MenuItem x:Name="LaterMonday" Header="Send Monday morning" Click="Later_Click" />
-                            <MenuItem x:Name="LaterPick" Header="Pick a time…" Click="Later_Click" />
+                            <MenuItem x:Name="LaterHour" Header="{local:T 'Send in 1 hour'}" Click="Later_Click" />
+                            <MenuItem x:Name="LaterMorning" Header="{local:T 'Send tomorrow morning'}" Click="Later_Click" />
+                            <MenuItem x:Name="LaterMonday" Header="{local:T 'Send Monday morning'}" Click="Later_Click" />
+                            <MenuItem x:Name="LaterPick" Header="{local:T 'Pick a time…'}" Click="Later_Click" />
                             <Separator />
-                            <MenuItem Header="Remind me if nobody replies" IsEnabled="False" />
-                            <MenuItem x:Name="WatchOff" Header="Off" IsCheckable="True" IsChecked="True" Click="Watch_Click" Tag="0" />
-                            <MenuItem Header="In 1 day" IsCheckable="True" Click="Watch_Click" Tag="1" />
-                            <MenuItem Header="In 3 days" IsCheckable="True" Click="Watch_Click" Tag="3" />
-                            <MenuItem Header="In a week" IsCheckable="True" Click="Watch_Click" Tag="7" />
+                            <MenuItem Header="{local:T 'Remind me if nobody replies'}" IsEnabled="False" />
+                            <MenuItem x:Name="WatchOff" Header="{local:T 'Off'}" IsCheckable="True" IsChecked="True" Click="Watch_Click" Tag="0" />
+                            <MenuItem Header="{local:T 'In 1 day'}" IsCheckable="True" Click="Watch_Click" Tag="1" />
+                            <MenuItem Header="{local:T 'In 3 days'}" IsCheckable="True" Click="Watch_Click" Tag="3" />
+                            <MenuItem Header="{local:T 'In a week'}" IsCheckable="True" Click="Watch_Click" Tag="7" />
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
-                <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="18,7" Click="Send_Click" ToolTip="Send (Ctrl+Enter)">
+                <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="18,7" Click="Send_Click" ToolTip="{local:T 'Send (Ctrl+Enter)'}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE724;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0" />
-                        <TextBlock Text="Send" />
+                        <TextBlock Text="{local:T 'Send'}" />
                     </StackPanel>
                 </Button>
-                <Button DockPanel.Dock="Right" Content="Save draft" Style="{StaticResource Pill}" Margin="0,0,8,0" Click="SaveDraft_Click" ToolTip="Ctrl+S" />
-                <Button DockPanel.Dock="Left" Content="&#xE723;" Style="{StaticResource IconButton}" Width="34" Height="34" ToolTip="Attach files" Click="Attach_Click" />
+                <Button DockPanel.Dock="Right" Content="{local:T 'Save draft'}" Style="{StaticResource Pill}" Margin="0,0,8,0" Click="SaveDraft_Click" ToolTip="Ctrl+S" />
+                <Button DockPanel.Dock="Left" Content="&#xE723;" Style="{StaticResource IconButton}" Width="34" Height="34" ToolTip="{local:T 'Attach files'}" Click="Attach_Click" />
                 <TextBlock x:Name="Status" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0" />
             </DockPanel>
 
             <StackPanel DockPanel.Dock="Top" Margin="18,14,18,0">
                 <DockPanel Margin="0,0,0,8">
-                    <TextBlock Text="From" Style="{StaticResource Field}" />
+                    <TextBlock Text="{local:T 'From'}" Style="{StaticResource Field}" />
                     <ComboBox x:Name="From" DisplayMemberPath="Email" SelectionChanged="From_SelectionChanged" />
                 </DockPanel>
                 <DockPanel Margin="0,0,0,8">
-                    <TextBlock Text="To" Style="{StaticResource Field}" />
+                    <TextBlock Text="{local:T 'To'}" Style="{StaticResource Field}" />
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
-                        <Button x:Name="CcToggle" Content="Cc" Style="{StaticResource Pill}" Padding="10,3" Click="CcToggle_Click" />
-                        <Button x:Name="BccToggle" Content="Bcc" Style="{StaticResource Pill}" Padding="10,3" Margin="4,0,0,0" Click="BccToggle_Click" />
+                        <Button x:Name="CcToggle" Content="{local:T 'Cc'}" Style="{StaticResource Pill}" Padding="10,3" Click="CcToggle_Click" />
+                        <Button x:Name="BccToggle" Content="{local:T 'Bcc'}" Style="{StaticResource Pill}" Padding="10,3" Margin="4,0,0,0" Click="BccToggle_Click" />
                     </StackPanel>
                     <TextBox x:Name="To" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
                 </DockPanel>
                 <DockPanel x:Name="CcRow" Margin="0,0,0,8" Visibility="Collapsed">
-                    <TextBlock Text="Cc" Style="{StaticResource Field}" />
+                    <TextBlock Text="{local:T 'Cc'}" Style="{StaticResource Field}" />
                     <TextBox x:Name="Cc" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
                 </DockPanel>
                 <DockPanel x:Name="BccRow" Margin="0,0,0,8" Visibility="Collapsed">
-                    <TextBlock Text="Bcc" Style="{StaticResource Field}" />
+                    <TextBlock Text="{local:T 'Bcc'}" Style="{StaticResource Field}" />
                     <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
                 </DockPanel>
                 <DockPanel Margin="0,0,0,10">
-                    <TextBlock Text="Subject" Style="{StaticResource Field}" />
+                    <TextBlock Text="{local:T 'Subject'}" Style="{StaticResource Field}" />
                     <TextBox x:Name="Subject" TextChanged="Subject_TextChanged" />
                 </DockPanel>
                 <Popup x:Name="Suggest" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
@@ -96,7 +97,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                    <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" Tag="{Binding}" Click="RemoveFile_Click" ToolTip="Remove" />
+                                    <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" Tag="{Binding}" Click="RemoveFile_Click" ToolTip="{local:T 'Remove'}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -104,22 +105,22 @@
                 </ItemsControl>
                 <!-- Formatting -->
                 <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
-                    <Button Content="&#xE8DD;" Style="{StaticResource Fmt}" ToolTip="Bold (Ctrl+B)" Tag="bold" Click="Format_Click" />
-                    <Button Content="&#xE8DB;" Style="{StaticResource Fmt}" ToolTip="Italic (Ctrl+I)" Tag="italic" Click="Format_Click" />
-                    <Button Content="&#xE8DC;" Style="{StaticResource Fmt}" ToolTip="Underline (Ctrl+U)" Tag="underline" Click="Format_Click" />
-                    <Button Content="&#xEDE0;" Style="{StaticResource Fmt}" ToolTip="Strikethrough" Tag="strikeThrough" Click="Format_Click" />
+                    <Button Content="&#xE8DD;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Bold (Ctrl+B)'}" Tag="bold" Click="Format_Click" />
+                    <Button Content="&#xE8DB;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Italic (Ctrl+I)'}" Tag="italic" Click="Format_Click" />
+                    <Button Content="&#xE8DC;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Underline (Ctrl+U)'}" Tag="underline" Click="Format_Click" />
+                    <Button Content="&#xEDE0;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Strikethrough'}" Tag="strikeThrough" Click="Format_Click" />
                     <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
-                    <Button Content="&#xE8FD;" Style="{StaticResource Fmt}" ToolTip="Bulleted list" Tag="insertUnorderedList" Click="Format_Click" />
-                    <Button Content="&#xE9D5;" Style="{StaticResource Fmt}" ToolTip="Numbered list" Tag="insertOrderedList" Click="Format_Click" />
-                    <Button Content="&#xE9B2;" Style="{StaticResource Fmt}" ToolTip="Quote" Tag="quote" Click="Format_Click" />
-                    <Button Content="&#xE71B;" Style="{StaticResource Fmt}" ToolTip="Link (Ctrl+K)" Tag="link" Click="Format_Click" />
-                    <Button Content="&#xEB9F;" Style="{StaticResource Fmt}" ToolTip="Picture" Tag="image" Click="Format_Click" />
+                    <Button Content="&#xE8FD;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Bulleted list'}" Tag="insertUnorderedList" Click="Format_Click" />
+                    <Button Content="&#xE9D5;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Numbered list'}" Tag="insertOrderedList" Click="Format_Click" />
+                    <Button Content="&#xE9B2;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Quote'}" Tag="quote" Click="Format_Click" />
+                    <Button Content="&#xE71B;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Link (Ctrl+K)'}" Tag="link" Click="Format_Click" />
+                    <Button Content="&#xEB9F;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Picture'}" Tag="image" Click="Format_Click" />
                     <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
-                    <Button Content="&#xE8E5;" Style="{StaticResource Fmt}" ToolTip="Larger text" Tag="bigger" Click="Format_Click" />
-                    <Button Content="&#xE8E6;" Style="{StaticResource Fmt}" ToolTip="Smaller text" Tag="smaller" Click="Format_Click" />
-                    <Button Content="&#xE9E9;" Style="{StaticResource Fmt}" ToolTip="Clear formatting" Tag="removeFormat" Click="Format_Click" />
+                    <Button Content="&#xE8E5;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Larger text'}" Tag="bigger" Click="Format_Click" />
+                    <Button Content="&#xE8E6;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Smaller text'}" Tag="smaller" Click="Format_Click" />
+                    <Button Content="&#xE9E9;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Clear formatting'}" Tag="removeFormat" Click="Format_Click" />
                     <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
-                    <Button x:Name="TemplatesButton" Content="&#xE8A5;" Style="{StaticResource Fmt}" ToolTip="Insert quick text" Click="Templates_Click">
+                    <Button x:Name="TemplatesButton" Content="&#xE8A5;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Insert quick text'}" Click="Templates_Click">
                         <Button.ContextMenu><ContextMenu x:Name="TemplatesMenu" /></Button.ContextMenu>
                     </Button>
                 </StackPanel>

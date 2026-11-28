@@ -5,6 +5,8 @@ using System.Text;
 using MailLabs;
 using MimeKit;
 
+if (args is ["--strings", var path]) return StringsCheck.Export(path);
+
 int failures = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) failures++; }
 
@@ -197,6 +199,9 @@ var task = new TaskItem { Title = "Call Ana", Due = DateTime.Today.AddHours(9) }
 Store.SaveTask(task);
 task.Done = true; Store.SaveTask(task);
 Check(Store.Tasks().Single(t => t.Id == task.Id) is { Done: true, Title: "Call Ana" }, "task saved and completed");
+
+// ---- translations ----
+StringsCheck.Run(Check);
 
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 try { File.Delete(db); } catch (IOException) { }

@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -41,7 +42,7 @@ public sealed class Account
     }
 
     [JsonIgnore] public string Title => Name.Length > 0 ? Name : Email;
-    [JsonIgnore] public string Where => Kind == "local" ? "On this computer" : $"{Kind.ToUpperInvariant()} · {InHost}";
+    [JsonIgnore] public string Where => Kind == "local" ? T("On this computer") : $"{Kind.ToUpperInvariant()} · {InHost}";
 }
 
 /// <summary>What Mail Labs remembers between runs, next to the other Protagonist Labs apps.</summary>
@@ -61,6 +62,8 @@ public sealed class Settings
     public List<QuickText> Templates { get; set; } = [new() { Name = "Thanks", Text = "Thank you, I'll get back to you soon." }];
     /// <summary>One of Theme.All's keys; "system" follows Windows' light or dark.</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>"auto" follows the system's language; otherwise a translation's code (Strings.Available).</summary>
+    public string Language { get; set; } = "auto";
     public bool SpamFilter { get; set; } = true;
     /// <summary>Messages scoring above this go to Spam (0..100), like Thunderbird's junk threshold.</summary>
     public int SpamThreshold { get; set; } = 90;
@@ -142,7 +145,7 @@ public sealed class Msg : Notify
     public void Refresh() => RaiseAll();
     public bool Answered => flags.HasFlag(MF.Answered);
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
-    public string ShownSubject => Subject.Length > 0 ? Subject : "(no subject)";
+    public string ShownSubject => Subject.Length > 0 ? Subject : T("(no subject)");
     public string[] TagList => tags.Length == 0 ? [] : tags.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     public string When
@@ -189,7 +192,7 @@ public sealed class FolderNode : Notify
 /// <summary>A snippet inserted while writing (eM Client calls it Quick Text).</summary>
 public sealed class QuickText
 {
-    public string Name { get; set; } = "New quick text";
+    public string Name { get; set; } = T("New quick text");
     public string Text { get; set; } = "";
 }
 
@@ -214,7 +217,7 @@ public sealed class RuleAction
 /// <summary>A message filter, Thunderbird style: conditions, then actions, on new mail or when run by hand.</summary>
 public sealed class Rule
 {
-    public string Name { get; set; } = "New filter";
+    public string Name { get; set; } = T("New filter");
     public bool Enabled { get; set; } = true;
     public bool MatchAll { get; set; } = true;
     /// <summary>Null: every account.</summary>
@@ -247,7 +250,7 @@ public sealed class CalEvent
     public bool AllDay { get; set; }
     public string Location { get; set; } = "";
     public string Notes { get; set; } = "";
-    public string Time => AllDay ? "All day" : Start.ToString("t", CultureInfo.CurrentCulture);
+    public string Time => AllDay ? T("All day") : Start.ToString("t", CultureInfo.CurrentCulture);
 }
 
 /// <summary>Thunderbird's five standard tags are IMAP keywords $label1…$label5; any other keyword is shown as it is.</summary>
@@ -255,10 +258,10 @@ public static class Tags
 {
     public static readonly (string Key, string Name, string Color)[] Standard =
     [
-        ("$label1", "Important", "#D70015"), ("$label2", "Work", "#E08A00"), ("$label3", "Personal", "#1A7F37"),
-        ("$label4", "To Do", "#0068D9"), ("$label5", "Later", "#8E44AD"),
+        ("$label1", /*T*/ "Important", "#D70015"), ("$label2", /*T*/ "Work", "#E08A00"), ("$label3", /*T*/ "Personal", "#1A7F37"),
+        ("$label4", /*T*/ "To Do", "#0068D9"), ("$label5", /*T*/ "Later", "#8E44AD"),
     ];
-    public static string Name(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Name ?? key.TrimStart('$');
+    public static string Name(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Name is { } n ? T(n) : key.TrimStart('$');
     public static string Color(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Color ?? "#6E6E73";
 }
 

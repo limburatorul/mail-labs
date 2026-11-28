@@ -46,3 +46,18 @@ public sealed class TagBrush : IValueConverter
     public object Convert(object? value, Type t, object? p, CultureInfo c) => new SolidColorBrush(Color.Parse(Tags.Color(value as string ?? "")));
     public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
+
+/// <summary><c>{local:T 'English text'}</c> in XAML: the text in the current language, read when the element is built. A new language restarts the app.</summary>
+public sealed class TExtension(string text) : Avalonia.Markup.Xaml.MarkupExtension
+{
+    public string Text { get; set; } = text;
+    public override object ProvideValue(IServiceProvider services) => Strings.T(Text);
+}
+
+/// <summary>For bound values that are the app's own English words (a view's name), shown translated.</summary>
+public sealed class TConverter : IValueConverter
+{
+    public static readonly TConverter Instance = new();
+    public object? Convert(object? value, Type t, object? p, CultureInfo c) => value is string s ? Strings.T(s) : value;
+    public object? ConvertBack(object? value, Type t, object? p, CultureInfo c) => value;
+}

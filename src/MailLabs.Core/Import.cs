@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -128,7 +129,7 @@ public static partial class Import
                 MailDir = type is "pop3" or "none" && Directory.Exists(dir) ? dir : null,
                 FiltersFile = filters is not null && File.Exists(filters) ? filters : null,
                 ServerKey = (type == "none" ? "nobody@Local Folders" : $"{a.User}@{a.InHost}").ToLowerInvariant(),
-                Note = S("authMethod") == "10" ? "used OAuth in Thunderbird: enter an app password" : "",
+                Note = S("authMethod") == "10" ? T("used OAuth in Thunderbird: enter an app password") : "",
             });
         }
         return list;
@@ -348,7 +349,7 @@ public static partial class Import
                     bool imap = S("IMAP Server").Length > 0, pop = S("POP3 Server").Length > 0;
                     if (!imap && !pop)
                     {
-                        if (S("Email") is { Length: > 0 } e) list.Add(new Found { Source = "Outlook", Account = new Account { Email = e, Name = S("Account Name") }, Note = "Exchange/Outlook.com: add it with its address", Selected = false });
+                        if (S("Email") is { Length: > 0 } e) list.Add(new Found { Source = "Outlook", Account = new Account { Email = e, Name = S("Account Name") }, Note = T("Exchange/Outlook.com: add it with its address"), Selected = false });
                         continue;
                     }
                     var p = imap ? "IMAP" : "POP3";
@@ -370,7 +371,7 @@ public static partial class Import
                     a.InPort = I($"{p} Port") is > 0 and var port ? port : (imap, a.InSec) switch { (true, Sec.Ssl) => 993, (true, _) => 143, (false, Sec.Ssl) => 995, _ => 110 };
                     a.OutPort = I("SMTP Port") is > 0 and var sp ? sp : smtpSec == Sec.Ssl ? 465 : 587;
                     a.Password = Pw($"{p} Password");
-                    list.Add(new Found { Source = "Outlook", Account = a, Note = a.Secret is null ? "" : "password included" });
+                    list.Add(new Found { Source = "Outlook", Account = a, Note = a.Secret is null ? "" : T("password included") });
                 }
             }
         }
@@ -422,6 +423,6 @@ public static partial class Import
             }
             catch (SqliteException) { }   // encrypted or not SQLite: nothing readable in it
         }
-        return [.. found.Values.Where(a => a.InHost.Length > 0).Select(a => new Found { Source = "eM Client", Account = a, Note = "check the server settings" })];
+        return [.. found.Values.Where(a => a.InHost.Length > 0).Select(a => new Found { Source = "eM Client", Account = a, Note = T("check the server settings") })];
     }
 }
