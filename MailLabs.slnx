@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/MailLabs.Core/MailLabs.Core.csproj" />
+    <Project Path="src/MailLabs.Linux/MailLabs.Linux.csproj" />
     <Project Path="src/MailLabs/MailLabs.csproj" />
   </Folder>
   <Folder Name="/tests/">

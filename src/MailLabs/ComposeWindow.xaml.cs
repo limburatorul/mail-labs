@@ -12,7 +12,6 @@ using MimeKit.Utils;
 
 namespace MailLabs;
 
-public enum ComposeMode { New, Reply, ReplyAll, Forward, Draft }
 
 public sealed record FileItem(string Label, string? Path, MimeEntity? Part);
 

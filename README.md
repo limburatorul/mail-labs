@@ -1,6 +1,6 @@
 # Mail Labs
 
-A mail client for Windows (WPF, the same "macOS 27" look as Event Labs and Cron Labs): mail, contacts and calendar, built so the window never waits for a server.
+A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and Cron Labs): mail, contacts and calendar, built so the window never waits for a server. Windows uses WPF; Linux uses Avalonia with WebKitGTK; both share one core (`src/MailLabs.Core`).
 
 ## What it does
 
@@ -53,10 +53,26 @@ Mail Labs checks this repository's latest release at start and every hour. An up
 
 Data lives in `%APPDATA%\ProtagonistLabs\Mail Labs` (`mail.db`, `settings.json`; passwords encrypted with Windows for your user). `MAILLABS_DATA=<folder>` runs it on another folder, for testing.
 
+### Linux
+
+Each release has a package for the three families, all x86_64, built and tried on Linux Mint 22, Fedora 45 and CachyOS:
+
+| Distribution | File | Install |
+|---|---|---|
+| Debian, Ubuntu, Mint | `mail-labs_<version>_amd64.deb` | `sudo apt install ./mail-labs_<version>_amd64.deb` |
+| Fedora, RHEL | `mail-labs-<version>-1.fc45.x86_64.rpm` | `sudo dnf install ./mail-labs-<version>-1.fc45.x86_64.rpm` |
+| Arch, CachyOS, Manjaro | `mail-labs-bin-<version>-1-x86_64.pkg.tar.zst` | `sudo pacman -U mail-labs-bin-<version>-1-x86_64.pkg.tar.zst` |
+| anything else | `mail-labs-<version>-linux-x64.tar.gz` | unpack anywhere and run `mail-labs/mail-labs` |
+
+The app goes to `/opt/mail-labs` with `mail-labs` on the path and a menu entry. It needs WebKitGTK 4.1, GTK 3 and libsecret (the packages pull them in). Passwords go to the desktop's keyring (GNOME Keyring or KWallet); mail and settings to `~/.local/share/mail-labs`. When a new version is out, a bar in the sidebar links to its release; install the new package the same way.
+
+Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packaging/linux/build-packages.sh` on a VM of each distribution.
+
 ## Not yet
 
 - OAuth sign-in for Gmail / Outlook.com: use an app password for now.
 - CardDAV / CalDAV sync; repeating events show only their first occurrence.
+- On Linux: messages can't be dragged onto folders yet (use Move to), Outlook import is Windows only, and updates are installed by hand.
 - eM Client's storage isn't documented and wasn't available to test against; its import reads what looks like account rows from its SQLite files. Outlook PST files and Exchange accounts aren't imported (add Exchange/Outlook.com by address).
 - Translations (only English so far), OpenPGP / S/MIME, newsgroups and feeds.
 

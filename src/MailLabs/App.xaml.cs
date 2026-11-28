@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
 
 namespace MailLabs;
 
@@ -25,6 +27,18 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        // Passwords are encrypted for this Windows user (DPAPI): another user, or a copy of the file elsewhere, can't read them.
+        Secrets.Save = (_, _, password) => Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password), null, DataProtectionScope.CurrentUser));
+        Secrets.Load = (_, secret) =>
+        {
+            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(secret), null, DataProtectionScope.CurrentUser)); }
+            catch (Exception ex) when (ex is CryptographicException or FormatException) { return null; }   // another Windows user's: asked again
+        };
+        Secrets.Dpapi = blob =>
+        {
+            try { return ProtectedData.Unprotect(blob, null, DataProtectionScope.CurrentUser); }
+            catch (CryptographicException) { return null; }
+        };
         Store.Init();
         var settings = Settings.Load();
         Theme.Apply(settings.Theme);   // before any window: they take their colours from it

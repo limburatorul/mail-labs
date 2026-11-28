@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
@@ -29,7 +28,17 @@ public static partial class Import
 {
     // ---------- Thunderbird ----------
 
-    static string TbRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Thunderbird");
+    /// <summary>Where Thunderbird keeps profiles.ini: %APPDATA% on Windows; on Linux ~/.thunderbird, or inside Flatpak or Snap.</summary>
+    static string TbRoot
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows()) return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Thunderbird");
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return new[] { ".thunderbird", ".var/app/org.mozilla.Thunderbird/.thunderbird", "snap/thunderbird/common/.thunderbird" }
+                .Select(p => Path.Combine(home, p)).FirstOrDefault(p => File.Exists(Path.Combine(p, "profiles.ini"))) ?? Path.Combine(home, ".thunderbird");
+        }
+    }
 
     /// <summary>Profiles with a prefs.js, the one Thunderbird starts with first.</summary>
     public static List<string> ThunderbirdProfiles()
@@ -39,14 +48,14 @@ public static partial class Import
         var paths = new List<(string Path, bool Default)>();
         string? path = null; bool rel = true, isDefault = false; string section = "";
         var defaults = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void Flush() { if (path is not null) paths.Add((rel ? Path.Combine(TbRoot, path.Replace('/', '\\')) : path, isDefault)); path = null; rel = true; isDefault = false; }
+        void Flush() { if (path is not null) paths.Add((rel ? Path.Combine(TbRoot, path.Replace('/', Path.DirectorySeparatorChar)) : path, isDefault)); path = null; rel = true; isDefault = false; }
         foreach (var line in File.ReadAllLines(ini))
         {
             if (line.StartsWith('[')) { Flush(); section = line; continue; }
             var eq = line.IndexOf('=');
             if (eq < 0) continue;
             string k = line[..eq], v = line[(eq + 1)..];
-            if (section.StartsWith("[Install", StringComparison.Ordinal) && k == "Default") defaults.Add(Path.Combine(TbRoot, v.Replace('/', '\\')));
+            if (section.StartsWith("[Install", StringComparison.Ordinal) && k == "Default") defaults.Add(Path.Combine(TbRoot, v.Replace('/', Path.DirectorySeparatorChar)));
             else if (k == "Path") path = v;
             else if (k == "IsRelative") rel = v == "1";
             else if (k == "Default") isDefault = v == "1";
@@ -93,7 +102,7 @@ public static partial class Import
             var smtp = identity is not null && P($"mail.identity.{identity}.smtpServer") is { } s1 ? s1 : P("mail.smtp.defaultserver");
             string O(string k) => smtp is null ? "" : P($"mail.smtpserver.{smtp}.{k}") ?? "";
 
-            var dir = S("directory-rel") is { Length: > 0 } rel ? Path.Combine(profile, rel.Replace("[ProfD]", "").Replace('/', '\\')) : S("directory");
+            var dir = S("directory-rel") is { Length: > 0 } rel ? Path.Combine(profile, rel.Replace("[ProfD]", "").Replace('/', Path.DirectorySeparatorChar)) : S("directory");
             var a = new Account
             {
                 Kind = type == "none" ? "local" : type,
@@ -315,6 +324,7 @@ public static partial class Import
     /// </summary>
     public static List<Found> Outlook()
     {
+        if (!OperatingSystem.IsWindows()) return [];
         var list = new List<Found>();
         foreach (var ver in new[] { "16.0", "15.0" })
         {
@@ -333,8 +343,7 @@ public static partial class Import
                     string? Pw(string n)
                     {
                         if (k.GetValue(n) is not byte[] b || b.Length < 2) return null;
-                        try { return Encoding.Unicode.GetString(ProtectedData.Unprotect(b[1..], null, DataProtectionScope.CurrentUser)).Trim('\0'); }
-                        catch (CryptographicException) { return null; }
+                        return Secrets.Dpapi(b[1..]) is { } plain ? Encoding.Unicode.GetString(plain).Trim('\0') : null;
                     }
                     bool imap = S("IMAP Server").Length > 0, pop = S("POP3 Server").Length > 0;
                     if (!imap && !pop)

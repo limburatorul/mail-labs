@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -30,20 +29,15 @@ public sealed class Account
     public string OutUser { get; set; } = "";
     public bool LeaveOnServer { get; set; } = true;
     public string Signature { get; set; } = "";
-    /// <summary>The password, encrypted with Windows (DPAPI) for this Windows user only.</summary>
+    /// <summary>Where the password is: on Windows the password itself, encrypted for this Windows user (DPAPI); on Linux a
+    /// reference to it in the desktop's keyring. <see cref="Secrets"/> knows which.</summary>
     public string? Secret { get; set; }
 
     [JsonIgnore]
     public string? Password
     {
-        get
-        {
-            if (Secret is null) return null;
-            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(Secret), null, DataProtectionScope.CurrentUser)); }
-            catch (CryptographicException) { return null; }   // copied from another Windows user: ask again
-        }
-        set => Secret = string.IsNullOrEmpty(value) ? null
-            : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser));
+        get => Secret is null ? null : Secrets.Load(Id, Secret);
+        set => Secret = string.IsNullOrEmpty(value) ? null : Secrets.Save(Id, Email, value);
     }
 
     [JsonIgnore] public string Title => Name.Length > 0 ? Name : Email;
@@ -74,9 +68,13 @@ public sealed class Settings
     public double SidebarWidth { get; set; } = 250;
     public double ListWidth { get; set; } = 400;
 
-    /// <summary>MAILLABS_DATA points a test run somewhere else, so trying things out never touches the real mail.</summary>
+    /// <summary>
+    /// %APPDATA%\ProtagonistLabs\Mail Labs on Windows, next to the other Protagonist Labs apps; ~/.local/share/mail-labs on Linux.
+    /// MAILLABS_DATA points a test run somewhere else, so trying things out never touches the real mail.
+    /// </summary>
     public static readonly string Folder = Environment.GetEnvironmentVariable("MAILLABS_DATA") is { Length: > 0 } dir ? dir
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ProtagonistLabs", "Mail Labs");
+        : OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ProtagonistLabs", "Mail Labs")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "mail-labs");
     static readonly string File_ = Path.Combine(Folder, "settings.json");
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -264,31 +262,5 @@ public static class Tags
     public static string Color(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Color ?? "#6E6E73";
 }
 
-public sealed class TagName : System.Windows.Data.IValueConverter
-{
-    public static readonly TagName Instance = new();
-    public object Convert(object value, Type t, object p, CultureInfo c) => Tags.Name(value as string ?? "");
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-public sealed class TagBrush : System.Windows.Data.IValueConverter
-{
-    public static readonly TagBrush Instance = new();
-    public object Convert(object value, Type t, object p, CultureInfo c) =>
-        new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(Tags.Color(value as string ?? "")));
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-/// <summary>Visible when the value is there (the conversation count badge).</summary>
-public sealed class NotNull : System.Windows.Data.IValueConverter
-{
-    public static readonly NotNull Instance = new();
-    public object Convert(object? value, Type t, object p, CultureInfo c) => value is null ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-public sealed class NotConverter : System.Windows.Data.IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is not true;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => value is not true;
-}
+/// <summary>Why a compose window opened: a new message, an answer, a forward, or a draft (or an undone send) to finish.</summary>
+public enum ComposeMode { New, Reply, ReplyAll, Forward, Draft }

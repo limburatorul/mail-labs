@@ -5,27 +5,15 @@ using Microsoft.Win32;
 namespace MailLabs;
 
 /// <summary>
-/// A colour theme: whether it is dark, the accent, the window's ground and the cards on it. Every other colour (text,
-/// hairlines, hover, tints) follows from those, so a theme is one line. Switching is live: the windows use the brushes
-/// as DynamicResource. Mail itself keeps its white page, as senders designed it.
+/// Applies a <see cref="Palette"/> to the WPF windows. Every other colour (text, hairlines, hover, tints) follows from
+/// the palette's four, so a theme is one line. Switching is live: the windows use the brushes as DynamicResource.
+/// Mail itself keeps its white page, as senders designed it.
 /// </summary>
-public sealed record Theme(string Key, string Name, bool Dark, string Accent, string Ground, string Card)
+public static class Theme
 {
-    public static readonly Theme[] All =
-    [
-        new("system", "Follow Windows", false, "#0068D9", "#EEF1F6", "#B3FFFFFF"),
-        new("light", "Light", false, "#0068D9", "#EEF1F6", "#B3FFFFFF"),
-        new("dark", "Dark", true, "#3B8EF0", "#1C1C1E", "#D92C2C2E"),
-        new("midnight", "Midnight", true, "#5E9EFF", "#0D1424", "#D9172036"),
-        new("graphite", "Graphite", true, "#FF9F0A", "#1F2023", "#D92B2C30"),
-        new("forest", "Forest", true, "#34C77B", "#111C17", "#D91B2A23"),
-        new("ocean", "Ocean", false, "#00808A", "#E4F1F2", "#B3FFFFFF"),
-        new("rose", "Rose", false, "#C2185B", "#F6EBEE", "#B3FFFFFF"),
-        new("lavender", "Lavender", false, "#6E56CF", "#EEEBF8", "#B3FFFFFF"),
-        new("sand", "Sand", false, "#A86200", "#F2EDE4", "#B3FFFFFF"),
-    ];
+    public static Palette[] All => Palette.All;
 
-    public static Theme Current { get; private set; } = All[1];
+    public static Palette Current { get; private set; } = Palette.All[1];
     public static event Action? Changed;
     static bool listening;
 
@@ -109,9 +97,9 @@ public sealed record Theme(string Key, string Name, bool Dark, string Accent, st
     static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     /// <summary>A small picture of the theme for the picker: its ground, a card, and the accent.</summary>
-    public FrameworkElement Swatch()
+    public static FrameworkElement Swatch(Palette p)
     {
-        var t = Key == "system" ? (WindowsIsDark() ? All[2] : All[1]) : this;
+        var t = p.Key == "system" ? (WindowsIsDark() ? All[2] : All[1]) : p;
         var g = new System.Windows.Controls.Grid { Width = 112, Height = 64 };
         g.Children.Add(new System.Windows.Controls.Border { CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(C(t.Ground)) });
         g.Children.Add(new System.Windows.Controls.Border
@@ -120,7 +108,7 @@ public sealed record Theme(string Key, string Name, bool Dark, string Accent, st
             Background = new SolidColorBrush(t.Dark ? Mix(C(t.Ground), Colors.White, 0.1) : Colors.White),
         });
         g.Children.Add(new System.Windows.Shapes.Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(C(t.Accent)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0) });
-        if (Key == "system")
+        if (p.Key == "system")
             g.Children.Add(new System.Windows.Controls.TextBlock { Text = "", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14, Foreground = new SolidColorBrush(t.Dark ? Colors.White : Colors.Black), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 10, 10) });
         return g;
     }

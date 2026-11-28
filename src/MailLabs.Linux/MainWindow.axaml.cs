@@ -1,0 +1,837 @@
+using System.Globalization;
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>
+/// The main window on Linux: the same mail view as on Windows (MainWindow.xaml.cs there), drawn with Avalonia.
+/// The logic lives in MailLabs.Core; this file is the folders, the list, the reader and the actions on messages.
+/// </summary>
+public partial class MainWindow : Window
+{
+    readonly Settings s;
+    readonly List<FolderNode> roots = [];
+    FolderNode? folder;
+    Msg? current;
+    MimeMessage? currentMime;
+    bool remoteAllowed;
+    List<CalEvent> invite = [];
+    int listVersion;
+    readonly HashSet<long> dirty = [];
+    readonly DispatcherTimer reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    string folderSignature = "";
+    public bool Quitting { get; set; }
+
+    const long AllInboxes = -1, AllUnread = -2, AllStarred = -3, Scheduled = -4, Snoozed = -5, Waiting = -6;
+
+    public MainWindow() : this(App.S) { }
+
+    public MainWindow(Settings settings)
+    {
+        s = settings;
+        InitializeComponent();
+        MailView.ColumnDefinitions[0].Width = new GridLength(s.SidebarWidth);
+        MailView.ColumnDefinitions[2].Width = new GridLength(s.ListWidth);
+        Store.Changed += id => Dispatcher.UIThread.Post(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
+        reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
+        searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
+        Mailer.Status += (id, text, error) => Dispatcher.UIThread.Post(() => ShowStatus(id, text, error));
+        Mailer.NewMail += (account, items) => Dispatcher.UIThread.Post(() => Notify(account, items));
+        AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
+        Closing += Window_Closing;
+        BuildFolders();
+        InitMore();
+        if (s.Accounts.Count == 0) Opened += async (_, _) => { ReaderEmptyText.Text = "Add an account, or import your accounts from another mail app."; await Import(); };
+    }
+
+    // ---------- folders ----------
+
+    string Signature(List<Store.FolderRow> rows) =>
+        string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence();
+
+    void BuildFolders()
+    {
+        var rows = Store.Folders();
+        var counts = Store.UnreadCounts();
+        folderSignature = Signature(rows);
+        (string AccountId, string Path, long Id)? keep = folder is null ? null : (folder.AccountId, folder.Path, folder.Id);
+        roots.Clear();
+        if (s.Accounts.Count > 1)
+        {
+            roots.Add(new FolderNode { Id = AllInboxes, Name = "All inboxes", Role = "inbox" });
+            roots.Add(new FolderNode { Id = AllUnread, Name = "Unread", Role = "all" });
+            roots.Add(new FolderNode { Id = AllStarred, Name = "Starred", Role = "flagged" });
+        }
+        var (scheduled, snoozed, waiting) = VirtualPresence();
+        if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = "Scheduled", Role = "scheduled" });
+        if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = "Snoozed", Role = "snoozed" });
+        if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = "Awaiting reply", Role = "waiting" });
+        foreach (var a in s.Accounts)
+        {
+            var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
+            var delim = Store.Get("delim." + a.Id) ?? "/";
+            var mine = rows.Where(r => r.Account == a.Id).OrderBy(r => r.Role switch { "inbox" => 0, "drafts" => 1, "sent" => 2, "archive" => 3, "" => 5, "spam" => 7, "trash" => 8, _ => 6 })
+                .ThenBy(r => r.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var byPath = new Dictionary<string, FolderNode>();
+            foreach (var r in mine.OrderBy(r => r.Path.Length))
+                byPath[r.Path] = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? "Inbox" : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id), IsExpanded = false };
+            foreach (var r in mine)
+            {
+                var node = byPath[r.Path];
+                int cut = delim.Length > 0 ? r.Path.LastIndexOf(delim, StringComparison.Ordinal) : -1;
+                if (cut > 0 && byPath.TryGetValue(r.Path[..cut], out var parent) && r.Role != "inbox") parent.Children.Add(node);
+                else root.Children.Add(node);
+            }
+            root.Unread = root.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
+            roots.Add(root);
+        }
+        UpdateUnifiedCounts(counts);
+        Folders.ItemsSource = null;
+        Folders.ItemsSource = roots.ToList();
+        var again = keep is null ? null : All(roots).FirstOrDefault(n => n.Id == keep.Value.Id && n.AccountId == keep.Value.AccountId && n.Path == keep.Value.Path);
+        again ??= All(roots).FirstOrDefault(n => n.Role == "inbox");
+        if (again is not null) Dispatcher.UIThread.Post(() => Folders.SelectedItem = again, DispatcherPriority.Loaded);
+    }
+
+    void UpdateUnifiedCounts(Dictionary<long, int> counts)
+    {
+        var inboxes = Store.Folders().Where(f => f.Role == "inbox").Select(f => f.Id).ToHashSet();
+        foreach (var r in roots)
+        {
+            if (r.Id == AllInboxes) r.Unread = counts.Where(kv => inboxes.Contains(kv.Key)).Sum(kv => kv.Value);
+            if (r.Id == AllUnread) r.Unread = counts.Where(kv => Store.Folder(kv.Key)?.Role is not ("spam" or "trash")).Sum(kv => kv.Value);
+        }
+    }
+
+    static IEnumerable<FolderNode> All(IEnumerable<FolderNode> nodes) => nodes.SelectMany(n => new[] { n }.Concat(All(n.Children)));
+
+    void ApplyChanges()
+    {
+        long[] ids;
+        lock (dirty) { ids = [.. dirty]; dirty.Clear(); }
+        if (ids.Contains(0)) RefreshFolders();
+        var shown = ShownFolders();
+        if ((Search.Text ?? "").Length > 0 || shown.Count == 0 || ids.Any(shown.Contains)) Reload(keep: true);
+    }
+
+    void RefreshFolders()
+    {
+        var rows = Store.Folders();
+        if (Signature(rows) != folderSignature) { BuildFolders(); return; }
+        var counts = Store.UnreadCounts();
+        foreach (var n in All(roots).Where(n => n.Id > 0)) n.Unread = counts.GetValueOrDefault(n.Id);
+        foreach (var r in roots.Where(r => r.IsAccount)) r.Unread = r.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
+        UpdateUnifiedCounts(counts);
+        var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
+        (Application.Current as App)?.SetTrayText(total > 0 ? $"Mail Labs ({total} unread)" : "Mail Labs");
+        Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
+    }
+
+    void ShowStatus(string accountId, string text, bool error)
+    {
+        if (roots.FirstOrDefault(r => r.IsAccount && r.AccountId == accountId) is { } root) { root.Status = text; root.StatusError = error; }
+        SyncStatus.Text = roots.Where(r => r.IsAccount && r.Status.Length > 0 && !r.StatusError).Select(r => r.Status).FirstOrDefault() ?? "";
+    }
+
+    List<long> ShownFolders()
+    {
+        if (folder is null) return [];
+        var rows = Store.Folders();
+        return folder.Id switch
+        {
+            AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
+            AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
+            Scheduled or Snoozed or Waiting => [],
+            0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
+            _ => [folder.Id],
+        };
+    }
+
+    void Folders_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Folders.SelectedItem is not FolderNode n) return;
+        folder = n;
+        ListTitle.Text = n.IsAccount ? n.Name + " · Inbox" : n.Name;
+        GroupToggle.IsChecked = Grouped;
+        UpdateKinds();
+        Reload();
+    }
+
+    // ---------- the list ----------
+
+    string FolderKey => folder is null ? "" : folder.Id > 0 ? $"{folder.AccountId}|{folder.Path}" : folder.Id < 0 ? $"all{folder.Id}" : $"account|{folder.AccountId}";
+    bool Grouped => !s.FlatFolders.Contains(FolderKey);
+
+    void Group_Click(object? sender, RoutedEventArgs e)
+    {
+        if (GroupToggle.IsChecked == true) s.FlatFolders.Remove(FolderKey);
+        else if (!s.FlatFolders.Contains(FolderKey)) s.FlatFolders.Add(FolderKey);
+        s.Save();
+        Reload(keep: true);
+        if (current is not null) Show(current);
+    }
+
+    Store.Quick Quick =>
+        (QuickUnread.IsChecked == true || folder?.Id == AllUnread ? Store.Quick.Unread : 0) |
+        (QuickFlagged.IsChecked == true || folder?.Id == AllStarred ? Store.Quick.Flagged : 0) |
+        (QuickAttach.IsChecked == true ? Store.Quick.Attachments : 0);
+
+    async void Reload(bool keep = false)
+    {
+        var version = ++listVersion;
+        var search = (Search.Text ?? "").Trim();
+        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting)
+        {
+            var id = folder.Id;
+            var v = await Task.Run(() => VirtualList(id));
+            if (version != listVersion) return;
+            ListCount.Text = v.Count > 0 ? v.Count.ToString("N0") : "";
+            SetList(v, keep ? Messages.SelectedItem as Msg : null);
+            return;
+        }
+        var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
+        if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
+        var quick = Quick;
+        int k = kind;
+        bool grouped = Grouped;
+        var list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k)) : Store.List(folders, search, quick, k));
+        if (version != listVersion) return;
+        ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
+        if (keep && Messages.ItemsSource is List<Msg> old)
+        {
+            // Same objects for the same messages: selection and scroll position stay where they were.
+            var byId = old.ToDictionary(m => m.Id);
+            for (int i = 0; i < list.Count; i++)
+                if (byId.TryGetValue(list[i].Id, out var o))
+                {
+                    var n = list[i];
+                    if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
+                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members; o.Pinned = n.Pinned;
+                    o.Refresh();
+                    list[i] = o;
+                }
+            if (list.Count == old.Count && list.SequenceEqual(old)) return;
+        }
+        SetList(list, keep ? Messages.SelectedItem as Msg : null);
+    }
+
+    /// <summary>One row per conversation, at the place of its newest message. The list comes newest first.</summary>
+    static List<Msg> Group(List<Msg> flat)
+    {
+        var rows = new List<Msg>();
+        var byKey = new Dictionary<string, Msg>();
+        foreach (var m in flat)
+        {
+            var key = m.Thread.Length > 0 ? m.Thread : m.MessageId.Length > 0 ? m.MessageId : "#" + m.Id;
+            if (byKey.TryGetValue(key, out var row)) row.Members!.Add(m);
+            else { m.Members = [m]; byKey[key] = m; rows.Add(m); }
+        }
+        foreach (var r in rows.Where(r => r.Members!.Count == 1)) r.Members = null;
+        return rows;
+    }
+
+    ScrollViewer? ListScroll => Messages.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+
+    void SetList(List<Msg> list, Msg? select)
+    {
+        var sv = ListScroll;
+        var offset = sv?.Offset ?? default;
+        var selected = Rows();
+        Messages.SelectionChanged -= Messages_SelectionChanged;
+        Messages.ItemsSource = list;
+        var keepSel = selected.Where(list.Contains).ToList();
+        if (select is not null && list.Contains(select) && !keepSel.Contains(select)) keepSel.Add(select);
+        foreach (var m in keepSel) Messages.SelectedItems?.Add(m);
+        Messages.SelectionChanged += Messages_SelectionChanged;
+        if (sv is not null && select is not null) Dispatcher.UIThread.Post(() => sv.Offset = offset, DispatcherPriority.Loaded);
+        ListEmpty.IsVisible = list.Count == 0;
+        if (keepSel.Count == 0 && current is not null && !list.Contains(current)) ShowNothing();
+    }
+
+    List<Msg> Rows() => Messages.SelectedItems?.Cast<Msg>().ToList() ?? [];
+
+    /// <summary>The messages behind the selected rows: a conversation row stands for all of its messages.</summary>
+    List<Msg> Selected() => [.. Rows().SelectMany(m => m.Members ?? [m])];
+
+    void RefreshRows() { foreach (var r in Rows()) r.Refresh(); }
+
+    /// <summary>Takes messages out of the list at once (moved, deleted) and selects the one that comes next.</summary>
+    void Remove(List<Msg> gone)
+    {
+        if (Messages.ItemsSource is not List<Msg> list || gone.Count == 0) return;
+        var goneSet = gone.ToHashSet();
+        var rows = list.Where(r => (r.Members ?? [r]).Any(goneSet.Contains)).ToList();
+        int idx = rows.Select(m => list.IndexOf(m)).DefaultIfEmpty(0).Min();
+        var rest = list.Except(rows).ToList();
+        var next = rest.Count == 0 ? null : rest[Math.Min(idx, rest.Count - 1)];
+        Messages.SelectionChanged -= Messages_SelectionChanged;
+        Messages.SelectedItems?.Clear();
+        Messages.SelectionChanged += Messages_SelectionChanged;
+        SetList(rest, next);
+        if (next is not null) { Messages.SelectedItem = next; Messages.ScrollIntoView(next); }
+        else ShowNothing();
+        ListCount.Text = rest.Count > 0 ? rest.Count.ToString("N0") : "";
+    }
+
+    void Search_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ListTitle.Text = (Search.Text ?? "").Length > 0 ? "Search" : folder?.Name ?? "";
+        UpdateKinds();
+        searchTimer.Stop();
+        searchTimer.Start();
+    }
+
+    void Quick_Click(object? sender, RoutedEventArgs e) => Reload();
+
+    void Messages_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        var rows = Rows();
+        if (rows.Count == 1) Show(rows[0]);
+        else if (rows.Count > 1)
+        {
+            ShowNothing();
+            ReaderEmptyText.Text = $"{Selected().Count} messages selected";
+        }
+    }
+
+    void ShowNothing()
+    {
+        current = null;
+        currentMime = null;
+        Reader.IsVisible = false;
+        ReaderEmpty.IsVisible = true;
+        ReaderEmptyText.Text = "Select a message";
+    }
+
+    // ---------- the reader ----------
+
+    void OpenLink(string uri)
+    {
+        if (current is not null && Store.Folder(current.Folder)?.Role == "spam") return;   // links in spam stay dead
+        if (uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { OpenMailto(uri); return; }
+        if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") Desktop.Open(u.AbsoluteUri);
+    }
+
+    async void Show(Msg m)
+    {
+        current = m;
+        ReaderEmpty.IsVisible = false;
+        Reader.IsVisible = true;
+        RSubject.Text = m.ShownSubject;
+        RFromName.Text = m.Sender;
+        RFromAddr.Text = m.FromName.Length > 0 ? m.FromAddr : "";
+        RInitials.Text = Html.Initials(m.Sender);
+        RTo.Text = "To " + m.To + (m.Cc.Length > 0 ? "   Cc " + m.Cc : "");
+        RDate.Text = m.Date.ToLocalTime().ToString("f", CultureInfo.CurrentCulture);
+        var row = Store.Folder(m.Folder);
+        bool inSpam = row?.Role == "spam";
+        SpamBanner.IsVisible = inSpam;
+        ToolTip.SetTip(SpamButton, inSpam ? "Not spam (Shift+J)" : "Spam (J)");
+        ArchiveButton.IsEnabled = row is not null && Store.FolderByRole(row.Account, "archive") is not null;
+        RemoteBanner.IsVisible = InviteBanner.IsVisible = false;
+        Attachments.ItemsSource = null;
+        var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
+        if (unread.Count > 0) { Mailer.SetFlag(unread, MF.Seen, true); m.Refresh(); }
+
+        if (Grouped && m.OutboxId == 0)
+        {
+            var thread = await Task.Run(() => Store.ThreadOf(m));
+            if (current != m) return;
+            ShowConversation(thread, m);
+        }
+        else ConversationBox.IsVisible = false;
+
+        if (m.OutboxId > 0)
+        {
+            if (Store.Outgoing(m.OutboxId) is { } o) Render(m, Html.Parse(o.Raw));
+            return;
+        }
+        MimeMessage? mime;
+        try { mime = await Mailer.LoadBody(m); }
+        catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or MailKit.CommandException or OperationCanceledException) { mime = null; }
+        if (current != m) return;
+        Render(m, mime ?? new MimeMessage { Body = new TextPart("plain") { Text = m.Preview + "\n\n(The full message couldn't be downloaded. It will be when the account is back online.)" } });
+    }
+
+    void Render(Msg m, MimeMessage mime)
+    {
+        currentMime = mime;
+        bool inSpam = Store.Folder(m.Folder)?.Role == "spam";
+        bool hasRemote = mime.HtmlBody is { } h && Html.HasRemote(h);
+        remoteAllowed = !inSpam && hasRemote && Trusted(m.FromAddr);
+        RemoteBanner.IsVisible = hasRemote && !remoteAllowed && !inSpam;
+        TrustButton.Content = $"Always from {m.FromAddr}";
+        Attachments.ItemsSource = mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
+        var (web, mail, _) = Outbox.UnsubscribeOf(mime);
+        UnsubButton.Content = "Unsubscribe";
+        UnsubButton.IsEnabled = true;
+        UnsubButton.IsVisible = (web ?? mail) is not null && !inSpam && m.OutboxId == 0;
+        int trackers = mime.HtmlBody is { } body ? Html.Trackers(body) : 0;
+        TrackerNote.Text = trackers == 1 ? "Tracking pixel blocked" : $"{trackers} tracking pixels blocked";
+        TrackerRow.IsVisible = trackers > 0;
+        var cal = mime.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") || (p.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
+        invite = cal is null ? [] : Pim.ReadIcs(cal.Text);
+        if (invite.Count > 0)
+        {
+            var e = invite[0];
+            InviteText.Text = $"{e.Title} · {e.Start:f}" + (e.Location.Length > 0 ? " · " + e.Location : "");
+            InviteBanner.IsVisible = true;
+        }
+        ShowPage();
+    }
+
+    NativeWebView? web;
+
+    /// <summary>The browser that shows mail, made the first time a message opens: starting WebKitGTK costs time the window shouldn't wait for.</summary>
+    NativeWebView Web
+    {
+        get
+        {
+            if (web is not null) return web;
+            web = new NativeWebView();
+            web.NavigationStarted += (_, e) =>
+            {
+                var u = e.Request;
+                if (u is null || u.Scheme is "about" or "data" || u.Host == "mail.local") return;
+                e.Cancel = true;
+                OpenLink(u.AbsoluteUri);
+            };
+            web.NewWindowRequested += (_, e) => { e.Handled = true; if (e.Request is { } u) OpenLink(u.AbsoluteUri); };
+            WebHost.Content = web;
+            return web;
+        }
+    }
+
+    void ShowPage()
+    {
+        if (currentMime is null) return;
+        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed), new Uri("https://mail.local/"));
+    }
+
+    static string Label(MimeEntity a)
+    {
+        var name = (a as MimePart)?.FileName ?? (a as MessagePart)?.Message?.Subject ?? "attachment";
+        long size = a is MimePart { Content: { } c } ? (c.Stream?.Length ?? 0) * 3 / 4 : 0;
+        return size > 0 ? $"{name}  ·  {Files.Size(size)}" : name;
+    }
+
+    bool Trusted(string addr) => s.TrustedSenders.Any(t => t.StartsWith('@') ? addr.EndsWith(t, StringComparison.OrdinalIgnoreCase) : addr.Equals(t, StringComparison.OrdinalIgnoreCase));
+
+    void LoadRemote_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is null || currentMime is null) return;
+        remoteAllowed = true;
+        RemoteBanner.IsVisible = false;
+        ShowPage();
+    }
+
+    void TrustSender_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is null) return;
+        if (!Trusted(current.FromAddr)) { s.TrustedSenders.Add(current.FromAddr); s.Save(); }
+        LoadRemote_Click(sender, e);
+    }
+
+    // ---------- the conversation above the message ----------
+
+    bool conversationOpen, fillingConversation;
+
+    void ShowConversation(List<Msg> thread, Msg m)
+    {
+        if (thread.Count < 2) { ConversationBox.IsVisible = false; return; }
+        fillingConversation = true;
+        ConversationTitle.Text = $"{thread.Count} messages in this conversation";
+        var position = thread.FindIndex(t => t.Id == m.Id) + 1;
+        ConversationWhere.Text = position > 0 ? $"{position} of {thread.Count}" : "";
+        Conversation.ItemsSource = thread;
+        Conversation.SelectedItem = thread.FirstOrDefault(t => t.Id == m.Id);
+        Conversation.IsVisible = conversationOpen;
+        ConversationChevron.Text = conversationOpen ? Icons.ChevronUp : Icons.ChevronDown;
+        ConversationBox.IsVisible = true;
+        if (conversationOpen && Conversation.SelectedItem is { } sel) Dispatcher.UIThread.Post(() => Conversation.ScrollIntoView(sel), DispatcherPriority.Loaded);
+        fillingConversation = false;
+    }
+
+    void ConversationToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        conversationOpen = !conversationOpen;
+        Conversation.IsVisible = conversationOpen;
+        ConversationChevron.Text = conversationOpen ? Icons.ChevronUp : Icons.ChevronDown;
+        if (conversationOpen && Conversation.SelectedItem is { } sel) Dispatcher.UIThread.Post(() => Conversation.ScrollIntoView(sel), DispatcherPriority.Loaded);
+    }
+
+    void Conversation_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (fillingConversation || Conversation.SelectedItem is not Msg m || m.Id == current?.Id) return;
+        Show(m);
+    }
+
+    void AddInvite_Click(object? sender, RoutedEventArgs e)
+    {
+        foreach (var ev in invite) Store.SaveEvent(ev);
+        InviteText.Text = "Added to your calendar.";
+        RefreshCalendar();
+    }
+
+    // ---------- attachments ----------
+
+    static AttachmentItem? ItemOf(object? sender) => (sender as Control)?.DataContext as AttachmentItem;
+
+    void Attachment_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is not { } a) return;
+        var dir = Path.Combine(Path.GetTempPath(), "mail-labs", Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, a.FileName);
+        Files.Save(a.Part, file);
+        Desktop.Open(file);
+    }
+
+    async void AttachmentSave_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is not { } a) return;
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = a.FileName });
+        if (f?.TryGetLocalPath() is { } path) Files.Save(a.Part, path);
+    }
+
+    async void AttachmentSaveAll_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Attachments.ItemsSource is not List<AttachmentItem> all) return;
+        var dirs = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Save all attachments to" });
+        if (dirs.FirstOrDefault()?.TryGetLocalPath() is not { } dir) return;
+        foreach (var a in all) Files.Save(a.Part, Files.Unique(Path.Combine(dir, a.FileName)));
+    }
+
+    // ---------- actions ----------
+
+    Account? AccountFor(Msg? m) => (m is null ? null : Mailer.AccountOf(m.Folder))
+        ?? s.Accounts.FirstOrDefault(a => a.Id == folder?.AccountId) ?? s.Accounts.FirstOrDefault(a => a.Kind != "local") ?? s.Accounts.FirstOrDefault();
+
+    void New_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.New);
+    void Reply_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.Reply);
+    void ReplyAll_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.ReplyAll);
+    void Forward_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.Forward);
+    public void NewMessage() => Compose(ComposeMode.New);
+
+    async void Compose(ComposeMode mode, string? to = null)
+    {
+        var m = mode == ComposeMode.New ? null : Selected().FirstOrDefault() ?? current;
+        if (mode != ComposeMode.New && m is null) return;
+        var acc = AccountFor(m);
+        if (acc is null) { await OpenSettings(); return; }
+        MimeMessage? mime = m is null ? null : m == current && currentMime is not null ? currentMime : await Mailer.LoadBody(m);
+        if (m is not null && Store.Folder(m.Folder)?.Role == "drafts" && mode == ComposeMode.Reply) mode = ComposeMode.Draft;
+        new ComposeWindow(s, acc, mode, m, mime, to).Show(this);
+    }
+
+    void Messages_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (current is null) return;
+        if (current.OutboxId > 0) EditScheduled(current);
+        else if (Store.Folder(current.Folder)?.Role == "drafts") Compose(ComposeMode.Draft);
+    }
+
+    public void OpenMailto(string mailto) => Compose(ComposeMode.New, Uri.UnescapeDataString(mailto["mailto:".Length..].Split('?')[0]));
+
+    void ToggleRead_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        if (sel.Count == 0 && current is not null) sel = [current];
+        if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, sel.Any(m => m.Unread));
+        RefreshRows();
+    }
+
+    void ToggleStar_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        if (sel.Count == 0 && current is not null) sel = [current];
+        if (sel.Count == 0) return;
+        Mailer.SetFlag(sel, MF.Flagged, sel.Any(m => !m.Flagged));
+        RefreshRows();
+    }
+
+    void Archive_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected().Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
+        if (sel.Count == 0) return;
+        Remove(sel);
+        Mailer.Archive(sel);
+    }
+
+    async void Delete_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        if (sel.Count == 0) return;
+        var queued = sel.Where(m => m.OutboxId > 0).ToList();
+        if (queued.Count > 0)
+        {
+            foreach (var m in queued) Outbox.Cancel(m.OutboxId);
+            Remove(queued);
+            sel = sel.Except(queued).ToList();
+            if (sel.Count == 0) return;
+        }
+        bool permanent = sel.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null));
+        if (permanent && !await Dialogs.Confirm(this, sel.Count == 1 ? "Delete this message for good? It can't be undone." : $"Delete these {sel.Count} messages for good? It can't be undone.", "Delete", danger: true)) return;
+        Remove(sel);
+        Mailer.Delete(sel);
+    }
+
+    async void Spam_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected().Where(m => Store.Folder(m.Folder)?.Role != "spam").ToList();
+        if (sel.Count == 0) return;
+        Remove(sel);
+        await Mailer.MarkSpam(sel, true);
+    }
+
+    async void NotSpam_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        if (sel.Count == 0 && current is not null) sel = [current];
+        sel = sel.Where(m => Store.Folder(m.Folder)?.Role == "spam").ToList();
+        if (sel.Count == 0) return;
+        Remove(sel);
+        await Mailer.MarkSpam(sel, false);
+    }
+
+    void SpamToggle_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is not null && Store.Folder(current.Folder)?.Role == "spam") NotSpam_Click(sender, e);
+        else Spam_Click(sender, e);
+    }
+
+    void Messages_ContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        var sel = Selected();
+        if (sel.Count == 0) { e.Cancel = true; return; }
+        var acc = Store.Folder(sel[0].Folder)?.Account;
+        var moves = new List<MenuItem>();
+        foreach (var n in All(roots).Where(n => n.Id > 0 && n.AccountId == acc && n.Id != sel[0].Folder))
+        {
+            var item = new MenuItem { Header = n.Path.Length > 0 ? n.Path : n.Name };
+            var id = n.Id;
+            item.Click += (_, _) => { var list = Selected(); Remove(list); Mailer.Move(list, id); };
+            moves.Add(item);
+        }
+        MoveMenu.ItemsSource = moves;
+        var tags = new List<MenuItem>();
+        foreach (var (key, name, color) in Tags.Standard)
+        {
+            var on = sel.All(m => m.TagList.Contains(key));
+            var item = new MenuItem { Header = (on ? "✓ " : "") + name, Icon = new Avalonia.Controls.Shapes.Ellipse { Width = 10, Height = 10, Fill = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(color)) } };
+            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
+            tags.Add(item);
+        }
+        TagMenu.ItemsSource = tags;
+        SnoozeMenu.ItemsSource = SnoozeItems(sel);
+        PinMenu.Header = sel.All(m => m.Pinned) ? "Unpin" : "Pin to top";
+        EditScheduledMenu.IsVisible = sel[0].OutboxId > 0;
+        StopWaitingMenu.IsVisible = folder?.Id == Waiting;
+    }
+
+    async void SaveEml_Click(object? sender, RoutedEventArgs e)
+    {
+        var m = Selected().FirstOrDefault() ?? current;
+        if (m is null || Store.Body(m.Id) is not { } raw) return;
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Files.Safe(m.ShownSubject) + ".eml" });
+        if (f?.TryGetLocalPath() is { } path) File.WriteAllBytes(path, raw);
+    }
+
+    async void Source_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is null || Store.Body(current.Id) is not { } raw) return;
+        await Dialogs.ShowText(this, "Message source", Encoding.UTF8.GetString(raw));
+    }
+
+    async void FilterLikeThis_Click(object? sender, RoutedEventArgs e)
+    {
+        var m = Selected().FirstOrDefault() ?? current;
+        if (m is null) return;
+        var rule = new Rule { Name = "From " + m.Sender, AccountId = Mailer.AccountOf(m.Folder)?.Id, Conds = [new Cond { Field = Field.From, Op = Op.Contains, Value = m.FromAddr }] };
+        await new SettingsWindow(s, newRule: rule).ShowDialog(this);
+        AfterAccountsChanged();
+    }
+
+    // ---------- folder menu ----------
+
+    FolderNode? menuFolder;
+
+    void Folders_ContextMenuOpening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        menuFolder = Folders.SelectedItem as FolderNode;
+        if (menuFolder is null || menuFolder.Id <= 0) { e.Cancel = true; return; }
+        EmptyMenu.IsVisible = menuFolder.Role is "trash" or "spam";
+        EmptyMenu.Header = "Empty " + menuFolder.Name;
+    }
+
+    async void MarkFolderRead_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        var id = menuFolder.Id;
+        var list = await Task.Run(() => Store.List([id], "", Store.Quick.Unread));
+        Mailer.SetFlag(list, MF.Seen, true);
+        Reload(keep: true);
+    }
+
+    async void RunFilters_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        int n = await Mailer.RunFilters(menuFolder.Id, s.Rules);
+        SyncStatus.Text = n == 0 ? "No filter matched." : $"Filters applied to {n} message(s).";
+    }
+
+    async void ImportIntoFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = "Mail files (.eml, .mbox)" });
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray();
+        if (paths.Length > 0) await ImportFiles(paths, menuFolder.Id);
+    }
+
+    async Task ImportFiles(string[] files, long folderId)
+    {
+        if (Store.Folder(folderId) is not { } row || s.Accounts.FirstOrDefault(a => a.Id == row.Account) is not { } acc) return;
+        if (acc.Kind == "imap")
+        {
+            await Dialogs.Tell(this, "Mail is imported into local folders (a Local Folders account or a POP account). Move messages to a server folder afterwards.");
+            return;
+        }
+        int n = await Task.Run(() =>
+        {
+            int c = MailLabs.Import.Eml(files.Where(f => f.EndsWith(".eml", StringComparison.OrdinalIgnoreCase)), folderId);
+            foreach (var f in files.Where(f => !f.EndsWith(".eml", StringComparison.OrdinalIgnoreCase))) c += MailLabs.Import.Mbox(f, acc, row.Path);
+            return c;
+        });
+        SyncStatus.Text = $"{n:N0} message(s) imported.";
+    }
+
+    async void EmptyFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        if (!await Dialogs.Confirm(this, $"Delete everything in {menuFolder.Name} for good? It can't be undone.", "Empty", danger: true)) return;
+        var id = menuFolder.Id;
+        var list = await Task.Run(() => Store.List([id], "", Store.Quick.None));
+        Mailer.Delete(list, permanent: true);
+    }
+
+    // ---------- window, keys ----------
+
+    void Rail_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (MailView is null || sender is not RadioButton { IsChecked: true }) return;
+        MailView.IsVisible = RailMail.IsChecked == true;
+        ContactsView.IsVisible = RailContacts.IsChecked == true;
+        CalendarView.IsVisible = RailCalendar.IsChecked == true;
+        TasksView.IsVisible = RailTasks.IsChecked == true;
+        if (RailContacts.IsChecked == true) RefreshContacts();
+        if (RailCalendar.IsChecked == true) RefreshCalendar();
+        if (RailTasks.IsChecked == true) RefreshTasks();
+    }
+
+    void Window_KeyDown(object? sender, KeyEventArgs e)
+    {
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (ctrl)
+        {
+            switch (e.Key)
+            {
+                case Key.N: Compose(ComposeMode.New); break;
+                case Key.R when shift: Compose(ComposeMode.ReplyAll); break;
+                case Key.R: Compose(ComposeMode.Reply); break;
+                case Key.L: Compose(ComposeMode.Forward); break;
+                case Key.K or Key.F or Key.E: RailMail.IsChecked = true; Search.Focus(); Search.SelectAll(); break;
+                case Key.D1: RailMail.IsChecked = true; break;
+                case Key.D2: RailContacts.IsChecked = true; break;
+                case Key.D3: RailCalendar.IsChecked = true; break;
+                case Key.D4: RailTasks.IsChecked = true; break;
+                default: return;
+            }
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F5) { Mailer.SyncNow(); e.Handled = true; return; }
+        if (e.Key == Key.Escape && Search.IsFocused) { Search.Text = ""; Messages.Focus(); e.Handled = true; return; }
+        if (FocusManager?.GetFocusedElement() is TextBox || !MailView.IsVisible) return;
+        switch (e.Key)
+        {
+            case Key.Delete: Delete_Click(this, e); break;
+            case Key.M: ToggleRead_Click(this, e); break;
+            case Key.S: ToggleStar_Click(this, e); break;
+            case Key.J when shift: NotSpam_Click(this, e); break;
+            case Key.J: Spam_Click(this, e); break;
+            case Key.A: Archive_Click(this, e); break;
+            case Key.P: Pin_Click(this, e); break;
+            case Key.Enter when current is { OutboxId: > 0 }: EditScheduled(current); break;
+            case Key.Enter when current is not null: Compose(Store.Folder(current.Folder)?.Role == "drafts" ? ComposeMode.Draft : ComposeMode.Reply); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    void Splitter_DragCompleted(object? sender, Avalonia.Input.VectorEventArgs e)
+    {
+        s.SidebarWidth = MailView.ColumnDefinitions[0].ActualWidth;
+        s.ListWidth = MailView.ColumnDefinitions[2].ActualWidth;
+        s.Save();
+    }
+
+    void Notify(string account, List<(string From, string Subject)> items)
+    {
+        var text = items.Count == 1 ? $"{items[0].From}\n{items[0].Subject}" : string.Join("\n", items.Take(3).Select(i => $"{i.From}: {i.Subject}")) + (items.Count > 3 ? $"\n…and {items.Count - 3} more" : "");
+        Desktop.Notify(items.Count == 1 ? $"New mail · {account}" : $"{items.Count} new messages · {account}", text);
+    }
+
+    public void ShowFromTray()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    void Window_Closing(object? sender, WindowClosingEventArgs e)
+    {
+        s.Save();
+        if (!Quitting && s.CloseToTray && Desktop.HasTray)
+        {
+            e.Cancel = true;
+            Hide();
+            return;
+        }
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d) d.Shutdown();
+    }
+
+    // ---------- settings and import ----------
+
+    async Task OpenSettings()
+    {
+        await new SettingsWindow(s).ShowDialog(this);
+        AfterAccountsChanged();
+    }
+
+    async void Settings_Click(object? sender, RoutedEventArgs e) => await OpenSettings();
+
+    async void Import_Click(object? sender, RoutedEventArgs e) => await Import();
+
+    async Task Import()
+    {
+        if (await new ImportWindow(s).ShowDialog<bool>(this)) AfterAccountsChanged();
+        RefreshContacts();
+        RefreshCalendar();
+    }
+
+    void AfterAccountsChanged()
+    {
+        s.Save();
+        BuildFolders();
+        Reload();
+    }
+}

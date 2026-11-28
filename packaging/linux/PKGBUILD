@@ -1,0 +1,25 @@
+# Maintainer: Protagonist Labs
+# Arch, CachyOS, Manjaro, EndeavourOS. The app is the prebuilt, self-contained build from the GitHub release.
+pkgname=mail-labs-bin
+pkgver=0.11.0
+pkgrel=1
+pkgdesc="Mail, contacts and calendar: IMAP/POP/SMTP, filters, adaptive spam filter, import from Thunderbird"
+arch=('x86_64')
+url="https://github.com/limburatorul/mail-labs"
+license=('custom')
+depends=('webkit2gtk-4.1' 'gtk3' 'libsecret' 'libnotify' 'icu' 'openssl' 'xdg-utils' 'fontconfig')
+provides=('mail-labs')
+conflicts=('mail-labs')
+options=('!strip' '!debug')
+source=("https://github.com/limburatorul/mail-labs/releases/download/v$pkgver/mail-labs-$pkgver-linux-x64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+    install -d "$pkgdir/opt/mail-labs"
+    cp -a mail-labs/. "$pkgdir/opt/mail-labs/"
+    chmod 755 "$pkgdir/opt/mail-labs/mail-labs"
+    install -d "$pkgdir/usr/bin"
+    ln -s /opt/mail-labs/mail-labs "$pkgdir/usr/bin/mail-labs"
+    install -Dm644 mail-labs/mail-labs.desktop "$pkgdir/usr/share/applications/mail-labs.desktop"
+    install -Dm644 mail-labs/mail-labs.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/mail-labs.png"
+}

@@ -1,0 +1,553 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>Undo send and the outbox, snooze, pins, waiting for replies, unsubscribe, inbox categories, quick actions, contacts, calendar, tasks, updates.</summary>
+public partial class MainWindow
+{
+    readonly DispatcherTimer outboxTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly DispatcherTimer laterTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    readonly DispatcherTimer reminders = new() { Interval = TimeSpan.FromMinutes(1) };
+    readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromHours(1) };
+    readonly HashSet<string> reminded = [];
+    long undoId;
+    (Account Account, MimeMessage Mime, Msg? Original, MF Flag)? undoMessage;
+    int kind = -2;
+    Updater.Release? update;
+
+    void InitMore()
+    {
+        outboxTimer.Tick += async (_, _) => { await Outbox.Tick(); UpdateUndo(); };
+        outboxTimer.Start();
+        laterTimer.Tick += (_, _) => { WakeSnoozed(); CheckWatches(); };
+        laterTimer.Start();
+        reminders.Tick += (_, _) => Remind();
+        reminders.Start();
+        updateTimer.Tick += async (_, _) => await CheckForUpdate(false);
+        updateTimer.Start();
+        Outbox.Changed += () => Dispatcher.UIThread.Post(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
+        Outbox.Failed += (subject, why) => Dispatcher.UIThread.Post(() => Desktop.Notify("Not sent yet", $"{subject}\n{why}\nMail Labs tries again in two minutes."));
+        AppTheme.Changed += RefreshCalendar;
+        _ = Task.Run(Store.SortStoredBodies);
+        var culture = CultureInfo.CurrentCulture;
+        for (int i = 0; i < 7; i++)
+            WeekDays.Children.Add(new TextBlock { Text = culture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7)), Classes = { "hint" }, Margin = new Thickness(8, 0, 0, 0) });
+        Opened += async (_, _) => { WakeSnoozed(); CheckWatches(); await Task.Delay(3000); await CheckForUpdate(false); };
+    }
+
+    // ---------- undo send ----------
+
+    public void Queued(long id, Account a, MimeMessage m, Msg? original, MF flag, DateTime at)
+    {
+        undoId = id;
+        undoMessage = (a, m, original, flag);
+        UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? $"Scheduled for {at.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)}" : "Sending…";
+        UndoButton.IsVisible = true;
+        UndoBar.Opacity = 0;
+        UndoBar.IsVisible = true;
+        UndoBar.Opacity = 1;
+        UpdateUndo();
+    }
+
+    async void HideUndo()
+    {
+        UndoBar.Opacity = 0;
+        await Task.Delay(200);
+        if (UndoBar.Opacity == 0) UndoBar.IsVisible = false;
+    }
+
+    void UpdateUndo()
+    {
+        if (!UndoBar.IsVisible) return;
+        var o = Store.Outgoing(undoId);
+        if (o is null)
+        {
+            if (UndoButton.IsVisible) { UndoText.Text = "Sent"; UndoButton.IsVisible = false; }
+            else HideUndo();
+            return;
+        }
+        var left = o.SendAt - DateTime.Now;
+        if (left <= TimeSpan.FromMinutes(1)) UndoText.Text = $"Sending in {Math.Max(0, (int)Math.Ceiling(left.TotalSeconds))} s";
+    }
+
+    void Undo_Click(object? sender, RoutedEventArgs e)
+    {
+        if (undoMessage is not { } u || !Outbox.Cancel(undoId)) { HideUndo(); return; }
+        HideUndo();
+        OpenAgain(u.Account, u.Mime, u.Original, u.Flag);
+    }
+
+    void OpenAgain(Account a, MimeMessage m, Msg? original, MF flag) => new ComposeWindow(s, a, ComposeMode.Draft, original, m, null, flag).Show(this);
+
+    void EditScheduled(Msg m)
+    {
+        if (Store.Outgoing(m.OutboxId) is not { } o || s.Accounts.FirstOrDefault(a => a.Id == o.Account) is not { } acc) return;
+        if (!Outbox.Cancel(o.Id)) return;
+        Remove([m]);
+        OpenAgain(acc, Html.Parse(o.Raw), o.Original > 0 ? Store.Message(o.Original) : null, o.OriginalFlag);
+    }
+
+    void EditScheduled_Click(object? sender, RoutedEventArgs e) { if (Selected().FirstOrDefault() is { OutboxId: > 0 } m) EditScheduled(m); }
+
+    // ---------- scheduled, snoozed, waiting ----------
+
+    static List<Msg> VirtualList(long id) => id switch
+    {
+        -4 => [.. Store.Outbox().Select(o =>
+        {
+            using var ms = new MemoryStream(o.Raw);
+            var h = HeaderList.Load(ms);
+            var to = h[HeaderId.To] ?? "";
+            InternetAddressList.TryParse(to, out var list);
+            var first = list?.Mailboxes.FirstOrDefault();
+            return new Msg
+            {
+                Id = -o.Id, OutboxId = o.Id, Subject = h[HeaderId.Subject] ?? "",
+                FromName = "To " + (first?.Name is { Length: > 0 } n ? n : first?.Address ?? ""), To = to, Date = new DateTimeOffset(o.SendAt),
+                Preview = o.Error.Length > 0 ? "Not sent yet: " + o.Error : "Sends " + o.SendAt.ToString("dddd d MMMM, t", CultureInfo.CurrentCulture), Flags = MF.Seen,
+            };
+        })],
+        -5 => [.. Store.Snoozed().Select(x => { x.Msg.Preview = $"Back {x.Until.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)} · {x.Msg.Preview}"; return x.Msg; })],
+        -6 => [.. Store.Watches().Select(w => (w, m: Store.MessageByMsgId(w.MsgId))).Where(x => x.m is not null).Select(x =>
+        {
+            x.m!.Preview = (x.w.Due <= DateTime.Now ? "No reply yet" : "Waiting until " + x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture)) + " · " + x.m.Preview;
+            return x.m;
+        })],
+        _ => [],
+    };
+
+    static (bool Scheduled, bool Snoozed, bool Waiting) VirtualPresence() =>
+        (Store.Scalar("SELECT count(*) FROM outbox") is long a && a > 0,
+         Store.Scalar("SELECT count(*) FROM snooze") is long b && b > 0,
+         Store.Scalar("SELECT count(*) FROM watch") is long c && c > 0);
+
+    // ---------- snooze ----------
+
+    List<MenuItem> SnoozeItems(List<Msg> msgs)
+    {
+        var items = new List<MenuItem>();
+        var now = DateTime.Now;
+        var options = new List<(string, DateTime)>();
+        if (now.Hour < 18) options.Add(("Later today", now.AddHours(3)));
+        options.Add(("Tomorrow", now.Date.AddDays(1).AddHours(8)));
+        if (now.DayOfWeek is not (DayOfWeek.Friday or DayOfWeek.Saturday or DayOfWeek.Sunday))
+            options.Add(("This weekend", now.Date.AddDays(((int)DayOfWeek.Saturday - (int)now.DayOfWeek + 7) % 7).AddHours(9)));
+        int toMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        options.Add(("Next week", now.Date.AddDays(toMonday == 0 ? 7 : toMonday).AddHours(8)));
+        foreach (var (label, when) in options)
+        {
+            var item = new MenuItem { Header = $"{label}  ·  {when.ToString(when.Date == now.Date ? "t" : "ddd t", CultureInfo.CurrentCulture)}" };
+            item.Click += (_, _) => SnoozeUntil(msgs, when);
+            items.Add(item);
+        }
+        var pick = new MenuItem { Header = "Pick a time…" };
+        pick.Click += async (_, _) => { if (await Dialogs.PickTime(this, "Snooze until", now.Date.AddDays(1).AddHours(8)) is { } t) SnoozeUntil(msgs, t); };
+        items.Add(pick);
+        if (folder?.Id == Snoozed)
+        {
+            var back = new MenuItem { Header = "Bring back now" };
+            back.Click += (_, _) => { Store.Unsnooze(msgs.Select(m => m.Id)); Remove(msgs); Store.Touch(0); RefreshFolders(); };
+            items.Add(back);
+        }
+        return items;
+    }
+
+    void SnoozeUntil(List<Msg> msgs, DateTime when)
+    {
+        msgs = msgs.Where(m => m.OutboxId == 0).ToList();
+        if (msgs.Count == 0) return;
+        Store.Snooze(msgs.Select(m => m.Id), when);
+        Remove(msgs);
+        Store.Touch(0);
+        RefreshFolders();
+        SyncStatus.Text = $"Back {when.ToString(when.Date == DateTime.Today ? "t" : "ddd t", CultureInfo.CurrentCulture)}";
+    }
+
+    void WakeSnoozed()
+    {
+        var back = Store.WakeUp(DateTime.Now);
+        if (back.Count == 0) return;
+        Mailer.SetFlag(back, MF.Seen, false);
+        foreach (var f in back.Select(m => m.Folder).Distinct()) Store.Touch(f);
+        Store.Touch(0);
+        Desktop.Notify(back.Count == 1 ? "Back from snooze" : $"{back.Count} messages back from snooze", string.Join("\n", back.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")));
+    }
+
+    // ---------- waiting for a reply ----------
+
+    void CheckWatches()
+    {
+        bool changed = false;
+        foreach (var w in Store.Watches())
+        {
+            var me = s.Accounts.FirstOrDefault(a => a.Id == w.Account)?.Email ?? "";
+            if (Store.Answered(w.MsgId, me)) { Store.Unwatch(w.MsgId); changed = true; continue; }
+            if (w.Due > DateTime.Now || w.Notified) continue;
+            Store.WatchNotified(w.MsgId);
+            Desktop.Notify("No reply yet", $"{w.Subject}\nto {w.Recipients}");
+            changed = true;
+        }
+        if (changed) { RefreshFolders(); if (folder?.Id == Waiting) Reload(keep: true); }
+    }
+
+    void StopWaiting_Click(object? sender, RoutedEventArgs e)
+    {
+        var sel = Selected();
+        foreach (var m in sel) Store.Unwatch(m.MessageId);
+        Remove(sel);
+        RefreshFolders();
+    }
+
+    // ---------- pin ----------
+
+    void TogglePin(List<Msg> msgs)
+    {
+        msgs = msgs.Where(m => m.OutboxId == 0).ToList();
+        if (msgs.Count == 0) return;
+        bool on = msgs.Any(m => !m.Pinned);
+        Store.SetPinned(msgs.Select(m => m.Id), on);
+        foreach (var m in msgs) m.Pinned = on;
+        Reload(keep: true);
+    }
+
+    void Pin_Click(object? sender, RoutedEventArgs e) => TogglePin(Selected());
+
+    // ---------- unsubscribe ----------
+
+    async void Unsubscribe_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is null || currentMime is null || Mailer.AccountOf(current.Folder) is not { } a) return;
+        if (!await Dialogs.Confirm(this, $"Unsubscribe from {current.Sender}? They'll be asked to stop sending to {a.Email}.", "Unsubscribe")) return;
+        UnsubButton.IsEnabled = false;
+        UnsubButton.Content = "Unsubscribing…";
+        var said = await Outbox.Unsubscribe(a, currentMime);
+        UnsubButton.Content = said;
+        if (said.StartsWith("Finish", StringComparison.Ordinal) && Outbox.UnsubscribeOf(currentMime).Web is { } web) Desktop.Open(web.AbsoluteUri);
+    }
+
+    // ---------- inbox categories ----------
+
+    bool InboxLike => folder is not null && (folder.Role == "inbox" || folder.IsAccount || folder.Id == AllInboxes);
+
+    void UpdateKinds()
+    {
+        bool show = s.InboxCategories && InboxLike && (Search.Text ?? "").Length == 0;
+        KindBar.IsVisible = show;
+        if (!show) kind = -2;
+    }
+
+    void Kind_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || sender is not RadioButton { IsChecked: true }) return;
+        kind = sender == KindPeople ? Kinds.People : sender == KindNews ? Kinds.Newsletters : sender == KindNotes ? Kinds.Notifications : -2;
+        Reload();
+    }
+
+    // ---------- quick actions on a row ----------
+
+    static List<Msg> RowOf(object? sender) => (sender as Control)?.DataContext is Msg r ? r.Members ?? [r] : [];
+
+    void QuickArchive_Click(object? sender, RoutedEventArgs e)
+    {
+        var msgs = RowOf(sender).Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
+        if (msgs.Count == 0) { SyncStatus.Text = "This account has no Archive folder."; return; }
+        Remove(msgs);
+        Mailer.Archive(msgs);
+    }
+
+    void QuickDelete_Click(object? sender, RoutedEventArgs e)
+    {
+        var msgs = RowOf(sender);
+        if (msgs.Count == 0) return;
+        if (msgs[0].OutboxId > 0) { foreach (var m in msgs) Outbox.Cancel(m.OutboxId); Remove(msgs); return; }
+        if (msgs.Any(m => Store.Folder(m.Folder)?.Role is "trash" or "spam")) { Messages.SelectedItem = (sender as Control)?.DataContext; Delete_Click(sender, e); return; }
+        Remove(msgs);
+        Mailer.Delete(msgs);
+    }
+
+    void QuickRead_Click(object? sender, RoutedEventArgs e)
+    {
+        var msgs = RowOf(sender);
+        Mailer.SetFlag(msgs, MF.Seen, msgs.Any(m => m.Unread));
+        ((sender as Control)?.DataContext as Msg)?.Refresh();
+    }
+
+    void QuickPin_Click(object? sender, RoutedEventArgs e) => TogglePin(RowOf(sender));
+
+    void QuickSnooze_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control c) return;
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, ItemsSource = SnoozeItems(RowOf(sender)) };
+        flyout.ShowAt(c);
+    }
+
+    // ---------- contacts ----------
+
+    Contact? editing;
+
+    async void RefreshContacts()
+    {
+        var filter = (ContactSearch.Text ?? "").Trim();
+        var list = await Task.Run(() => Store.Contacts(filter));
+        var selected = (ContactList.SelectedItem as Contact)?.Id;
+        ContactList.ItemsSource = list;
+        if (selected is not null) ContactList.SelectedItem = list.FirstOrDefault(c => c.Id == selected);
+    }
+
+    void ContactSearch_TextChanged(object? sender, TextChangedEventArgs e) => RefreshContacts();
+
+    void ContactList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ContactList.SelectedItem is not Contact c) { ContactForm.IsVisible = false; ContactEmpty.IsVisible = true; return; }
+        ShowContact(c);
+    }
+
+    void ShowContact(Contact c)
+    {
+        editing = c;
+        ContactEmpty.IsVisible = false;
+        ContactForm.IsVisible = true;
+        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+    }
+
+    void ContactNew_Click(object? sender, RoutedEventArgs e) { ContactList.SelectedItem = null; ShowContact(new Contact()); CName.Focus(); }
+
+    async void ContactSave_Click(object? sender, RoutedEventArgs e)
+    {
+        if (editing is null) return;
+        var email = (CEmail.Text ?? "").Trim();
+        if (!MailboxAddress.TryParse(email, out _) || !email.Contains('@')) { await Dialogs.Tell(this, "That email address doesn't look right."); return; }
+        editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? "";
+        try { Store.SaveContact(editing); }
+        catch (Microsoft.Data.Sqlite.SqliteException) { await Dialogs.Tell(this, "Another contact already has this address."); return; }
+        RefreshContacts();
+    }
+
+    void ContactDelete_Click(object? sender, RoutedEventArgs e)
+    {
+        if (editing is not { Id: > 0 }) return;
+        Store.DeleteContact(editing.Id);
+        editing = null;
+        ContactForm.IsVisible = false;
+        ContactEmpty.IsVisible = true;
+        RefreshContacts();
+    }
+
+    void ContactWrite_Click(object? sender, RoutedEventArgs e)
+    {
+        if (editing is null || (CEmail.Text ?? "").Trim().Length == 0) return;
+        Compose(ComposeMode.New, new MailboxAddress((CName.Text ?? "").Trim(), CEmail.Text!.Trim()).ToString());
+    }
+
+    async void ContactsImport_Click(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = "vCard files (.vcf)" });
+        int n = 0;
+        foreach (var p in files.Select(f => f.TryGetLocalPath()).OfType<string>()) foreach (var c in Pim.ReadVcf(File.ReadAllText(p))) { Store.SaveContact(c); n++; }
+        RefreshContacts();
+        if (files.Count > 0) await Dialogs.Tell(this, n == 1 ? "1 contact imported." : $"{n} contacts imported.");
+    }
+
+    async void ContactsExport_Click(object? sender, RoutedEventArgs e)
+    {
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = "Contacts.vcf" });
+        if (f?.TryGetLocalPath() is { } path) File.WriteAllText(path, Pim.WriteVcf(Store.Contacts()));
+    }
+
+    // ---------- calendar ----------
+
+    DateTime month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime day = DateTime.Today;
+
+    IBrush? Res(string key) => Application.Current?.FindResource(Application.Current.ActualThemeVariant, key) as IBrush;
+
+    async void RefreshCalendar()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
+        int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
+        var start = month.AddDays(-offset);
+        var events = await Task.Run(() => Store.Events(start, start.AddDays(42)));
+        MonthGrid.Children.Clear();
+        for (int i = 0; i < 42; i++)
+        {
+            var d = start.AddDays(i);
+            bool today = d == DateTime.Today;
+            var cell = new StackPanel();
+            cell.Children.Add(new Border
+            {
+                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4),
+                Background = today ? Res("Accent") : Brushes.Transparent,
+                Child = new TextBlock
+                {
+                    Text = d.Day.ToString(culture), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5,
+                    FontWeight = today ? FontWeight.SemiBold : FontWeight.Normal,
+                    Foreground = today ? Brushes.White : d.Month != month.Month ? Res("Muted") : Res("Text0"),
+                },
+            });
+            var todays = events.Where(ev => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d)).ToList();
+            foreach (var ev in todays.Take(3))
+                cell.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(5), Background = Res("AccentTint"), Padding = new Thickness(5, 1), Margin = new Thickness(0, 0, 0, 2),
+                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("AccentText") },
+                });
+            if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = $"+{todays.Count - 3} more", FontSize = 11, Foreground = Res("Text2") });
+            var dayCopy = d;
+            var border = new Border
+            {
+                Child = cell, Padding = new Thickness(6), Cursor = new Cursor(StandardCursorType.Hand),
+                Background = d == day ? Res("AccentTint") : Brushes.Transparent,
+                BorderBrush = Res("Hairline"), BorderThickness = new Thickness(i % 7 == 0 ? 0 : 1, i < 7 ? 0 : 1, 0, 0),
+            };
+            border.PointerEntered += (_, _) => { if (dayCopy != day) border.Background = Res("RowHover"); };
+            border.PointerExited += (_, _) => { if (dayCopy != day) border.Background = Brushes.Transparent; };
+            border.PointerPressed += async (_, e) =>
+            {
+                day = dayCopy;
+                if (e.ClickCount == 2) await NewEventOn(day);
+                RefreshCalendar();
+            };
+            MonthGrid.Children.Add(border);
+        }
+        DayTitle.Text = culture.TextInfo.ToTitleCase(day.ToString("D", culture));
+        var dayEvents = events.Where(ev => ev.Start.Date <= day && (ev.End > day || ev.Start.Date == day)).ToList();
+        DayEvents.ItemsSource = dayEvents;
+        NoEvents.IsVisible = dayEvents.Count == 0;
+    }
+
+    void MonthPrev_Click(object? sender, RoutedEventArgs e) { month = month.AddMonths(-1); RefreshCalendar(); }
+    void MonthNext_Click(object? sender, RoutedEventArgs e) { month = month.AddMonths(1); RefreshCalendar(); }
+    void Today_Click(object? sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
+    async void EventNew_Click(object? sender, RoutedEventArgs e) => await NewEventOn(day);
+
+    async Task NewEventOn(DateTime d)
+    {
+        var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
+        var ev = new CalEvent { Start = start, End = start.AddHours(1) };
+        if (await Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); RefreshCalendar(); }
+    }
+
+    async void EventOpen_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not CalEvent ev) return;
+        var result = await Dialogs.EditEvent(this, ev);
+        if (result is true) Store.SaveEvent(ev);
+        else if (result is null) Store.DeleteEvent(ev.Id);
+        else return;
+        RefreshCalendar();
+    }
+
+    async void IcsImport_Click(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = "Calendars (.ics)" });
+        int n = 0;
+        foreach (var p in files.Select(f => f.TryGetLocalPath()).OfType<string>()) foreach (var ev in Pim.ReadIcs(File.ReadAllText(p))) { Store.SaveEvent(ev); n++; }
+        RefreshCalendar();
+        if (files.Count > 0) await Dialogs.Tell(this, n == 1 ? "1 event imported." : $"{n} events imported.");
+    }
+
+    async void IcsExport_Click(object? sender, RoutedEventArgs e)
+    {
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = "Calendar.ics" });
+        if (f?.TryGetLocalPath() is { } path) File.WriteAllText(path, Pim.WriteIcs(Store.Events(DateTime.MinValue, DateTime.MaxValue)));
+    }
+
+    void Remind()
+    {
+        var now = DateTime.Now;
+        foreach (var ev in Store.Events(now, now.AddMinutes(16)))
+        {
+            if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
+            if (ev.AllDay && ev.Start.Date != now.Date) continue;
+            if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
+            Desktop.Notify(ev.Title, (ev.AllDay ? "Today" : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""));
+        }
+        foreach (var t in Store.Tasks().Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
+            if (reminded.Add("task" + t.Id + t.Due!.Value.Ticks)) Desktop.Notify("Task due", t.Title);
+    }
+
+    // ---------- tasks ----------
+
+    async void RefreshTasks()
+    {
+        var all = await Task.Run(Store.Tasks);
+        var showDone = ShowDone.IsChecked == true;
+        var shown = all.Where(t => showDone || !t.Done).ToList();
+        TaskList.ItemsSource = shown;
+        TasksEmpty.IsVisible = shown.Count == 0;
+    }
+
+    void NewTask_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || (NewTask.Text ?? "").Trim().Length == 0) return;
+        Store.SaveTask(new TaskItem { Title = NewTask.Text!.Trim() });
+        NewTask.Text = "";
+        RefreshTasks();
+        e.Handled = true;
+    }
+
+    void TaskDone_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not TaskItem t) return;
+        Store.SaveTask(t);
+        RefreshTasks();
+    }
+
+    async void TaskOpen_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not TaskItem t) return;
+        var r = await Dialogs.EditTask(this, t);
+        if (r is true) Store.SaveTask(t);
+        else if (r is null) Store.DeleteTask(t.Id);
+        else return;
+        RefreshTasks();
+    }
+
+    void ShowDone_Changed(object? sender, RoutedEventArgs e) { if (IsLoaded) RefreshTasks(); }
+
+    async void TaskFromMessage_Click(object? sender, RoutedEventArgs e)
+    {
+        var m = Messages.SelectedItem as Msg ?? current;
+        if (m is null) return;
+        var t = new TaskItem { Title = m.ShownSubject, Notes = $"From {m.Sender}, {m.Date.ToLocalTime():f}" };
+        if (await Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = "Task added."; }
+    }
+
+    // ---------- updates ----------
+
+    /// <summary>On Linux the package is replaced by hand (or by the package manager), so a new version is announced with a link to it.</summary>
+    public async Task<string> CheckForUpdate(bool manual)
+    {
+        Updater.Release? found;
+        try { found = await Updater.Check(manual); }
+        catch (Exception ex) when (Updater.Failed(ex)) { return "Couldn't check for updates: no connection, or GitHub is busy. Try again later."; }
+        if (found is null) return $"Mail Labs {Updater.Current} is the latest version.";
+        update = found;
+        UpdateText.Text = $"Mail Labs {found.Version} is available";
+        UpdateNotes.Text = found.Notes.Split('\n').Select(l => l.Trim().TrimStart('#', '-', '*', ' ')).FirstOrDefault(l => l.Length > 0) ?? "";
+        UpdateBar.IsVisible = true;
+        return $"Mail Labs {found.Version} is available (you have {Updater.Current}).";
+    }
+
+    void UpdateDownload_Click(object? sender, RoutedEventArgs e)
+    {
+        if (update is not null) Desktop.Open($"https://github.com/limburatorul/mail-labs/releases/tag/v{update.Version}");
+    }
+
+    void UpdateLater_Click(object? sender, RoutedEventArgs e)
+    {
+        if (update is not null) Updater.Dismiss(update);
+        UpdateBar.IsVisible = false;
+    }
+}

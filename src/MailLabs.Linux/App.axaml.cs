@@ -1,0 +1,55 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+
+namespace MailLabs;
+
+public partial class App : Application
+{
+    public static Settings S { get; set; } = new();
+    public static string? Mailto { get; set; }
+    TrayIcon? tray;
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            AppTheme.Apply(S.Theme);   // before any window: they take their colours from it
+            var window = new MainWindow(S);
+            desktop.MainWindow = window;
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            window.Show();
+            Mailer.Start(S);
+            if (Mailto is not null) window.OpenMailto(Mailto);
+            SetupTray(window, desktop);
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    void SetupTray(MainWindow window, IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var menu = new NativeMenu();
+        void Item(string text, Action act) { var i = new NativeMenuItem(text); i.Click += (_, _) => act(); menu.Add(i); }
+        Item("Open Mail Labs", window.ShowFromTray);
+        Item("New message", () => { window.ShowFromTray(); window.NewMessage(); });
+        Item("Check mail", Mailer.SyncNow);
+        menu.Add(new NativeMenuItemSeparator());
+        Item("Quit", () => { window.Quitting = true; S.Save(); desktop.Shutdown(); });
+        tray = new TrayIcon
+        {
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://mail-labs/Assets/mail-labs.png"))),
+            ToolTipText = "Mail Labs",
+            Menu = menu,
+            IsVisible = true,
+        };
+        tray.Clicked += (_, _) => window.ShowFromTray();
+        TrayIcon.SetIcons(this, [tray]);
+    }
+
+    public void SetTrayText(string text) { if (tray is not null) tray.ToolTipText = text; }
+}

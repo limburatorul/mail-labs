@@ -98,6 +98,26 @@ public static partial class Html
         return Base + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
 
+    /// <summary>
+    /// The reader page as one self-contained document, for a browser with no server behind it (the Linux app): inline
+    /// pictures as data: URIs and the security rules as a meta tag, so nothing runs and nothing is fetched unless allowed.
+    /// </summary>
+    public static string StandalonePage(MimeMessage m, bool remote) =>
+        "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"" + Csp(remote).Replace("https://mail.local", "") + "\">" +
+        WithDataImages(m, ReaderPage(m, remote).Replace("https://mail.local/cid/", "cid:")) + "</html>";
+
+    /// <summary>cid: pictures of the message as data: URIs.</summary>
+    public static string WithDataImages(MimeMessage m, string html)
+    {
+        foreach (var p in m.BodyParts.OfType<MimePart>().Where(p => p.ContentId is not null && p.Content is not null))
+        {
+            using var ms = new MemoryStream();
+            p.Content!.DecodeTo(ms);
+            html = html.Replace("cid:" + p.ContentId!.Trim('<', '>'), $"data:{p.ContentType.MimeType};base64,{Convert.ToBase64String(ms.ToArray())}", StringComparison.OrdinalIgnoreCase);
+        }
+        return html;
+    }
+
     static string Linkify(string encoded) => Urls().Replace(encoded, "<a href=\"$1\">$1</a>");
 
     /// <summary>

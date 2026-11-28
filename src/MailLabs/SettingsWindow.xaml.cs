@@ -302,7 +302,7 @@ public partial class SettingsWindow : Window
             var tile = new StackPanel();
             tile.Children.Add(new Border
             {
-                Child = t.Swatch(), CornerRadius = new CornerRadius(13), Padding = new Thickness(3), BorderThickness = new Thickness(2),
+                Child = Theme.Swatch(t), CornerRadius = new CornerRadius(13), Padding = new Thickness(3), BorderThickness = new Thickness(2),
                 BorderBrush = chosen ? (System.Windows.Media.Brush)FindResource("Accent") : System.Windows.Media.Brushes.Transparent,
             });
             var label = new TextBlock { Text = t.Name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Normal };

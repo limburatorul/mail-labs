@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mail Labs
+GenericName=Mail client
+Comment=Mail, contacts and calendar
+Exec=/usr/bin/mail-labs %u
+Icon=mail-labs
+Terminal=false
+Categories=Network;Email;Office;
+MimeType=x-scheme-handler/mailto;
+Keywords=email;mail;imap;calendar;contacts;

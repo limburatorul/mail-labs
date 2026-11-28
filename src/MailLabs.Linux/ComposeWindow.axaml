@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:MailLabs"
+        x:Class="MailLabs.ComposeWindow"
+        Title="New message" Icon="avares://mail-labs/Assets/mail-labs.png" Width="860" Height="720" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="TextBlock.field"><Setter Property="Width" Value="64" /><Setter Property="Foreground" Value="{DynamicResource Text2}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Button.fmt"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /><Setter Property="FontSize" Value="15" /></Style>
+  </Window.Styles>
+  <Border Classes="card" Margin="12" Padding="0" ClipToBounds="True">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="16,10,16,14">
+        <Button x:Name="SendMenuButton" DockPanel.Dock="Right" Classes="pill primary" Padding="9,7" Margin="2,0,0,0" ToolTip.Tip="Send later, remind me">
+          <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.ChevronDown}" Foreground="White" />
+          <Button.Flyout>
+            <MenuFlyout Placement="TopEdgeAlignedRight">
+              <MenuItem x:Name="LaterHour" Header="Send in 1 hour" Click="Later_Click" />
+              <MenuItem x:Name="LaterMorning" Header="Send tomorrow morning" Click="Later_Click" />
+              <MenuItem x:Name="LaterMonday" Header="Send Monday morning" Click="Later_Click" />
+              <MenuItem x:Name="LaterPick" Header="Pick a time…" Click="Later_Click" />
+              <Separator />
+              <MenuItem Header="Remind me if nobody replies" IsEnabled="False" />
+              <MenuItem x:Name="Watch0" Header="✓ Off" Tag="0" Click="Watch_Click" />
+              <MenuItem x:Name="Watch1" Header="In 1 day" Tag="1" Click="Watch_Click" />
+              <MenuItem x:Name="Watch3" Header="In 3 days" Tag="3" Click="Watch_Click" />
+              <MenuItem x:Name="Watch7" Header="In a week" Tag="7" Click="Watch_Click" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <Button x:Name="SendButton" DockPanel.Dock="Right" Classes="pill primary" Padding="18,7" Click="Send_Click" ToolTip.Tip="Send (Ctrl+Enter)">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="icon" Text="{x:Static local:Icons.Send}" Foreground="White" />
+            <TextBlock Text="Send" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button DockPanel.Dock="Right" Classes="pill" Content="Save draft" Margin="0,0,8,0" Click="SaveDraft_Click" ToolTip.Tip="Ctrl+S" />
+        <Button DockPanel.Dock="Left" Classes="icon" Content="{x:Static local:Icons.Attach}" ToolTip.Tip="Attach files" Click="Attach_Click" />
+        <TextBlock x:Name="Status" Classes="hint" VerticalAlignment="Center" Margin="10,0" />
+      </DockPanel>
+
+      <StackPanel DockPanel.Dock="Top" Margin="18,14,18,0">
+        <DockPanel Margin="0,0,0,8">
+          <TextBlock Text="From" Classes="field" />
+          <ComboBox x:Name="From" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate><DataTemplate x:DataType="local:Account"><TextBlock Text="{Binding Email}" /></DataTemplate></ComboBox.ItemTemplate>
+          </ComboBox>
+        </DockPanel>
+        <DockPanel Margin="0,0,0,8">
+          <TextBlock Text="To" Classes="field" />
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0">
+            <Button Classes="pill" Content="Cc" Padding="10,3" Click="CcToggle_Click" />
+            <Button Classes="pill" Content="Bcc" Padding="10,3" Click="BccToggle_Click" />
+          </StackPanel>
+          <TextBox x:Name="To" TextChanged="Address_TextChanged" />
+        </DockPanel>
+        <DockPanel x:Name="CcRow" Margin="0,0,0,8" IsVisible="False">
+          <TextBlock Text="Cc" Classes="field" />
+          <TextBox x:Name="Cc" TextChanged="Address_TextChanged" />
+        </DockPanel>
+        <DockPanel x:Name="BccRow" Margin="0,0,0,8" IsVisible="False">
+          <TextBlock Text="Bcc" Classes="field" />
+          <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" />
+        </DockPanel>
+        <DockPanel Margin="0,0,0,10">
+          <TextBlock Text="Subject" Classes="field" />
+          <TextBox x:Name="Subject" TextChanged="Subject_TextChanged" />
+        </DockPanel>
+        <Popup x:Name="Suggest" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
+          <Border Classes="capsule" CornerRadius="10" Padding="4" MinWidth="320">
+            <ListBox x:Name="SuggestList" Classes="rows compact" MaxHeight="240" Tapped="SuggestList_Tapped">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:Contact">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Shown}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Email}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+        </Popup>
+        <ItemsControl x:Name="FileList" Margin="0,0,0,6">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="local:FileItem">
+              <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" />
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                  <Button Classes="icon" Width="22" Height="22" FontSize="11" Content="{x:Static local:Icons.Dismiss}" ToolTip.Tip="Remove" Click="RemoveFile_Click" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Bold}" ToolTip.Tip="Bold (Ctrl+B)" Tag="bold" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Italic}" ToolTip.Tip="Italic (Ctrl+I)" Tag="italic" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Underline}" ToolTip.Tip="Underline (Ctrl+U)" Tag="underline" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Strike}" ToolTip.Tip="Strikethrough" Tag="strikeThrough" Click="Format_Click" />
+          <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Bullets}" ToolTip.Tip="Bulleted list" Tag="insertUnorderedList" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Numbers}" ToolTip.Tip="Numbered list" Tag="insertOrderedList" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Quote}" ToolTip.Tip="Quote" Tag="quote" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Link}" ToolTip.Tip="Link" Tag="link" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Image}" ToolTip.Tip="Picture" Tag="image" Click="Format_Click" />
+          <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Bigger}" ToolTip.Tip="Larger text" Tag="bigger" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.Smaller}" ToolTip.Tip="Smaller text" Tag="smaller" Click="Format_Click" />
+          <Button Classes="icon fmt" Content="{x:Static local:Icons.ClearFormat}" ToolTip.Tip="Clear formatting" Tag="removeFormat" Click="Format_Click" />
+          <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+          <Button x:Name="TemplatesButton" Classes="icon fmt" Content="{x:Static local:Icons.QuickText}" ToolTip.Tip="Insert quick text" Click="Templates_Click" />
+        </StackPanel>
+      </StackPanel>
+      <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">
+        <NativeWebView x:Name="Editor" />
+      </Border>
+    </DockPanel>
+  </Border>
+</Window>

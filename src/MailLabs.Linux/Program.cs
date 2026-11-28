@@ -1,0 +1,64 @@
+using System.IO.Pipes;
+using Avalonia;
+
+namespace MailLabs;
+
+/// <summary>
+/// One Mail Labs per user session (two would fight over the same cache and connections). Starting it again shows the
+/// running one; "mail-labs mailto:ana@example.com" (what the desktop runs for mailto: links) opens a new message there.
+/// </summary>
+static class Program
+{
+    const string Pipe = "mail-labs-show";
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var mailto = args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
+        using var single = new Mutex(true, "mail-labs-single", out bool first);
+        if (!first)
+        {
+            try
+            {
+                using var c = new NamedPipeClientStream(".", Pipe, PipeDirection.Out);
+                c.Connect(2000);
+                using var w = new StreamWriter(c);
+                w.WriteLine(mailto ?? "");
+            }
+            catch (Exception e) when (e is TimeoutException or IOException) { }   // the first one is closing: nothing to show
+            return 0;
+        }
+        LinuxSecrets.Use();
+        Store.Init();
+        App.S = Settings.Load();
+        App.Mailto = mailto;
+        _ = Task.Run(Listen);
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);
+    }
+
+    /// <summary>Later starts knock here: show the window, and open a mailto: they carried.</summary>
+    static async Task Listen()
+    {
+        while (true)
+        {
+            try
+            {
+                await using var s = new NamedPipeServerStream(Pipe, PipeDirection.In, 1);
+                await s.WaitForConnectionAsync();
+                using var r = new StreamReader(s);
+                var line = await r.ReadLineAsync() ?? "";
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow w })
+                    {
+                        w.ShowFromTray();
+                        if (line.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) w.OpenMailto(line);
+                    }
+                });
+            }
+            catch (IOException) { await Task.Delay(500); }
+        }
+    }
+
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTextWriter(Console.Error, Avalonia.Logging.LogEventLevel.Warning);
+}
