@@ -1,0 +1,115 @@
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>Turning mail into what is shown: previews, search text, the reader page, quoting for replies.</summary>
+public static partial class Html
+{
+    [GeneratedRegex(@"<(script|style|head|title)\b.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)] private static partial Regex Blocks();
+    [GeneratedRegex(@"<br\s*/?>|</(p|div|tr|li|h\d|blockquote)>", RegexOptions.IgnoreCase)] private static partial Regex Breaks();
+    [GeneratedRegex(@"<[^>]+>")] private static partial Regex Tags();
+    [GeneratedRegex(@"[ \t ]+")] private static partial Regex Spaces();
+    [GeneratedRegex(@"\n\s*\n\s*\n+")] private static partial Regex ManyLines();
+    [GeneratedRegex(@"\s+")] private static partial Regex AnySpace();
+    [GeneratedRegex(@"(src|background|poster)\s*=\s*[""']?\s*(https?:)?//|url\(\s*[""']?\s*(https?:)?//", RegexOptions.IgnoreCase)] private static partial Regex Remote();
+    [GeneratedRegex(@"<\s*/?\s*(html|body|head|meta|link|base|script|style|iframe|object|embed|form)\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Unsafe();
+    [GeneratedRegex(@"\son\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase)] private static partial Regex Handlers();
+    [GeneratedRegex(@"\b(https?://[^\s<>""']+)", RegexOptions.IgnoreCase)] private static partial Regex Urls();
+
+    public static string ToText(string html)
+    {
+        var s = Blocks().Replace(html, "");
+        s = Breaks().Replace(s, "\n");
+        s = WebUtility.HtmlDecode(Tags().Replace(s, ""));
+        s = Spaces().Replace(s, " ");
+        return ManyLines().Replace(s, "\n\n").Trim();
+    }
+
+    public static string BodyText(MimeMessage m) => m.TextBody ?? (m.HtmlBody is { } h ? ToText(h) : "");
+
+    public static string Preview(MimeMessage m)
+    {
+        var s = AnySpace().Replace(BodyText(m), " ").Trim();
+        return s.Length > 220 ? s[..220] : s;
+    }
+
+    /// <summary>What full-text search indexes for a whole message: its text, capped so one huge newsletter can't bloat the index.</summary>
+    public static string TextOf(byte[] raw)
+    {
+        try
+        {
+            var t = BodyText(Parse(raw));
+            return t.Length > 100_000 ? t[..100_000] : t;
+        }
+        catch (FormatException) { return ""; }
+    }
+
+    public static MimeMessage Parse(byte[] raw)
+    {
+        using var s = new MemoryStream(raw);
+        return MimeMessage.Load(s);
+    }
+
+    public static byte[] Bytes(MimeMessage m)
+    {
+        using var s = new MemoryStream();
+        m.WriteTo(s);
+        return s.ToArray();
+    }
+
+    public static string Initials(string name)
+    {
+        var parts = name.Split([' ', '.', '_', '-', '@'], StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => char.ToUpperInvariant(parts[0][0]).ToString(),
+            _ => $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}",
+        };
+    }
+
+    public static string Encode(string s) => WebUtility.HtmlEncode(s);
+
+    public static bool HasRemote(string html) => Remote().IsMatch(html);
+
+    const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.5 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f;margin:18px 22px;word-wrap:break-word}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #c8d3e0;color:#555}a{color:#0068d9}</style>";
+
+    /// <summary>The page for the reader. Inline (cid:) images are served by the window from the message itself.</summary>
+    public static string ReaderPage(MimeMessage m)
+    {
+        if (m.HtmlBody is { } h) return Base + h.Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
+        return Base + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
+    }
+
+    static string Linkify(string encoded) => Urls().Replace(encoded, "<a href=\"$1\">$1</a>");
+
+    /// <summary>
+    /// The browser rules for a message: no scripts at all, nothing fetched from the internet unless the reader allowed
+    /// remote content for it (tracking pixels are how senders learn you opened their mail).
+    /// </summary>
+    public static string Csp(bool remote) => remote
+        ? "default-src 'none'; img-src https://mail.local data: https: http:; style-src 'unsafe-inline' https://mail.local https: http:; font-src data: https:; media-src https://mail.local https:"
+        : "default-src 'none'; img-src https://mail.local data:; style-src 'unsafe-inline' https://mail.local; font-src data:; media-src https://mail.local";
+
+    /// <summary>A message's body as HTML that is safe to paste into the compose editor: no document tags, styles, scripts or handlers.</summary>
+    public static string Quotable(MimeMessage m)
+    {
+        if (m.HtmlBody is { } h)
+        {
+            var s = Blocks().Replace(h, "");
+            s = Unsafe().Replace(s, "");
+            return Handlers().Replace(s, "");
+        }
+        return "<div style=\"white-space:pre-wrap\">" + Linkify(Encode(m.TextBody ?? "")) + "</div>";
+    }
+
+    /// <summary>The compose editor: an editable page; the window drives formatting through ExecuteScriptAsync.</summary>
+    public static string ComposePage(string bodyHtml) =>
+        "<!doctype html><html><head>" + Base.Replace("margin:18px 22px", "margin:0") +
+        "<style>#ed{min-height:calc(100vh - 32px);padding:16px 20px;outline:none}</style></head><body><div id=\"ed\" contenteditable=\"true\" spellcheck=\"true\">" +
+        bodyHtml + "</div></body></html>";
+}

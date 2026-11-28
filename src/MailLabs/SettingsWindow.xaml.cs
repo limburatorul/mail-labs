@@ -1,0 +1,338 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+
+namespace MailLabs;
+
+public sealed record Choice(string Text, object Value);
+
+public partial class SettingsWindow : Window
+{
+    readonly Settings s;
+    Account? account;
+    bool isNew;
+    Rule? rule;
+    bool loadingRule;
+
+    public List<Choice> Fields { get; } =
+    [
+        new("From", Field.From), new("To", Field.To), new("Cc", Field.Cc), new("To or Cc", Field.AnyRecipient), new("Subject", Field.Subject),
+        new("Body", Field.Body), new("Anywhere", Field.AnyText), new("Has attachments", Field.HasAttachment), new("Size (KB)", Field.Size),
+    ];
+    public List<Choice> Ops { get; } =
+    [
+        new("contains", Op.Contains), new("doesn't contain", Op.NotContains), new("is", Op.Is), new("isn't", Op.IsNot), new("begins with", Op.StartsWith),
+        new("ends with", Op.EndsWith), new("matches (regex)", Op.Regex), new("is greater than", Op.GreaterThan), new("is less than", Op.LessThan),
+    ];
+    public List<Choice> Acts { get; } =
+    [
+        new("Move to", Act.Move), new("Copy to", Act.Copy), new("Mark as read", Act.MarkRead), new("Star", Act.Flag), new("Tag", Act.Tag),
+        new("Mark as spam", Act.Spam), new("Delete", Act.Delete), new("Stop other filters", Act.Stop),
+    ];
+    public List<Choice> FolderChoices { get; } = [];
+    public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(t.Name, t.Key))];
+
+    public SettingsWindow(Settings settings, Rule? newRule = null)
+    {
+        s = settings;
+        foreach (var f in Store.Folders().OrderBy(f => f.Account).ThenBy(f => f.Path))
+            if (s.Accounts.FirstOrDefault(a => a.Id == f.Account) is { } a) FolderChoices.Add(new Choice($"{a.Title} › {f.Path}", $"{a.Id}|{f.Path}"));
+        InitializeComponent();
+        foreach (var box in new[] { AInSec, AOutSec }) box.ItemsSource = new[] { new Choice("SSL/TLS", Sec.Ssl), new Choice("STARTTLS", Sec.StartTls), new Choice("None", Sec.None) };
+        AInSec.DisplayMemberPath = AOutSec.DisplayMemberPath = "Text";
+        AInSec.SelectedValuePath = AOutSec.SelectedValuePath = "Value";
+        AccountList.ItemsSource = s.Accounts;
+        RAccount.ItemsSource = new List<object> { new Account { Name = "Every account", Id = "" } }.Concat(s.Accounts).ToList();
+        RuleList.ItemsSource = s.Rules;
+        SpamOn.IsChecked = s.SpamFilter;
+        Threshold.Value = s.SpamThreshold;
+        var (good, bad) = Spam.Trained;
+        Trained.Text = $"Trained on {good:N0} good and {bad:N0} spam messages." + (good == 0 || bad == 0 ? " It starts deciding once it has seen some of each." : "");
+        TrustedList.ItemsSource = s.TrustedSenders.ToList();
+        CloseToTray.IsChecked = s.CloseToTray;
+        SyncMinutes.Text = s.SyncMinutes.ToString();
+        DataPath.Text = Settings.Folder;
+        VersionText.Text = $"Mail Labs {Updater.Current}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.";
+        BuildThemePicker();
+        if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
+        if (newRule is not null)
+        {
+            s.Rules.Add(newRule);
+            RuleList.Items.Refresh();
+            Tabs.SelectedIndex = 1;
+            RuleList.SelectedItem = newRule;
+        }
+    }
+
+    // ---------- accounts ----------
+
+    void AccountList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AccountList.SelectedItem is Account a) Edit(a, false);
+    }
+
+    void Edit(Account a, bool fresh)
+    {
+        account = a;
+        isNew = fresh;
+        AccountForm.IsEnabled = true;
+        AEmail.Text = a.Email; ADisplay.Text = a.DisplayName; AName.Text = a.Name; APassword.Password = a.Password ?? "";
+        AKind.SelectedIndex = a.Kind switch { "pop3" => 1, "local" => 2, _ => 0 };
+        AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); AInSec.SelectedValue = a.InSec; AUser.Text = a.User;
+        AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); AOutSec.SelectedValue = a.OutSec; AOutUser.Text = a.OutUser;
+        ALeave.IsChecked = a.LeaveOnServer; ASignature.Text = a.Signature;
+        AccountStatus.Text = DetectStatus.Text = "";
+    }
+
+    void AddAccount_Click(object sender, RoutedEventArgs e)
+    {
+        AccountList.SelectedItem = null;
+        Edit(new Account(), true);
+        AEmail.Focus();
+    }
+
+    void AKind_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var kind = (AKind.SelectedItem as ComboBoxItem)?.Tag as string;
+        ALeave.Visibility = kind == "pop3" ? Visibility.Visible : Visibility.Collapsed;
+        ServerFields.Visibility = kind == "local" ? Visibility.Collapsed : Visibility.Visible;
+        SaveNoCheck.Visibility = ServerFields.Visibility;
+        SaveAccountButton.Content = kind == "local" ? "Save" : "Check and save";
+        if (kind == "pop3" && AInPort.Text is "993" or "143") AInPort.Text = "995";
+        if (kind == "imap" && AInPort.Text is "995" or "110") AInPort.Text = "993";
+    }
+
+    async void Detect_Click(object sender, RoutedEventArgs e)
+    {
+        var email = AEmail.Text.Trim();
+        if (!email.Contains('@')) { DetectStatus.Text = "Write the email address first."; return; }
+        DetectStatus.Text = "Looking…";
+        var found = await Autoconfig.Find(email, CancellationToken.None);
+        AKind.SelectedIndex = found.Kind == "pop3" ? 1 : 0;
+        AInHost.Text = found.InHost; AInPort.Text = found.InPort.ToString(); AInSec.SelectedValue = found.InSec; AUser.Text = found.User;
+        AOutHost.Text = found.OutHost; AOutPort.Text = found.OutPort.ToString(); AOutSec.SelectedValue = found.OutSec; AOutUser.Text = found.OutUser;
+        if (AName.Text.Length == 0) AName.Text = email;
+        DetectStatus.Text = "Settings found.";
+    }
+
+    Account? ReadForm()
+    {
+        if (account is null) return null;
+        var kind = (AKind.SelectedItem as ComboBoxItem)?.Tag as string ?? "imap";
+        var email = AEmail.Text.Trim();
+        if (kind != "local")
+        {
+            if (!email.Contains('@') || !MimeKit.MailboxAddress.TryParse(email, out _)) { AccountStatus.Text = "That email address doesn't look right."; return null; }
+            if (AInHost.Text.Trim().Length == 0 || AOutHost.Text.Trim().Length == 0) { AccountStatus.Text = "Fill in both servers, or use Find server settings."; return null; }
+            if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = "Ports are numbers from 1 to 65535."; return null; }
+        }
+        var a = new Account
+        {
+            Id = account.Id, Kind = kind, Email = email, DisplayName = ADisplay.Text.Trim(), Name = AName.Text.Trim(),
+            InHost = AInHost.Text.Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = (Sec)(AInSec.SelectedValue ?? Sec.Ssl), User = AUser.Text.Trim().Length > 0 ? AUser.Text.Trim() : email,
+            OutHost = AOutHost.Text.Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = (Sec)(AOutSec.SelectedValue ?? Sec.Ssl), OutUser = AOutUser.Text.Trim(),
+            LeaveOnServer = ALeave.IsChecked == true, Signature = ASignature.Text,
+        };
+        a.Password = APassword.Password;
+        return a;
+    }
+
+    async void SaveAccount_Click(object sender, RoutedEventArgs e) => await Save(check: true);
+    async void SaveAccountNoCheck_Click(object sender, RoutedEventArgs e) => await Save(check: false);
+
+    async Task Save(bool check)
+    {
+        if (ReadForm() is not { } a) return;
+        if (check && a.Kind != "local")
+        {
+            SaveAccountButton.IsEnabled = false;
+            AccountStatus.Text = "Connecting…";
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            var error = await Mailer.Test(a, cts.Token);
+            SaveAccountButton.IsEnabled = true;
+            if (error is not null) { AccountStatus.Text = error; return; }
+        }
+        int i = s.Accounts.FindIndex(x => x.Id == a.Id);
+        if (i >= 0) s.Accounts[i] = a; else s.Accounts.Add(a);
+        s.Save();
+        Mailer.Restart(a);
+        AccountList.Items.Refresh();
+        AccountList.SelectedItem = a;
+        AccountStatus.Text = "Saved.";
+        isNew = false;
+    }
+
+    void RemoveAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (AccountList.SelectedItem is not Account a) return;
+        if (MessageBox.Show(this, $"Remove {a.Title}? Its mail stays on the server, but the copy on this computer is deleted" + (a.Kind != "imap" ? ". For POP or local folders that is the only copy." : "."),
+                "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        Mailer.Stop(a.Id);
+        Store.DeleteAccount(a.Id);
+        s.Accounts.Remove(a);
+        foreach (var r in s.Rules.Where(r => r.AccountId == a.Id).ToList()) s.Rules.Remove(r);
+        s.Save();
+        Store.Touch(0);
+        AccountList.Items.Refresh();
+        RuleList.Items.Refresh();
+        AccountForm.IsEnabled = false;
+    }
+
+    // ---------- filters ----------
+
+    void RuleList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        rule = RuleList.SelectedItem as Rule;
+        RuleForm.Visibility = rule is null ? Visibility.Hidden : Visibility.Visible;
+        if (rule is null) return;
+        loadingRule = true;
+        RName.Text = rule.Name;
+        RAccount.SelectedItem = RAccount.Items.Cast<Account>().FirstOrDefault(a => a.Id == (rule.AccountId ?? ""));
+        RAll.IsChecked = rule.MatchAll;
+        RAny.IsChecked = !rule.MatchAll;
+        CondList.ItemsSource = rule.Conds;
+        ActList.ItemsSource = rule.Actions;
+        CondList.Items.Refresh();
+        ActList.Items.Refresh();
+        loadingRule = false;
+    }
+
+    void RName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (rule is null || loadingRule) return;
+        rule.Name = RName.Text;
+        RuleList.Items.Refresh();
+    }
+
+    void RAccount_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (rule is null || loadingRule) return;
+        rule.AccountId = RAccount.SelectedItem is Account { Id.Length: > 0 } a ? a.Id : null;
+    }
+
+    void RMatch_Checked(object sender, RoutedEventArgs e) { if (rule is not null && !loadingRule) rule.MatchAll = RAll.IsChecked == true; }
+
+    void AddRule_Click(object sender, RoutedEventArgs e)
+    {
+        var r = new Rule { Conds = [new Cond()], Actions = [new RuleAction { Kind = Act.MarkRead }] };
+        s.Rules.Add(r);
+        RuleList.Items.Refresh();
+        RuleList.SelectedItem = r;
+        RName.Focus();
+        RName.SelectAll();
+    }
+
+    void RemoveRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (rule is null) return;
+        s.Rules.Remove(rule);
+        RuleList.Items.Refresh();
+    }
+
+    void RuleUp_Click(object sender, RoutedEventArgs e) => MoveRule(-1);
+    void RuleDown_Click(object sender, RoutedEventArgs e) => MoveRule(1);
+
+    void MoveRule(int by)
+    {
+        if (rule is null) return;
+        int i = s.Rules.IndexOf(rule), j = i + by;
+        if (j < 0 || j >= s.Rules.Count) return;
+        (s.Rules[i], s.Rules[j]) = (s.Rules[j], s.Rules[i]);
+        var keep = rule;
+        RuleList.Items.Refresh();
+        RuleList.SelectedItem = keep;
+    }
+
+    void AddCond_Click(object sender, RoutedEventArgs e) { rule?.Conds.Add(new Cond()); CondList.Items.Refresh(); }
+    void RemoveCond_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.Tag is Cond c) rule?.Conds.Remove(c); CondList.Items.Refresh(); }
+    void AddAct_Click(object sender, RoutedEventArgs e) { rule?.Actions.Add(new RuleAction()); ActList.Items.Refresh(); }
+    void RemoveAct_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.Tag is RuleAction a) rule?.Actions.Remove(a); ActList.Items.Refresh(); }
+
+    // RuleAction doesn't announce changes: redraw the row so the folder or tag picker for the new kind appears.
+    void ActKind_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => ActList.Items.Refresh());
+    }
+
+    // ---------- spam, privacy, general ----------
+
+    void Threshold_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) { if (ThresholdText is not null) ThresholdText.Text = $"{Threshold.Value:0}%"; }
+
+    void RemoveTrusted_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var t in TrustedList.SelectedItems.Cast<string>().ToList()) s.TrustedSenders.Remove(t);
+        TrustedList.ItemsSource = s.TrustedSenders.ToList();
+    }
+
+    void DefaultApp_Click(object sender, RoutedEventArgs e)
+    {
+        var exe = Environment.ProcessPath!;
+        using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Classes\MailLabs.mailto"))
+        {
+            k.SetValue("", "Mail Labs mailto link");
+            k.SetValue("URL Protocol", "");
+            using var cmd = k.CreateSubKey(@"shell\open\command");
+            cmd.SetValue("", $"\"{exe}\" \"%1\"");
+        }
+        using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Clients\Mail\Mail Labs\Capabilities"))
+        {
+            k.SetValue("ApplicationName", "Mail Labs");
+            k.SetValue("ApplicationDescription", "Mail, contacts and calendar");
+            using var url = k.CreateSubKey("URLAssociations");
+            url.SetValue("mailto", "MailLabs.mailto");
+        }
+        using (var k = Registry.CurrentUser.CreateSubKey(@"Software\RegisteredApplications"))
+            k.SetValue("Mail Labs", @"Software\Clients\Mail\Mail Labs\Capabilities");
+        Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=Mail%20Labs") { UseShellExecute = true });
+    }
+
+    void BuildThemePicker()
+    {
+        ThemePicker.Children.Clear();
+        foreach (var t in Theme.All)
+        {
+            var chosen = t.Key == s.Theme;
+            var tile = new StackPanel();
+            tile.Children.Add(new Border
+            {
+                Child = t.Swatch(), CornerRadius = new CornerRadius(13), Padding = new Thickness(3), BorderThickness = new Thickness(2),
+                BorderBrush = chosen ? (System.Windows.Media.Brush)FindResource("Accent") : System.Windows.Media.Brushes.Transparent,
+            });
+            var label = new TextBlock { Text = t.Name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Normal };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
+            tile.Children.Add(label);
+            var b = new Button { Content = tile, Margin = new Thickness(0, 0, 12, 14), Cursor = System.Windows.Input.Cursors.Hand, Style = null, Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = t.Name };
+            b.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
+            b.Click += (_, _) =>
+            {
+                s.Theme = t.Key;
+                Theme.Apply(t.Key);
+                s.Save();
+                BuildThemePicker();
+            };
+            ThemePicker.Children.Add(b);
+        }
+    }
+
+    async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (Application.Current.MainWindow is not MainWindow main) return;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatus.Text = "Checking…";
+        UpdateStatus.Text = await main.CheckForUpdate(manual: true);
+        CheckUpdatesButton.IsEnabled = true;
+    }
+
+    void OpenData_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Settings.Folder) { UseShellExecute = true });
+
+    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        s.SpamFilter = SpamOn.IsChecked == true;
+        s.SpamThreshold = (int)Threshold.Value;
+        s.CloseToTray = CloseToTray.IsChecked == true;
+        if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
+        foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0); }
+        s.Save();
+    }
+}

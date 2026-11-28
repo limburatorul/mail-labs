@@ -1,0 +1,110 @@
+<Window x:Class="MailLabs.ComposeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="New message" Icon="maillabs.ico" Width="860" Height="720" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
+        Background="{DynamicResource Ground}" UseLayoutRounding="True" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" AllowDrop="True" Drop="Window_Drop">
+    <Window.Resources>
+        <Style x:Key="Field" TargetType="TextBlock">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Fmt" TargetType="Button" BasedOn="{StaticResource IconButton}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+        </Style>
+    </Window.Resources>
+    <ContentControl Style="{StaticResource Card}" Margin="12" Padding="0">
+        <DockPanel>
+            <!-- Bottom bar -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="16,10,16,14">
+                <Button x:Name="SendButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryPill}" Padding="18,7" Click="Send_Click" ToolTip="Send (Ctrl+Enter)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE724;" Style="{StaticResource Icon}" Foreground="White" Margin="0,0,8,0" />
+                        <TextBlock Text="Send" />
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" Content="Save draft" Style="{StaticResource Pill}" Margin="0,0,8,0" Click="SaveDraft_Click" ToolTip="Ctrl+S" />
+                <Button DockPanel.Dock="Left" Content="&#xE723;" Style="{StaticResource IconButton}" Width="34" Height="34" ToolTip="Attach files" Click="Attach_Click" />
+                <TextBlock x:Name="Status" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0" />
+            </DockPanel>
+
+            <StackPanel DockPanel.Dock="Top" Margin="18,14,18,0">
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="From" Style="{StaticResource Field}" />
+                    <ComboBox x:Name="From" DisplayMemberPath="Email" SelectionChanged="From_SelectionChanged" />
+                </DockPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="To" Style="{StaticResource Field}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
+                        <Button x:Name="CcToggle" Content="Cc" Style="{StaticResource Pill}" Padding="10,3" Click="CcToggle_Click" />
+                        <Button x:Name="BccToggle" Content="Bcc" Style="{StaticResource Pill}" Padding="10,3" Margin="4,0,0,0" Click="BccToggle_Click" />
+                    </StackPanel>
+                    <TextBox x:Name="To" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
+                </DockPanel>
+                <DockPanel x:Name="CcRow" Margin="0,0,0,8" Visibility="Collapsed">
+                    <TextBlock Text="Cc" Style="{StaticResource Field}" />
+                    <TextBox x:Name="Cc" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
+                </DockPanel>
+                <DockPanel x:Name="BccRow" Margin="0,0,0,8" Visibility="Collapsed">
+                    <TextBlock Text="Bcc" Style="{StaticResource Field}" />
+                    <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
+                </DockPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="Subject" Style="{StaticResource Field}" />
+                    <TextBox x:Name="Subject" TextChanged="Subject_TextChanged" />
+                </DockPanel>
+                <Popup x:Name="Suggest" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{DynamicResource GlassStrong}" CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4" MinWidth="320">
+                        <ListBox x:Name="SuggestList" BorderThickness="0" MaxHeight="240" ItemContainerStyle="{StaticResource SidebarItem}" PreviewMouseLeftButtonUp="SuggestList_Click">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Shown}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Email}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                </Popup>
+                <ItemsControl x:Name="Files" Margin="0,0,0,6">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" Tag="{Binding}" Click="RemoveFile_Click" ToolTip="Remove" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- Formatting -->
+                <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+                    <Button Content="&#xE8DD;" Style="{StaticResource Fmt}" ToolTip="Bold (Ctrl+B)" Tag="bold" Click="Format_Click" />
+                    <Button Content="&#xE8DB;" Style="{StaticResource Fmt}" ToolTip="Italic (Ctrl+I)" Tag="italic" Click="Format_Click" />
+                    <Button Content="&#xE8DC;" Style="{StaticResource Fmt}" ToolTip="Underline (Ctrl+U)" Tag="underline" Click="Format_Click" />
+                    <Button Content="&#xEDE0;" Style="{StaticResource Fmt}" ToolTip="Strikethrough" Tag="strikeThrough" Click="Format_Click" />
+                    <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                    <Button Content="&#xE8FD;" Style="{StaticResource Fmt}" ToolTip="Bulleted list" Tag="insertUnorderedList" Click="Format_Click" />
+                    <Button Content="&#xE9D5;" Style="{StaticResource Fmt}" ToolTip="Numbered list" Tag="insertOrderedList" Click="Format_Click" />
+                    <Button Content="&#xE9B2;" Style="{StaticResource Fmt}" ToolTip="Quote" Tag="quote" Click="Format_Click" />
+                    <Button Content="&#xE71B;" Style="{StaticResource Fmt}" ToolTip="Link (Ctrl+K)" Tag="link" Click="Format_Click" />
+                    <Button Content="&#xEB9F;" Style="{StaticResource Fmt}" ToolTip="Picture" Tag="image" Click="Format_Click" />
+                    <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                    <Button Content="&#xE8E5;" Style="{StaticResource Fmt}" ToolTip="Larger text" Tag="bigger" Click="Format_Click" />
+                    <Button Content="&#xE8E6;" Style="{StaticResource Fmt}" ToolTip="Smaller text" Tag="smaller" Click="Format_Click" />
+                    <Button Content="&#xE9E9;" Style="{StaticResource Fmt}" ToolTip="Clear formatting" Tag="removeFormat" Click="Format_Click" />
+                </StackPanel>
+            </StackPanel>
+            <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">
+                <wv2:WebView2 x:Name="Editor" DefaultBackgroundColor="White" />
+            </Border>
+        </DockPanel>
+    </ContentControl>
+</Window>

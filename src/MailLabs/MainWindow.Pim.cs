@@ -1,0 +1,226 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace MailLabs;
+
+/// <summary>Contacts and the calendar.</summary>
+public partial class MainWindow
+{
+    DateTime month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime day = DateTime.Today;
+    readonly HashSet<string> reminded = [];
+    readonly DispatcherTimer reminders = new() { Interval = TimeSpan.FromMinutes(1) };
+
+    void InitPim()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var first = culture.DateTimeFormat.FirstDayOfWeek;
+        for (int i = 0; i < 7; i++)
+            WeekDays.Children.Add(new TextBlock
+            {
+                Text = culture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)first + i) % 7)),
+                Style = (Style)FindResource("Hint"), Margin = new Thickness(8, 0, 0, 0),
+            });
+        reminders.Tick += (_, _) => Remind();
+        reminders.Start();
+    }
+
+    // ---------- contacts ----------
+
+    async void RefreshContacts()
+    {
+        var filter = ContactSearch.Text.Trim();
+        var list = await Task.Run(() => Store.Contacts(filter));
+        var selected = (ContactList.SelectedItem as Contact)?.Id;
+        ContactList.ItemsSource = list;
+        if (selected is not null) ContactList.SelectedItem = list.FirstOrDefault(c => c.Id == selected);
+    }
+
+    void ContactSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshContacts();
+
+    void ContactList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ContactList.SelectedItem is not Contact c) { ContactForm.Visibility = Visibility.Collapsed; ContactEmpty.Visibility = Visibility.Visible; return; }
+        ShowContact(c);
+    }
+
+    Contact? editing;
+
+    void ShowContact(Contact c)
+    {
+        editing = c;
+        ContactEmpty.Visibility = Visibility.Collapsed;
+        ContactForm.Visibility = Visibility.Visible;
+        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+    }
+
+    void ContactNew_Click(object sender, RoutedEventArgs e)
+    {
+        ContactList.SelectedItem = null;
+        ShowContact(new Contact());
+        CName.Focus();
+    }
+
+    void ContactSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (editing is null) return;
+        var email = CEmail.Text.Trim();
+        if (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@'))
+        {
+            MessageBox.Show(this, "That email address doesn't look right.", "Mail Labs");
+            return;
+        }
+        editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
+        try { Store.SaveContact(editing); }
+        catch (Microsoft.Data.Sqlite.SqliteException) { MessageBox.Show(this, "Another contact already has this address.", "Mail Labs"); return; }
+        RefreshContacts();
+    }
+
+    void ContactDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (editing is not { Id: > 0 }) return;
+        Store.DeleteContact(editing.Id);
+        editing = null;
+        ContactForm.Visibility = Visibility.Collapsed;
+        ContactEmpty.Visibility = Visibility.Visible;
+        RefreshContacts();
+    }
+
+    void ContactWrite_Click(object sender, RoutedEventArgs e)
+    {
+        if (editing is null || CEmail.Text.Trim().Length == 0) return;
+        Compose(ComposeMode.New, new MimeKit.MailboxAddress(CName.Text.Trim(), CEmail.Text.Trim()).ToString());
+    }
+
+    void ContactsImport_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new OpenFileDialog { Filter = "vCard|*.vcf|All files|*.*", Multiselect = true };
+        if (d.ShowDialog(this) != true) return;
+        int n = 0;
+        foreach (var f in d.FileNames) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) { Store.SaveContact(c); n++; }
+        RefreshContacts();
+        MessageBox.Show(this, $"{n} contact(s) imported.", "Mail Labs");
+    }
+
+    void ContactsExport_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new SaveFileDialog { Filter = "vCard|*.vcf", FileName = "Contacts.vcf" };
+        if (d.ShowDialog(this) == true) File.WriteAllText(d.FileName, Pim.WriteVcf(Store.Contacts()));
+    }
+
+    // ---------- calendar ----------
+
+    async void RefreshCalendar()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
+        int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
+        var start = month.AddDays(-offset);
+        var events = await Task.Run(() => Store.Events(start, start.AddDays(42)));
+        MonthGrid.Children.Clear();
+        for (int i = 0; i < 42; i++)
+        {
+            var d = start.AddDays(i);
+            var cell = new StackPanel();
+            // Today is a filled accent circle, the way calendars mark it; days of the next and last month fade.
+            bool today = d == DateTime.Today;
+            var num = new Border
+            {
+                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4),
+                Background = today ? (Brush)FindResource("Accent") : Brushes.Transparent,
+                Child = new TextBlock
+                {
+                    Text = d.Day.ToString(culture), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal, FontSize = 12.5,
+                    Foreground = today ? Brushes.White : d.Month != month.Month ? (Brush)FindResource("Muted") : (Brush)FindResource("Text0"),
+                },
+            };
+            cell.Children.Add(num);
+            var todays = events.Where(ev => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d)).ToList();
+            foreach (var ev in todays.Take(3))
+                cell.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(0, 0, 0, 2),
+                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") },
+                });
+            if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = $"+{todays.Count - 3} more", FontSize = 11, Foreground = (Brush)FindResource("Text2") });
+            // One continuous grid with hairlines, not a field of separate cards.
+            var border = new Border
+            {
+                Child = cell, Padding = new Thickness(6), Cursor = Cursors.Hand, Tag = d,
+                Background = d == day ? (Brush)FindResource("AccentTint") : Brushes.Transparent,
+                BorderBrush = (Brush)FindResource("Hairline"), BorderThickness = new Thickness(i % 7 == 0 ? 0 : 1, i < 7 ? 0 : 1, 0, 0),
+            };
+            border.MouseEnter += (_, _) => { if ((DateTime)border.Tag != day) border.Background = (Brush)FindResource("RowHover"); };
+            border.MouseLeave += (_, _) => { if ((DateTime)border.Tag != day) border.Background = Brushes.Transparent; };
+            border.MouseLeftButtonDown += (_, e) =>
+            {
+                day = (DateTime)border.Tag;
+                if (e.ClickCount == 2) NewEventOn(day);
+                RefreshCalendar();
+            };
+            MonthGrid.Children.Add(border);
+        }
+        DayTitle.Text = culture.TextInfo.ToTitleCase(day.ToString("D", culture));
+        var dayEvents = events.Where(ev => ev.Start.Date <= day && (ev.End > day || ev.Start.Date == day)).ToList();
+        DayEvents.ItemsSource = dayEvents;
+        NoEvents.Visibility = dayEvents.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void MonthPrev_Click(object sender, RoutedEventArgs e) { month = month.AddMonths(-1); RefreshCalendar(); }
+    void MonthNext_Click(object sender, RoutedEventArgs e) { month = month.AddMonths(1); RefreshCalendar(); }
+    void Today_Click(object sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
+    void EventNew_Click(object sender, RoutedEventArgs e) => NewEventOn(day);
+
+    void NewEventOn(DateTime d)
+    {
+        var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
+        var ev = new CalEvent { Start = start, End = start.AddHours(1) };
+        if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); RefreshCalendar(); }
+    }
+
+    void EventOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not CalEvent ev) return;
+        var result = Dialogs.EditEvent(this, ev);
+        if (result is true) Store.SaveEvent(ev);
+        else if (result is null) Store.DeleteEvent(ev.Id);   // null: Delete was pressed
+        else return;
+        RefreshCalendar();
+    }
+
+    void IcsImport_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new OpenFileDialog { Filter = "iCalendar|*.ics|All files|*.*", Multiselect = true };
+        if (d.ShowDialog(this) != true) return;
+        int n = 0;
+        foreach (var f in d.FileNames) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) { Store.SaveEvent(ev); n++; }
+        RefreshCalendar();
+        MessageBox.Show(this, $"{n} event(s) imported.", "Mail Labs");
+    }
+
+    void IcsExport_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new SaveFileDialog { Filter = "iCalendar|*.ics", FileName = "Calendar.ics" };
+        if (d.ShowDialog(this) == true) File.WriteAllText(d.FileName, Pim.WriteIcs(Store.Events(DateTime.MinValue, DateTime.MaxValue)));
+    }
+
+    /// <summary>A notification 15 minutes before each event (and when an all-day event's day starts), once.</summary>
+    void Remind()
+    {
+        var now = DateTime.Now;
+        foreach (var ev in Store.Events(now, now.AddMinutes(16)))
+        {
+            if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
+            if (ev.AllDay && ev.Start.Date != now.Date) continue;
+            if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
+            tray?.ShowBalloonTip(8000, ev.Title, (ev.AllDay ? "Today" : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""), System.Windows.Forms.ToolTipIcon.None);
+        }
+    }
+}

@@ -1,0 +1,66 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace MailLabs;
+
+/// <summary>The update bar in the sidebar.</summary>
+public partial class MainWindow
+{
+    Updater.Release? update;
+    readonly DispatcherTimer updateTimer = new() { Interval = TimeSpan.FromHours(1) };
+
+    void InitUpdates()
+    {
+        updateTimer.Tick += async (_, _) => await CheckForUpdate(manual: false);
+        updateTimer.Start();
+        Loaded += async (_, _) => { await Task.Delay(3000); await CheckForUpdate(manual: false); };
+        Theme.Changed += RefreshCalendar;   // the month grid is drawn in code with the theme's brushes
+    }
+
+    /// <summary>For Settings' "Check for updates": a sentence for the user. Automatic checks stay quiet when they fail.</summary>
+    public async Task<string> CheckForUpdate(bool manual)
+    {
+        Updater.Release? found;
+        try { found = await Updater.Check(manual); }
+        catch (Exception ex) when (Updater.Failed(ex))
+        {
+            return "Couldn't check for updates: no connection, or GitHub is busy. Try again later.";
+        }
+        if (found is null) return $"Mail Labs {Updater.Current} is the latest version.";
+        update = found;
+        UpdateText.Text = $"Mail Labs {found.Version} is available";
+        UpdateNotes.Text = found.Notes.Split('\n').Select(l => l.Trim().TrimStart('#', '-', '*', ' ')).FirstOrDefault(l => l.Length > 0) ?? "";
+        UpdateButtons.Visibility = Visibility.Visible;
+        UpdateProgress.Visibility = Visibility.Collapsed;
+        UpdateBar.Visibility = Visibility.Visible;
+        return $"Mail Labs {found.Version} is available (you have {Updater.Current}). Install it from the bar in the sidebar.";
+    }
+
+    void UpdateLater_Click(object sender, RoutedEventArgs e)
+    {
+        if (update is not null) Updater.Dismiss(update);
+        UpdateBar.Visibility = Visibility.Collapsed;
+    }
+
+    async void UpdateInstall_Click(object sender, RoutedEventArgs e)
+    {
+        if (update is null) return;
+        UpdateButtons.Visibility = Visibility.Collapsed;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateNotes.Text = "Downloading…";
+        try
+        {
+            var path = await Updater.Download(update, new Progress<double>(p => UpdateProgress.Value = p), CancellationToken.None);
+            UpdateNotes.Text = "Installing… Mail Labs restarts by itself.";
+            s.Save();
+            Updater.Install(path);   // Setup closes this copy, replaces it and starts the new one
+        }
+        catch (Exception ex) when (Updater.Failed(ex) || ex is Win32Exception or UnauthorizedAccessException)
+        {
+            UpdateNotes.Text = "The update didn't install: " + ex.Message;
+            UpdateButtons.Visibility = Visibility.Visible;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+        }
+    }
+}

@@ -1,0 +1,164 @@
+// Runnable self-check for the parts of Mail Labs that decide things: dotnet run --project tests/MailLabs.Check
+using System.Buffers.Binary;
+using System.IO;
+using System.Text;
+using MailLabs;
+using MimeKit;
+
+int failures = 0;
+void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) failures++; }
+
+var db = Path.Combine(Path.GetTempPath(), "maillabs-check-" + Guid.NewGuid().ToString("N") + ".db");
+Store.Init(db);
+
+MimeMessage Mail(string from, string subject, string body)
+{
+    var m = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = body } };
+    m.From.Add(MailboxAddress.Parse(from));
+    m.To.Add(MailboxAddress.Parse("me@example.com"));
+    return m;
+}
+
+// ---- spam filter ----
+var rnd = new Random(1);
+string[] spamWords = ["viagra", "winner", "lottery", "casino", "bitcoin", "prize", "claim", "free", "urgent", "offer"];
+string[] hamWords = ["meeting", "invoice", "project", "tomorrow", "report", "lunch", "schedule", "review", "budget", "team"];
+string Words(string[] pool) => string.Join(' ', Enumerable.Range(0, 30).Select(_ => pool[rnd.Next(pool.Length)]));
+for (int i = 0; i < 25; i++)
+{
+    Spam.Train(Mail("promo@spam.biz", "You are a winner", Words(spamWords)), spam: true);
+    Spam.Train(Mail("ana@work.com", "Project meeting", Words(hamWords)), spam: false);
+}
+double sScore = Spam.Score(Mail("x@spam.biz", "Claim your prize", "free casino bitcoin lottery winner, claim now, urgent offer"));
+double hScore = Spam.Score(Mail("bob@work.com", "Budget review", "can we move the budget review meeting to tomorrow? the team report is ready"));
+Check(sScore > 0.9, $"spam scores high ({sScore:0.000})");
+Check(hScore < 0.1, $"ham scores low ({hScore:0.000})");
+Check(Spam.Score([], _ => null, 0, 0) == 0.5, "untrained filter is undecided");
+
+// ---- Thunderbird training.dat ----
+var ms = new MemoryStream();
+void U(uint v) { Span<byte> b = stackalloc byte[4]; BinaryPrimitives.WriteUInt32BigEndian(b, v); ms.Write(b); }
+void Tok(uint count, string w) { var b = Encoding.UTF8.GetBytes(w); U(count); U((uint)b.Length); ms.Write(b); }
+U(0xFEEDFACE); U(10); U(4); U(2); Tok(3, "hello"); Tok(1, "lunch"); U(1); Tok(4, "casino");
+ms.Position = 0;
+var (tg, tb, tokens) = Spam.ReadThunderbird(ms);
+Check(tg == 10 && tb == 4 && tokens["hello"] == (3, 0) && tokens["casino"] == (0, 4), "reads Thunderbird training.dat");
+
+// ---- filters ----
+var rules = Filters.ParseThunderbird("""
+    version="9"
+    logging="no"
+    name="Invoices"
+    enabled="yes"
+    type="17"
+    action="Move to folder"
+    actionValue="imap://me%40example.com@imap.example.com/INBOX/Invoices"
+    action="Mark read"
+    condition="AND (from,contains,billing@shop.com) AND (subject,contains,\"invoice, monthly\")"
+    name="Newsletters"
+    enabled="no"
+    type="17"
+    action="AddTag"
+    actionValue="$label5"
+    condition="OR (subject,begins with,[news]) OR (to or cc,contains,list@)"
+    name="Only priority"
+    enabled="yes"
+    type="17"
+    action="Delete"
+    condition="AND (priority,is,Lowest)"
+    """);
+Check(rules.Count == 3, "parses three Thunderbird filters");
+Check(rules[0].Conds.Count == 2 && rules[0].Conds[1].Value == "invoice, monthly" && rules[0].MatchAll, "quoted condition value with a comma");
+Check(rules[0].Actions[0] is { Kind: Act.Move, Value: "uri:imap://me%40example.com@imap.example.com/INBOX/Invoices" } && rules[0].Actions[1].Kind == Act.MarkRead, "move + mark read actions");
+Check(!rules[1].Enabled && !rules[1].MatchAll && rules[1].Actions[0] is { Kind: Act.Tag, Value: "$label5" }, "disabled OR filter with a tag");
+Check(!rules[2].Enabled && rules[2].Conds.Count == 0, "filter on an unsupported field is kept but switched off");
+
+var acc = new Account { Id = "A1" };
+Import.MapFilterFolders(rules, new Dictionary<string, Account> { ["me@example.com@imap.example.com"] = acc });
+Check(rules[0].Actions[0].Value == "A1|INBOX/Invoices", "filter folder URI maps to a folder here");
+
+var invoice = Mail("Billing <billing@shop.com>", "Your invoice, monthly", "Total: 10 EUR");
+Check(Filters.Matches(rules[0], invoice, 1000), "rule matches its message");
+Check(!Filters.Matches(rules[0], Mail("billing@shop.com", "Hello", "x"), 1000), "AND needs every condition");
+var plan = Filters.Plan(rules, "A1", invoice, 1000);
+Check(plan.Count == 2 && plan[0].Kind == Act.Move, "plan collects the actions of matching enabled rules");
+Check(!Filters.Matches(new Cond { Field = Field.Subject, Op = Op.Regex, Value = "(" }, invoice, 0), "a broken regex matches nothing instead of throwing");
+
+// ---- Thunderbird prefs ----
+var prefs = Import.ReadPrefs("""
+    user_pref("mail.accountmanager.accounts", "account1,account2");
+    user_pref("mail.account.account1.server", "server1");
+    user_pref("mail.account.account1.identities", "id1");
+    user_pref("mail.server.server1.type", "imap");
+    user_pref("mail.server.server1.hostname", "imap.example.com");
+    user_pref("mail.server.server1.userName", "me@example.com");
+    user_pref("mail.server.server1.socketType", 3);
+    user_pref("mail.server.server1.name", "Work \"mail\"");
+    user_pref("mail.identity.id1.useremail", "me@example.com");
+    user_pref("mail.identity.id1.fullName", "Me");
+    user_pref("mail.identity.id1.smtpServer", "smtp1");
+    user_pref("mail.smtpserver.smtp1.hostname", "smtp.example.com");
+    user_pref("mail.smtpserver.smtp1.port", 587);
+    user_pref("mail.smtpserver.smtp1.try_ssl", 2);
+    user_pref("mail.account.account2.server", "server2");
+    user_pref("mail.server.server2.type", "rss");
+    """);
+var tbs = Import.Thunderbird(prefs, @"C:\nowhere");
+Check(tbs.Count == 1, "RSS account is skipped");
+var t0 = tbs[0].Account;
+Check(t0 is { Kind: "imap", InHost: "imap.example.com", InPort: 993, InSec: Sec.Ssl, OutHost: "smtp.example.com", OutPort: 587, OutSec: Sec.StartTls, Email: "me@example.com", DisplayName: "Me" },
+    "IMAP account with default port and STARTTLS SMTP");
+Check(t0.Name == "Work \"mail\"", "escaped quotes in prefs.js");
+Check(tbs[0].ServerKey == "me@example.com@imap.example.com", "server key for filter URIs");
+
+// ---- calendar and contacts ----
+var ics = Pim.ReadIcs("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Team\\, weekly\r\nDTSTART:20261201T090000Z\r\nDURATION:PT1H30M\r\nLOCATION:Room 4\r\nBEGIN:VALARM\r\nDESCRIPTION:alarm\r\nEND:VALARM\r\nEND:VEVENT\r\n" +
+                      "BEGIN:VEVENT\r\nUID:2\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261225\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n");
+Check(ics.Count == 2 && ics[0].Title == "Team, weekly" && ics[0].End - ics[0].Start == TimeSpan.FromMinutes(90) && ics[0].Notes == "", "iCalendar event with duration; alarm text not taken as notes");
+Check(ics[0].Start == new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc).ToLocalTime(), "UTC time shown in local time");
+Check(ics[1].AllDay && ics[1].End == new DateTime(2026, 12, 26), "all-day event lasts the day");
+var again = Pim.ReadIcs(Pim.WriteIcs(ics));
+Check(again.Count == 2 && again[0].Title == "Team, weekly" && again[0].Start == ics[0].Start && again[1].AllDay, "iCalendar round trip");
+var cards = Pim.ReadVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nN:Popescu;Ana;;;\r\nitem1.EMAIL;type=INTERNET:ana@example.com\r\nTEL;TYPE=CELL:+40 700\r\nNOTE:line1\\nline\r\n 2\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:No mail\r\nEND:VCARD\r\n");
+Check(cards.Count == 1 && cards[0] is { Name: "Ana Popescu", Email: "ana@example.com", Phone: "+40 700", Notes: "line1\nline2" }, "vCard with N only, grouped EMAIL, folded NOTE; card without email skipped");
+
+// ---- cache and search ----
+var folder = Store.EnsureFolder("A1", "INBOX", "INBOX", "inbox");
+var ids = Store.Insert(folder, [
+    NewMsg.From(Mail("Ana <ana@work.com>", "Quarterly budget", "Numbers for Q3 attached"), 1, MF.None, 100),
+    NewMsg.From(Mail("bob@home.org", "Ședință mâine", "Ne vedem la ora 10"), 2, MF.Seen, 100),
+], [Html.Bytes(Mail("Ana <ana@work.com>", "Quarterly budget", "Numbers for Q3 attached")), null]);
+Check(ids.Count == 2 && ids.All(i => i > 0), "messages written");
+Check(Store.Insert(folder, [NewMsg.From(Mail("x@y.z", "dup", ""), 1, MF.None, 1)])[0] == 0, "same uid isn't written twice");
+Check(Store.List([folder], "budget", Store.Quick.None).Count == 1, "full-text search on subject");
+Check(Store.List([folder], "from:ana", Store.Quick.None).Count == 1, "search by sender");
+Check(Store.List([folder], "sedinta", Store.Quick.None).Count == 1, "search ignores diacritics");
+Check(Store.List([folder], "q3", Store.Quick.None).Count == 1, "search in body text");
+Check(Store.List([folder], "", Store.Quick.Unread).Count == 1, "unread quick filter");
+Check(Store.FtsQuery("\"; DROP") == "\"DROP\"*", "search text can't break out of the FTS query");
+Check(Store.UnreadCounts()[folder] == 1, "unread count");
+
+// ---- html ----
+Check(Html.HasRemote("<img src=\"https://t.example/p.gif\">") && !Html.HasRemote("<img src=\"cid:logo\">"), "remote image detection");
+var q = Html.Quotable(new MimeMessage { Body = new TextPart("html") { Text = "<html><head><style>p{}</style></head><body onload=\"x()\"><p onclick='y()'>Hi</p><script>z()</script></body></html>" } });
+Check(!q.Contains("script") && !q.Contains("onclick") && !q.Contains("onload") && !q.Contains("<style") && q.Contains("Hi"), "quoted HTML is stripped of scripts, handlers and styles");
+Check(Files.Safe("..\\..\\evil.exe") == "evil.exe" && Files.Safe("a:b?.txt") == "a_b_.txt", "attachment names can't leave the folder");
+
+// ---- update feed ----
+const string sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+var rel = Updater.Parse($$"""{"version":"1.2.3","notes":"Themes","setupName":"MailLabs-v1.2.3-setup.exe","setupSize":1000,"setupSha256":"{{sha}}"}""");
+Check(rel.Version == new Version(1, 2, 3) && rel.Size == 1000, "update feed is read");
+bool Rejects(string json) { try { Updater.Parse(json); return false; } catch (System.Text.Json.JsonException) { return true; } catch (KeyNotFoundException) { return true; } }
+Check(Rejects($$"""{"version":"1.2.3","notes":"","setupName":"..\evil-setup.exe","setupSize":1000,"setupSha256":"{{sha}}"}"""), "feed can't point outside the download folder");
+Check(Rejects($$"""{"version":"1.2.3","notes":"","setupName":"MailLabs.exe","setupSize":1000,"setupSha256":"{{sha}}"}"""), "feed must name an installer");
+Check(Rejects("""{"version":"1.2.3","notes":"","setupName":"MailLabs-v1.2.3-setup.exe","setupSize":1000,"setupSha256":"abc"}"""), "feed without a real SHA-256 is refused");
+Check(Rejects($$"""{"version":"1.2.3","notes":"","setupName":"MailLabs-v1.2.3-setup.exe","setupSha256":"{{sha}}"}"""), "feed without a size is refused");
+var fake = Path.Combine(Path.GetTempPath(), "maillabs-check-setup.exe");
+File.WriteAllBytes(fake, new byte[1000]);
+bool refused; try { Updater.Verify(fake, rel); refused = false; } catch (IOException) { refused = true; }
+Check(refused && !File.Exists(fake), "a download that doesn't match the checksum is refused and deleted");
+
+Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+try { File.Delete(db); } catch (IOException) { }
+Console.WriteLine(failures == 0 ? "\nAll checks passed." : $"\n{failures} check(s) failed.");
+return failures == 0 ? 0 : 1;

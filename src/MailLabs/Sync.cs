@@ -1,0 +1,775 @@
+using System.IO;
+using System.Net.Http;
+using System.Threading.Channels;
+using System.Xml.Linq;
+using MailKit;
+using MailKit.Net.Imap;
+using MailKit.Net.Pop3;
+using MailKit.Net.Smtp;
+using MailKit.Search;
+using MailKit.Security;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>
+/// Everything that talks to mail servers. The window never waits for a server: an action changes the local cache at
+/// once (so the list updates instantly) and a job is queued for the account's connection, which runs it in the
+/// background and puts things back if the server refuses.
+/// </summary>
+public static class Mailer
+{
+    public static Settings S { get; private set; } = new();
+    static readonly Dictionary<string, AccountSync> syncs = [];
+
+    /// <summary>accountId, text, isError — what the sidebar shows under each account.</summary>
+    public static event Action<string, string, bool>? Status;
+    /// <summary>New mail that stayed in an inbox: (account, sender, subject) for the notification.</summary>
+    public static event Action<string, List<(string From, string Subject)>>? NewMail;
+
+    internal static void Report(Account a, string text, bool error = false) => Status?.Invoke(a.Id, text, error);
+    internal static void Announce(Account a, List<(string, string)> items) { if (items.Count > 0) NewMail?.Invoke(a.Title, items); }
+
+    public static void Start(Settings s)
+    {
+        S = s;
+        foreach (var a in s.Accounts) Restart(a);
+    }
+
+    public static void Restart(Account a)
+    {
+        Stop(a.Id);
+        EnsureLocalFolders(a);
+        if (a.Kind == "local") return;
+        var sync = new AccountSync(a);
+        syncs[a.Id] = sync;
+        sync.Start();
+    }
+
+    public static void Stop(string accountId)
+    {
+        if (syncs.Remove(accountId, out var s)) s.Stop();
+    }
+
+    public static void SyncNow() { foreach (var s in syncs.Values) s.Kick(full: true); }
+
+    public static Account? AccountOf(long folderId) => Store.Folder(folderId) is { } f ? S.Accounts.FirstOrDefault(a => a.Id == f.Account) : null;
+
+    /// <summary>POP and local accounts keep their folders here; give them the usual set.</summary>
+    static void EnsureLocalFolders(Account a)
+    {
+        if (a.Kind == "imap") return;
+        foreach (var (path, role) in new[] { ("Inbox", "inbox"), ("Sent", "sent"), ("Drafts", "drafts"), ("Trash", "trash"), ("Spam", "spam") })
+            if (Store.FolderByRole(a.Id, role) is null) Store.EnsureFolder(a.Id, path, path, role);
+        Store.Touch(0);
+    }
+
+    static bool IsImap(long folderId, out AccountSync sync, out Store.FolderRow row)
+    {
+        row = Store.Folder(folderId)!;
+        sync = null!;
+        return row is not null && syncs.TryGetValue(row.Account, out sync!) && sync.Account.Kind == "imap";
+    }
+
+    // ---------- actions on messages ----------
+
+    public static void SetFlag(IReadOnlyList<Msg> msgs, MF flag, bool on)
+    {
+        var changed = msgs.Where(m => m.Flags.HasFlag(flag) != on).ToList();
+        if (changed.Count == 0) return;
+        foreach (var m in changed) m.Flags = on ? m.Flags | flag : m.Flags & ~flag;
+        Store.SetFlags(changed.Select(m => (m.Id, m.Flags)));
+        foreach (var g in changed.GroupBy(m => m.Folder))
+        {
+            Store.Touch(0);
+            if (!IsImap(g.Key, out var sync, out var row)) continue;
+            var uids = g.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
+            var mf = flag switch { MF.Seen => MessageFlags.Seen, MF.Flagged => MessageFlags.Flagged, MF.Answered => MessageFlags.Answered, _ => MessageFlags.None };
+            var keyword = flag == MF.Forwarded ? "$Forwarded" : null;
+            sync.Enqueue(async (c, ct) =>
+            {
+                var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+                var req = new StoreFlagsRequest(on ? StoreAction.Add : StoreAction.Remove, mf) { Silent = true };
+                if (keyword is not null) req.Keywords.Add(keyword);
+                await f.StoreAsync(uids, req, ct);
+            });
+        }
+    }
+
+    public static void SetTag(IReadOnlyList<Msg> msgs, string tag, bool on)
+    {
+        foreach (var m in msgs)
+        {
+            var tags = m.TagList.ToList();
+            if (on == tags.Contains(tag)) continue;
+            if (on) tags.Add(tag); else tags.Remove(tag);
+            m.Tags = string.Join(' ', tags);
+            Store.SetTags(m.Id, m.Tags);
+        }
+        foreach (var g in msgs.GroupBy(m => m.Folder))
+        {
+            if (!IsImap(g.Key, out var sync, out var row)) continue;
+            var uids = g.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
+            sync.Enqueue(async (c, ct) =>
+            {
+                var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+                var req = new StoreFlagsRequest(on ? StoreAction.Add : StoreAction.Remove, MessageFlags.None) { Silent = true };
+                req.Keywords.Add(tag);
+                await f.StoreAsync(uids, req, ct);
+            });
+        }
+    }
+
+    public static void Move(IReadOnlyList<Msg> msgs, long dest)
+    {
+        if (Store.Folder(dest) is not { } to) return;
+        foreach (var g in msgs.Where(m => m.Folder != dest).GroupBy(m => m.Folder).ToList())
+        {
+            var list = g.ToList();
+            bool imap = IsImap(g.Key, out var sync, out var from);
+            if (from is null || from.Account != to.Account) continue;   // between accounts: not offered
+            if (!imap)
+            {
+                foreach (var m in list) { Store.MoveRow(m.Id, dest, Store.NextLocalUid(dest)); m.Folder = dest; }
+                Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
+                continue;
+            }
+            var old = list.Select(m => (m.Id, m.Uid)).ToList();
+            foreach (var m in list) { Store.MoveRow(m.Id, dest, -m.Id); m.Folder = dest; }   // placeholder uid until the server says
+            Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
+            sync.Enqueue(async (c, ct) =>
+            {
+                try
+                {
+                    var target = await c.GetFolderAsync(to.Path, ct);
+                    var f = await sync.Open(c, from.Path, FolderAccess.ReadWrite, ct);
+                    var map = await f.MoveToAsync(old.Select(o => new UniqueId((uint)o.Uid)).ToList(), target, ct);
+                    foreach (var (src, dst) in map.Source.Zip(map.Destination))
+                        if (old.FirstOrDefault(o => o.Uid == src.Id) is { Id: > 0 } o) Store.MoveRow(o.Id, dest, dst.Id);
+                }
+                catch (Exception e) when (e is ImapCommandException or FolderNotFoundException)
+                {
+                    foreach (var (id, uid) in old) Store.MoveRow(id, g.Key, uid);   // refused: put them back
+                    Report(sync.Account, "Couldn't move: " + e.Message, true);
+                }
+                Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
+            });
+        }
+    }
+
+    /// <summary>To Trash; from Trash or Spam (or with no Trash), gone for good.</summary>
+    public static void Delete(IReadOnlyList<Msg> msgs, bool permanent = false)
+    {
+        foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
+        {
+            var row = Store.Folder(g.Key);
+            if (row is null) continue;
+            var trash = Store.FolderByRole(row.Account, "trash");
+            if (!permanent && trash is not null && row.Role is not ("trash" or "spam")) { Move(g.ToList(), trash.Id); continue; }
+            var list = g.ToList();
+            Store.DeleteMessages(list.Select(m => m.Id));
+            Store.Touch(g.Key); Store.Touch(0);
+            if (!IsImap(g.Key, out var sync, out _)) continue;
+            var uids = list.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
+            sync.Enqueue(async (c, ct) =>
+            {
+                var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+                await f.StoreAsync(uids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted) { Silent = true }, ct);
+                await f.ExpungeAsync(uids, ct);
+            });
+        }
+    }
+
+    public static async Task MarkSpam(IReadOnlyList<Msg> msgs, bool spam)
+    {
+        foreach (var m in msgs)
+            if (await LoadBody(m) is { } mime) await Task.Run(() => Spam.Train(mime, spam, undo: true));
+        foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
+        {
+            var acc = Store.Folder(g.Key)?.Account;
+            if (acc is null) continue;
+            if (Store.FolderByRole(acc, spam ? "spam" : "inbox") is { } dest) Move(g.ToList(), dest.Id);
+            else if (S.Accounts.FirstOrDefault(a => a.Id == acc) is { } a) Report(a, "This account has no Spam folder; the filter still learned from it.");
+        }
+    }
+
+    public static void Archive(IReadOnlyList<Msg> msgs)
+    {
+        foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
+            if (Store.Folder(g.Key) is { } row && Store.FolderByRole(row.Account, "archive") is { } dest) Move(g.ToList(), dest.Id);
+    }
+
+    /// <summary>The whole message: from the cache, or fetched now ahead of everything else the account is doing.</summary>
+    public static async Task<MimeMessage?> LoadBody(Msg m)
+    {
+        if (await Task.Run(() => Store.Body(m.Id)) is { } raw) return Html.Parse(raw);
+        if (!IsImap(m.Folder, out var sync, out var row) || m.Uid <= 0) return null;
+        var done = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        sync.Enqueue(async (c, ct) =>
+        {
+            try { done.TrySetResult(await sync.Fetch(c, row.Path, m.Id, (uint)m.Uid, ct)); }
+            catch (Exception e) when (e is MessageNotFoundException or ImapCommandException or FolderNotFoundException) { done.TrySetResult(null); }
+        }, onFail: e => done.TrySetException(e));
+        var raw2 = await done.Task;
+        return raw2 is null ? null : Html.Parse(raw2);
+    }
+
+    // ---------- sending ----------
+
+    static SecureSocketOptions Opt(Sec s) => s switch { Sec.Ssl => SecureSocketOptions.SslOnConnect, Sec.StartTls => SecureSocketOptions.StartTls, _ => SecureSocketOptions.None };
+
+    public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default)
+    {
+        using (var smtp = new SmtpClient { Timeout = 60_000 })
+        {
+            await smtp.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
+            if (a.Password is { } pw && smtp.Capabilities.Contains(SmtpCapability.Authentication))
+                await smtp.AuthenticateAsync(a.OutUser.Length > 0 ? a.OutUser : a.User, pw, ct);
+            await smtp.SendAsync(message, ct);
+            await smtp.DisconnectAsync(true, ct);
+        }
+        Store.Collect(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
+        // Gmail files what it sends by itself; everyone else needs a copy put in Sent.
+        if (!a.OutHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase)) SaveCopy(a, message, "sent", MF.Seen);
+    }
+
+    public static void SaveCopy(Account a, MimeMessage message, string role, MF flags)
+    {
+        if (Store.FolderByRole(a.Id, role) is not { } folder) return;
+        var raw = Html.Bytes(message);
+        if (a.Kind != "imap" || !syncs.TryGetValue(a.Id, out var sync))
+        {
+            Store.Insert(folder.Id, [NewMsg.From(message, Store.NextLocalUid(folder.Id), flags, raw.Length)], [raw]);
+            Store.Touch(folder.Id); Store.Touch(0);
+            return;
+        }
+        var mflags = (flags.HasFlag(MF.Seen) ? MessageFlags.Seen : 0) | (flags.HasFlag(MF.Draft) ? MessageFlags.Draft : 0);
+        sync.Enqueue(async (c, ct) =>
+        {
+            var f = await c.GetFolderAsync(folder.Path, ct);
+            await f.AppendAsync(new AppendRequest(message, mflags), ct);
+            sync.Kick(full: false, folder.Path);
+        });
+    }
+
+    // ---------- what happens to new mail ----------
+
+    /// <summary>Spam filter, then the user's filters. Returns true when the message stayed where it arrived.</summary>
+    internal static bool Process(Account a, Msg msg, MimeMessage mime)
+    {
+        if (S.SpamFilter && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
+        {
+            Move([msg], spamFolder.Id);
+            return false;
+        }
+        var acts = Filters.Plan(S.Rules, a.Id, mime, msg.Size);
+        return Apply(a, [msg], acts);
+    }
+
+    public static bool Apply(Account a, IReadOnlyList<Msg> msgs, List<RuleAction> acts)
+    {
+        bool stays = true;
+        foreach (var act in acts)
+        {
+            switch (act.Kind)
+            {
+                case Act.MarkRead: SetFlag(msgs, MF.Seen, true); break;
+                case Act.Flag: SetFlag(msgs, MF.Flagged, true); break;
+                case Act.Tag when act.Value.Length > 0: SetTag(msgs, act.Value, true); break;
+                case Act.Delete: Delete(msgs); stays = false; break;
+                case Act.Spam when Store.FolderByRole(a.Id, "spam") is { } sp: Move(msgs, sp.Id); stays = false; break;
+                case Act.Move or Act.Copy when ResolveFolder(act.Value) is { } dest && dest.Account == a.Id:
+                    if (act.Kind == Act.Move) { Move(msgs, dest.Id); stays = false; }
+                    else Copy(msgs, dest);
+                    break;
+            }
+            if (!stays) break;
+        }
+        return stays;
+    }
+
+    public static Store.FolderRow? ResolveFolder(string value)
+    {
+        var bar = value.IndexOf('|');
+        if (bar <= 0) return null;
+        string account = value[..bar], path = value[(bar + 1)..];
+        if (Store.FolderByPath(account, path) is { } exact) return exact;
+        // Imported filters write folders with "/" (Thunderbird's URIs); the server may use "." between levels.
+        var delim = Store.Get("delim." + account) ?? "/";
+        return Store.Folders(account).FirstOrDefault(f => f.Path.Replace(delim, "/").Equals(path, StringComparison.OrdinalIgnoreCase));
+    }
+
+    static void Copy(IReadOnlyList<Msg> msgs, Store.FolderRow dest)
+    {
+        foreach (var g in msgs.GroupBy(m => m.Folder))
+        {
+            if (IsImap(g.Key, out var sync, out var row))
+            {
+                var uids = g.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
+                sync.Enqueue(async (c, ct) =>
+                {
+                    var target = await c.GetFolderAsync(dest.Path, ct);
+                    var f = await sync.Open(c, row.Path, FolderAccess.ReadOnly, ct);
+                    await f.CopyToAsync(uids, target, ct);
+                    sync.Kick(full: false, dest.Path);
+                });
+                continue;
+            }
+            foreach (var m in g)
+                if (Store.Body(m.Id) is { } raw)
+                    Store.Insert(dest.Id, [NewMsg.From(Html.Parse(raw), Store.NextLocalUid(dest.Id), m.Flags, raw.Length)], [raw]);
+            Store.Touch(dest.Id);
+        }
+    }
+
+    /// <summary>"Run filters now" on a folder: on bodies already here, and on headers for the rest.</summary>
+    public static async Task<int> RunFilters(long folderId, IReadOnlyList<Rule> rules)
+    {
+        if (AccountOf(folderId) is not { } a) return 0;
+        var msgs = await Task.Run(() => Store.List([folderId], "", Store.Quick.None));
+        int hits = 0;
+        foreach (var m in msgs)
+        {
+            var mime = await Task.Run(() => Store.Body(m.Id) is { } raw ? Html.Parse(raw) : Headers(m));
+            var acts = Filters.Plan(rules, a.Id, mime, m.Size);
+            if (acts.Count == 0) continue;
+            hits++;
+            Apply(a, [m], acts);
+        }
+        return hits;
+    }
+
+    static MimeMessage Headers(Msg m)
+    {
+        var mime = new MimeMessage { Subject = m.Subject, Body = new TextPart("plain") { Text = m.Preview } };
+        mime.From.Add(new MailboxAddress(m.FromName, m.FromAddr));
+        if (InternetAddressList.TryParse(m.To, out var to)) mime.To.AddRange(to);
+        if (InternetAddressList.TryParse(m.Cc, out var cc)) mime.Cc.AddRange(cc);
+        return mime;
+    }
+
+    // ---------- checking an account before saving it ----------
+
+    public static async Task<string?> Test(Account a, CancellationToken ct)
+    {
+        try
+        {
+            if (a.Kind == "imap")
+            {
+                using var c = new ImapClient { Timeout = 30_000 };
+                await c.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
+                await c.AuthenticateAsync(a.User, a.Password ?? "", ct);
+                await c.DisconnectAsync(true, ct);
+            }
+            else if (a.Kind == "pop3")
+            {
+                using var p = new Pop3Client { Timeout = 30_000 };
+                await p.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
+                await p.AuthenticateAsync(a.User, a.Password ?? "", ct);
+                await p.DisconnectAsync(true, ct);
+            }
+            using var s = new SmtpClient { Timeout = 30_000 };
+            await s.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
+            if (s.Capabilities.Contains(SmtpCapability.Authentication)) await s.AuthenticateAsync(a.OutUser.Length > 0 ? a.OutUser : a.User, a.Password ?? "", ct);
+            await s.DisconnectAsync(true, ct);
+            return null;
+        }
+        catch (AuthenticationException) { return "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password."; }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or SslHandshakeException or ProtocolException or CommandException or OperationCanceledException or TimeoutException)
+        { return e.Message; }
+    }
+
+    internal static SecureSocketOptions Options(Sec s) => Opt(s);
+}
+
+/// <summary>One account's connection: a work loop (folder sync, jobs, prefetch) and, for IMAP, a second connection idling on the inbox.</summary>
+public sealed class AccountSync(Account account)
+{
+    public Account Account { get; } = account;
+    readonly Channel<(Func<ImapClient, CancellationToken, Task> Job, Action<Exception>? Fail)> jobs = Channel.CreateUnbounded<(Func<ImapClient, CancellationToken, Task>, Action<Exception>?)>();
+    readonly SemaphoreSlim wake = new(0);
+    readonly CancellationTokenSource cts = new();
+    volatile bool fullDue = true;
+    readonly HashSet<string> dirty = [];
+    string delimiter = "/";
+
+    public void Start() => _ = Task.Run(Loop);
+    public void Stop() { cts.Cancel(); wake.Release(); }
+
+    public void Enqueue(Func<ImapClient, CancellationToken, Task> job, Action<Exception>? onFail = null)
+    {
+        jobs.Writer.TryWrite((job, onFail));
+        wake.Release();
+    }
+
+    public void Kick(bool full, string? path = null)
+    {
+        if (full) fullDue = true;
+        if (path is not null) lock (dirty) dirty.Add(path);
+        wake.Release();
+    }
+
+    async Task Loop()
+    {
+        var ct = cts.Token;
+        var backoff = TimeSpan.FromSeconds(5);
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                if (Account.Password is null) { Mailer.Report(Account, "Password needed", true); await wake.WaitAsync(ct); continue; }
+                if (Account.Kind == "pop3") { await PopOnce(ct); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
+                using var c = await Connect(ct);
+                backoff = TimeSpan.FromSeconds(5);
+                using var idle = new CancellationTokenSource();
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, idle.Token);
+                Task? idler = null;
+                try
+                {
+                    while (!ct.IsCancellationRequested && c.IsConnected)
+                    {
+                        await RunJobs(c, ct);
+                        if (fullDue)
+                        {
+                            fullDue = false;
+                            await SyncAll(c, ct);
+                            idler ??= c.Capabilities.Contains(ImapCapability.Idle) ? Task.Run(() => Idle(linked.Token)) : null;
+                            continue;
+                        }
+                        string[] paths;
+                        lock (dirty) { paths = [.. dirty]; dirty.Clear(); }
+                        foreach (var p in paths)
+                            if (Store.FolderByPath(Account.Id, p) is { } row) await SyncFolder(c, row, ct);
+                        if (paths.Length > 0) continue;
+                        if (await Prefetch(c, ct)) continue;
+                        Mailer.Report(Account, "");
+                        await Wait(ct);
+                    }
+                }
+                finally { idle.Cancel(); }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (AuthenticationException)
+            {
+                Mailer.Report(Account, "Wrong password", true);
+                await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
+            }
+            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException or TimeoutException or OperationCanceledException or ServiceNotConnectedException)
+            {
+                Mailer.Report(Account, "Can't reach the server, trying again", true);
+                try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
+                backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
+                fullDue = true;
+            }
+        }
+    }
+
+    /// <summary>Until a job, a change on the server, or the next periodic sync.</summary>
+    async Task Wait(CancellationToken ct)
+    {
+        if (await wake.WaitAsync(TimeSpan.FromMinutes(Math.Max(1, Mailer.S.SyncMinutes)), ct) is false) fullDue = true;
+    }
+
+    async Task<ImapClient> Connect(CancellationToken ct)
+    {
+        Mailer.Report(Account, "Connecting…");
+        var c = new ImapClient { Timeout = 60_000 };
+        try
+        {
+            await c.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
+            await c.AuthenticateAsync(Account.User, Account.Password!, ct);
+            return c;
+        }
+        catch { c.Dispose(); throw; }
+    }
+
+    async Task RunJobs(ImapClient c, CancellationToken ct)
+    {
+        while (jobs.Reader.TryRead(out var j))
+        {
+            try { await j.Job(c, ct); }
+            catch (Exception e) when (e is ImapCommandException or FolderNotFoundException or MessageNotFoundException)
+            {
+                j.Fail?.Invoke(e);
+                Mailer.Report(Account, e.Message, true);
+            }
+            catch (Exception e) when (!c.IsConnected || e is IOException or ProtocolException)
+            {
+                // The connection dropped mid-job: the job runs again after reconnecting.
+                jobs.Writer.TryWrite(j);
+                throw;
+            }
+        }
+    }
+
+    public async Task<IMailFolder> Open(ImapClient c, string path, FolderAccess access, CancellationToken ct)
+    {
+        var f = await c.GetFolderAsync(path, ct);
+        if (!f.IsOpen || (access == FolderAccess.ReadWrite && f.Access != FolderAccess.ReadWrite)) await f.OpenAsync(access, ct);
+        return f;
+    }
+
+    public async Task<byte[]> Fetch(ImapClient c, string path, long id, uint uid, CancellationToken ct)
+    {
+        var f = await Open(c, path, FolderAccess.ReadOnly, ct);
+        using var s = await f.GetStreamAsync(new UniqueId(uid), ct);
+        using var ms = new MemoryStream();
+        await s.CopyToAsync(ms, ct);
+        var raw = ms.ToArray();
+        Store.SaveBody(id, raw);
+        return raw;
+    }
+
+    static string RoleOf(IMailFolder f, IMailFolder inbox)
+    {
+        if (f == inbox || f.FullName.Equals("INBOX", StringComparison.OrdinalIgnoreCase)) return "inbox";
+        var a = f.Attributes;
+        if (a.HasFlag(FolderAttributes.Sent)) return "sent";
+        if (a.HasFlag(FolderAttributes.Drafts)) return "drafts";
+        if (a.HasFlag(FolderAttributes.Trash)) return "trash";
+        if (a.HasFlag(FolderAttributes.Junk)) return "spam";
+        if (a.HasFlag(FolderAttributes.Archive)) return "archive";
+        if (a.HasFlag(FolderAttributes.All)) return "all";
+        if (a.HasFlag(FolderAttributes.Flagged)) return "flagged";
+        return f.Name.ToLowerInvariant() switch
+        {
+            "sent" or "sent items" or "sent mail" or "sent messages" or "trimise" => "sent",
+            "drafts" or "draft" or "ciorne" => "drafts",
+            "trash" or "deleted items" or "deleted messages" or "deleted" or "bin" or "gunoi" => "trash",
+            "junk" or "spam" or "junk e-mail" or "junk email" or "bulk mail" => "spam",
+            "archive" or "archives" or "arhivă" => "archive",
+            _ => "",
+        };
+    }
+
+    async Task SyncAll(ImapClient c, CancellationToken ct)
+    {
+        Mailer.Report(Account, "Checking folders…");
+        var ns = c.PersonalNamespaces.Count > 0 ? c.PersonalNamespaces[0] : new FolderNamespace('/', "");
+        delimiter = ns.DirectorySeparator.ToString();
+        Store.Set("delim." + Account.Id, delimiter);
+        var all = await c.GetFoldersAsync(ns, StatusItems.None, subscribedOnly: false, ct);
+        var seen = new HashSet<string>();
+        foreach (var f in all.Where(f => !f.Attributes.HasFlag(FolderAttributes.NoSelect) && !f.Attributes.HasFlag(FolderAttributes.NonExistent)))
+        {
+            Store.EnsureFolder(Account.Id, f.FullName, f.Name, RoleOf(f, c.Inbox));
+            seen.Add(f.FullName);
+        }
+        if (!seen.Contains(c.Inbox.FullName)) { Store.EnsureFolder(Account.Id, c.Inbox.FullName, "Inbox", "inbox"); seen.Add(c.Inbox.FullName); }
+        foreach (var gone in Store.Folders(Account.Id).Where(f => !seen.Contains(f.Path))) Store.DeleteFolder(gone.Id);
+        Store.Touch(0);
+
+        // Inbox first, then the folders people look at; Gmail's "All Mail" and "Starred" repeat every other folder, so they are skipped.
+        var order = Store.Folders(Account.Id).Where(f => f.Role is not ("all" or "flagged"))
+            .OrderBy(f => f.Role switch { "inbox" => 0, "sent" => 1, "drafts" => 2, "" => 3, "archive" => 4, _ => 5 }).ToList();
+        foreach (var row in order)
+        {
+            await RunJobs(c, ct);
+            await SyncFolder(c, row, ct);
+        }
+        Mailer.Report(Account, "");
+    }
+
+    static MF FlagsOf(IMessageSummary s)
+    {
+        var f = s.Flags ?? MessageFlags.None;
+        var mf = MF.None;
+        if (f.HasFlag(MessageFlags.Seen)) mf |= MF.Seen;
+        if (f.HasFlag(MessageFlags.Flagged)) mf |= MF.Flagged;
+        if (f.HasFlag(MessageFlags.Answered)) mf |= MF.Answered;
+        if (f.HasFlag(MessageFlags.Deleted)) mf |= MF.Deleted;
+        if (f.HasFlag(MessageFlags.Draft)) mf |= MF.Draft;
+        if (s.Keywords?.Contains("$Forwarded") == true) mf |= MF.Forwarded;
+        return mf;
+    }
+
+    static readonly HashSet<string> SystemKeywords = new(StringComparer.OrdinalIgnoreCase) { "$Forwarded", "$Junk", "$NotJunk", "NonJunk", "Junk", "$MDNSent", "$Phishing", "$SubmitPending", "$Submitted" };
+    static string TagsOf(IMessageSummary s) => s.Keywords is null ? "" : string.Join(' ', s.Keywords.Where(k => !SystemKeywords.Contains(k) && !k.Contains(' ')));
+
+    async Task SyncFolder(ImapClient c, Store.FolderRow row, CancellationToken ct)
+    {
+        var f = await c.GetFolderAsync(row.Path, ct);
+        await f.OpenAsync(FolderAccess.ReadOnly, ct);
+        bool fresh = !row.Synced;
+        if (row.UidValidity != 0 && row.UidValidity != f.UidValidity) { Store.ClearFolder(row.Id); fresh = true; }
+
+        var server = f.Count == 0 ? [] : await f.SearchAsync(SearchQuery.All, ct);
+        var local = Store.UidMap(row.Id);
+        var serverSet = server.Select(u => (long)u.Id).ToHashSet();
+        var gone = local.Where(kv => kv.Key > 0 && !serverSet.Contains(kv.Key)).Select(kv => kv.Value.Id).ToList();
+        if (gone.Count > 0) { Store.DeleteMessages(gone); Store.Touch(row.Id); }
+
+        // Messages this app moved here before the server reported their new uid: matched by Message-Id instead of added twice.
+        var placeholders = Store.Query("SELECT msgid, id FROM messages WHERE folder=$1 AND uid < 0", r => (r.GetString(0), r.GetInt64(1)), row.Id)
+            .GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
+
+        var fresher = server.Where(u => !local.ContainsKey(u.Id)).OrderByDescending(u => u.Id).ToList();
+        var arrived = new List<(Msg Msg, uint Uid)>();
+        var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags | MessageSummaryItems.Size
+                    | MessageSummaryItems.BodyStructure | MessageSummaryItems.References | MessageSummaryItems.PreviewText;
+        for (int i = 0; i < fresher.Count; i += 250)
+        {
+            if (fresher.Count > 250) Mailer.Report(Account, $"{f.Name}: {Math.Min(i + 250, fresher.Count):N0} / {fresher.Count:N0}");
+            var batch = fresher.Skip(i).Take(250).ToList();
+            var sums = await f.FetchAsync(batch, new FetchRequest(items), ct);
+            var rows = new List<NewMsg>();
+            foreach (var s in sums)
+            {
+                var env = s.Envelope;
+                var from = env?.From.Mailboxes.FirstOrDefault();
+                var nm = new NewMsg(s.UniqueId.Id, env?.MessageId ?? "", NewMsg.ThreadKey(env?.MessageId, env?.InReplyTo, s.References?.ToList()),
+                    env?.Subject ?? "", from?.Name ?? "", from?.Address ?? "", env is null ? "" : NewMsg.Addrs(env.To), env is null ? "" : NewMsg.Addrs(env.Cc),
+                    env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, FlagsOf(s), s.Size ?? 0, (s.PreviewText ?? "").Trim(), s.Attachments?.Any() == true);
+                if (nm.MessageId.Length > 0 && placeholders.Remove(nm.MessageId, out var pid)) { Store.MoveRow(pid, row.Id, nm.Uid); continue; }
+                rows.Add(nm);
+            }
+            var ids = Store.Insert(row.Id, rows);
+            Store.Touch(row.Id); Store.Touch(0);
+            if (!fresh && row.Role == "inbox")
+                for (int k = 0; k < rows.Count; k++)
+                    if (ids[k] > 0 && !rows[k].Flags.HasFlag(MF.Seen)) arrived.Add((Store.Message(ids[k])!, (uint)rows[k].Uid));
+            // Let a click on a message (or any other job) in between, then carry on where we were.
+            if (jobs.Reader.Count > 0) { await RunJobs(c, ct); f = await Open(c, row.Path, FolderAccess.ReadOnly, ct); }
+        }
+
+        // Flag changes made elsewhere (read on the phone, starred on the web).
+        IList<IMessageSummary> changed;
+        var flagReq = MessageSummaryItems.UniqueId | MessageSummaryItems.Flags;
+        if (!fresh && row.ModSeq > 0 && f.Supports(FolderFeature.ModSequences))
+            changed = f.HighestModSeq == (ulong)row.ModSeq ? [] : await f.FetchAsync(0, -1, new FetchRequest(flagReq) { ChangedSince = (ulong)row.ModSeq }, ct);
+        else
+        {
+            var recent = server.OrderByDescending(u => u.Id).Take(1000).Where(u => local.ContainsKey(u.Id)).ToList();
+            changed = recent.Count == 0 ? [] : await f.FetchAsync(recent, new FetchRequest(flagReq), ct);
+        }
+        var updates = new List<(long, MF)>();
+        foreach (var s in changed)
+            if (local.TryGetValue(s.UniqueId.Id, out var l) && l.Flags != FlagsOf(s)) updates.Add((l.Id, FlagsOf(s)));
+        if (updates.Count > 0) { Store.SetFlags(updates); Store.Touch(row.Id); Store.Touch(0); }
+
+        Store.SetFolderState(row.Id, f.UidValidity, (long)f.HighestModSeq, true);
+
+        if (arrived.Count > 0)
+        {
+            var notify = new List<(string, string)>();
+            foreach (var (msg, uid) in arrived)
+            {
+                var raw = await Fetch(c, row.Path, msg.Id, uid, ct);
+                if (Mailer.Process(Account, msg, Html.Parse(raw)) && msg.Unread) notify.Add((msg.Sender, msg.ShownSubject));
+            }
+            Mailer.Announce(Account, notify);
+        }
+    }
+
+    /// <summary>Downloads the newest inbox and sent bodies when there is nothing else to do, so they open instantly and work offline.</summary>
+    async Task<bool> Prefetch(ImapClient c, CancellationToken ct)
+    {
+        foreach (var role in new[] { "inbox", "sent" })
+        {
+            if (Store.FolderByRole(Account.Id, role) is not { } row) continue;
+            var ids = Store.WithoutBody(row.Id, 300);
+            if (ids.Count == 0) continue;
+            foreach (var id in ids.Take(10))
+            {
+                if (jobs.Reader.Count > 0) return true;
+                if (Store.Message(id) is { } m) await Fetch(c, row.Path, id, (uint)m.Uid, ct);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>A second connection waits on the inbox (IMAP IDLE): new mail shows up within seconds instead of at the next check.</summary>
+    async Task Idle(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                using var c = await Connect(ct);
+                await c.Inbox.OpenAsync(FolderAccess.ReadOnly, ct);
+                while (!ct.IsCancellationRequested)
+                {
+                    using var done = new CancellationTokenSource(TimeSpan.FromMinutes(9));   // servers drop IDLE after ~30 min; restart it well before
+                    void Changed(object? s, EventArgs e) { Kick(full: false, c.Inbox.FullName); done.Cancel(); }
+                    c.Inbox.CountChanged += Changed;
+                    c.Inbox.MessageFlagsChanged += Changed;
+                    try { await c.IdleAsync(done.Token, ct); }
+                    finally { c.Inbox.CountChanged -= Changed; c.Inbox.MessageFlagsChanged -= Changed; }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or AuthenticationException or OperationCanceledException or ServiceNotConnectedException)
+            {
+                try { await Task.Delay(TimeSpan.FromSeconds(30), ct); } catch (OperationCanceledException) { return; }
+            }
+        }
+    }
+
+    async Task PopOnce(CancellationToken ct)
+    {
+        Mailer.Report(Account, "Checking mail…");
+        using var p = new Pop3Client { Timeout = 60_000 };
+        await p.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
+        await p.AuthenticateAsync(Account.User, Account.Password!, ct);
+        var inbox = Store.FolderByRole(Account.Id, "inbox")!;
+        var seen = Store.PopSeen(Account.Id);
+        var uidls = p.Capabilities.Contains(Pop3Capability.UIDL) ? await p.GetMessageUidsAsync(ct) : null;
+        var notify = new List<(string, string)>();
+        for (int i = p.Count - 1; i >= 0; i--)
+        {
+            var uidl = uidls?[i];
+            if (uidl is not null && seen.Contains(uidl)) continue;
+            var mime = await p.GetMessageAsync(i, ct);
+            var raw = Html.Bytes(mime);
+            var id = Store.Insert(inbox.Id, [NewMsg.From(mime, Store.NextLocalUid(inbox.Id), MF.None, raw.Length)], [raw])[0];
+            if (uidl is not null) Store.AddPopSeen(Account.Id, uidl);
+            if (!Account.LeaveOnServer || uidl is null) await p.DeleteMessageAsync(i, ct);   // without UIDL the only way not to download it twice
+            Store.Touch(inbox.Id); Store.Touch(0);
+            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime)) notify.Add((msg.Sender, msg.ShownSubject));
+        }
+        await p.DisconnectAsync(true, ct);
+        Mailer.Announce(Account, notify);
+        Mailer.Report(Account, "");
+    }
+}
+
+/// <summary>Finds the servers for an address, like Thunderbird's account setup: well-known providers, then Mozilla's ISP database, then a guess.</summary>
+public static class Autoconfig
+{
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(8) };
+
+    public static async Task<Account> Find(string email, CancellationToken ct)
+    {
+        var domain = email[(email.IndexOf('@') + 1)..].Trim().ToLowerInvariant();
+        var a = new Account { Email = email, User = email, Kind = "imap" };
+        foreach (var url in new[] { $"https://autoconfig.thunderbird.net/v1.1/{Uri.EscapeDataString(domain)}", $"https://autoconfig.{domain}/mail/config-v1.1.xml?emailaddress={Uri.EscapeDataString(email)}" })
+        {
+            try
+            {
+                var xml = XDocument.Parse(await http.GetStringAsync(url, ct));
+                var inc = xml.Descendants("incomingServer").FirstOrDefault(x => (string?)x.Attribute("type") == "imap")
+                          ?? xml.Descendants("incomingServer").FirstOrDefault(x => (string?)x.Attribute("type") == "pop3");
+                var outg = xml.Descendants("outgoingServer").FirstOrDefault(x => (string?)x.Attribute("type") == "smtp");
+                if (inc is null || outg is null) continue;
+                a.Kind = (string)inc.Attribute("type")!;
+                (a.InHost, a.InPort, a.InSec, a.User) = Server(inc, email);
+                (a.OutHost, a.OutPort, a.OutSec, a.OutUser) = Server(outg, email);
+                if (a.OutUser == a.User) a.OutUser = "";
+                return a;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Xml.XmlException) { }   // not listed there: try the next source
+        }
+        a.InHost = "imap." + domain; a.InPort = 993; a.InSec = Sec.Ssl;
+        a.OutHost = "smtp." + domain; a.OutPort = 465; a.OutSec = Sec.Ssl;
+        return a;
+    }
+
+    static (string, int, Sec, string) Server(XElement x, string email)
+    {
+        var sec = ((string?)x.Element("socketType"))?.ToUpperInvariant() switch { "SSL" => Sec.Ssl, "STARTTLS" => Sec.StartTls, _ => Sec.None };
+        var user = ((string?)x.Element("username") ?? "%EMAILADDRESS%")
+            .Replace("%EMAILADDRESS%", email).Replace("%EMAILLOCALPART%", email[..email.IndexOf('@')]).Replace("%EMAILDOMAIN%", email[(email.IndexOf('@') + 1)..]);
+        return ((string?)x.Element("hostname") ?? "", (int?)x.Element("port") ?? 0, sec, user);
+    }
+}

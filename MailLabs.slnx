@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MailLabs/MailLabs.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MailLabs.Check/MailLabs.Check.csproj" />
+  </Folder>
+</Solution>

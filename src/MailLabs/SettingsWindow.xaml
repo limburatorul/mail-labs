@@ -1,0 +1,278 @@
+<Window x:Class="MailLabs.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MailLabs"
+        Title="Settings" Icon="maillabs.ico" Width="980" Height="720" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
+        Background="{DynamicResource Ground}" UseLayoutRounding="True" ShowInTaskbar="False" Closing="Window_Closing">
+    <Window.Resources>
+        <Style x:Key="Side" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource SidebarItem}" />
+        </Style>
+        <!-- Tabs as a segmented control: a well, the open tab a raised capsule in it. -->
+        <Style TargetType="TabControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,6">
+                                <TabPanel IsItemsHost="True" />
+                            </Border>
+                            <ContentPresenter ContentSource="SelectedContent" />
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource Text1}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Grid>
+                            <Border x:Name="Lift" CornerRadius="8" Background="{DynamicResource Ground}" Effect="{StaticResource Contact1}" Visibility="Collapsed" />
+                            <Border x:Name="Bd" CornerRadius="8" Padding="16,6" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text0}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapsuleHover}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Hairline}" />
+                                <Setter TargetName="Lift" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Margin" Value="0,0,0,10" /></Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Setter Property="Margin" Value="0,0,0,10" /></Style>
+    </Window.Resources>
+    <ContentControl Style="{StaticResource Card}" Margin="12" Padding="14">
+        <TabControl x:Name="Tabs" BorderThickness="0" Background="Transparent">
+            <!-- ============ Accounts ============ -->
+            <TabItem Header="Accounts">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Add account" Style="{StaticResource PrimaryPill}" Click="AddAccount_Click" />
+                            <Button Content="Remove" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="RemoveAccount_Click" />
+                        </StackPanel>
+                        <ListBox x:Name="AccountList" Style="{StaticResource Side}" SelectionChanged="AccountList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:Account}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Text="{Binding Where}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="AccountForm" Margin="0,0,12,0" IsEnabled="False">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Email address" Style="{StaticResource Label}" />
+                                    <TextBox x:Name="AEmail" />
+                                    <TextBlock Text="Your name" Style="{StaticResource Label}" />
+                                    <TextBox x:Name="ADisplay" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Password or app password" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" />
+                                    <PasswordBox x:Name="APassword" Margin="0,0,0,10" />
+                                    <TextBlock Text="Account name" Style="{StaticResource Label}" />
+                                    <TextBox x:Name="AName" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="Type" Style="{StaticResource Label}" />
+                            <ComboBox x:Name="AKind" Width="200" HorizontalAlignment="Left" SelectionChanged="AKind_SelectionChanged">
+                                <ComboBoxItem Content="IMAP" Tag="imap" /><ComboBoxItem Content="POP3" Tag="pop3" /><ComboBoxItem Content="Local folders only" Tag="local" />
+                            </ComboBox>
+                            <StackPanel x:Name="ServerFields">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <Button Content="Find server settings" Style="{StaticResource Pill}" Click="Detect_Click" />
+                                    <TextBlock x:Name="DetectStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="Incoming" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition Width="80" /><ColumnDefinition Width="10" /><ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel><TextBlock Text="Server" Style="{StaticResource Label}" /><TextBox x:Name="AInHost" /></StackPanel>
+                                    <StackPanel Grid.Column="2"><TextBlock Text="Port" Style="{StaticResource Label}" /><TextBox x:Name="AInPort" /></StackPanel>
+                                    <StackPanel Grid.Column="4"><TextBlock Text="Security" Style="{StaticResource Label}" /><ComboBox x:Name="AInSec" /></StackPanel>
+                                </Grid>
+                                <TextBlock Text="User name" Style="{StaticResource Label}" />
+                                <TextBox x:Name="AUser" />
+                                <CheckBox x:Name="ALeave" Content="Leave messages on the server" Margin="0,0,0,12" />
+
+                                <TextBlock Text="Outgoing" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition Width="80" /><ColumnDefinition Width="10" /><ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel><TextBlock Text="SMTP server" Style="{StaticResource Label}" /><TextBox x:Name="AOutHost" /></StackPanel>
+                                    <StackPanel Grid.Column="2"><TextBlock Text="Port" Style="{StaticResource Label}" /><TextBox x:Name="AOutPort" /></StackPanel>
+                                    <StackPanel Grid.Column="4"><TextBlock Text="Security" Style="{StaticResource Label}" /><ComboBox x:Name="AOutSec" /></StackPanel>
+                                </Grid>
+                                <TextBlock Text="User name, if different" Style="{StaticResource Label}" />
+                                <TextBox x:Name="AOutUser" />
+                            </StackPanel>
+
+                            <TextBlock Text="Signature (HTML allowed)" Style="{StaticResource Label}" />
+                            <TextBox x:Name="ASignature" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                <Button x:Name="SaveAccountButton" Content="Check and save" Style="{StaticResource PrimaryPill}" Click="SaveAccount_Click" />
+                                <Button x:Name="SaveNoCheck" Content="Save without checking" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="SaveAccountNoCheck_Click" />
+                                <TextBlock x:Name="AccountStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="360" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Filters ============ -->
+            <TabItem Header="Filters">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="New filter" Style="{StaticResource PrimaryPill}" Click="AddRule_Click" />
+                            <Button Content="&#xE74A;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="Move up (filters run in order)" Click="RuleUp_Click" />
+                            <Button Content="&#xE74B;" Style="{StaticResource IconButton}" ToolTip="Move down" Click="RuleDown_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" ToolTip="Delete filter" Click="RemoveRule_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="Applied to new mail, top to bottom." />
+                        <ListBox x:Name="RuleList" Style="{StaticResource Side}" SelectionChanged="RuleList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:Rule}">
+                                    <DockPanel>
+                                        <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" VerticalAlignment="Center" MinWidth="0" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="RuleForm" Margin="0,0,12,0" Visibility="Hidden">
+                            <TextBlock Text="Name" Style="{StaticResource Label}" />
+                            <TextBox x:Name="RName" TextChanged="RName_TextChanged" />
+                            <TextBlock Text="For" Style="{StaticResource Label}" />
+                            <ComboBox x:Name="RAccount" DisplayMemberPath="Title" SelectionChanged="RAccount_SelectionChanged" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                <RadioButton x:Name="RAll" Content="All of these match" Margin="0,0,16,0" Checked="RMatch_Checked" />
+                                <RadioButton x:Name="RAny" Content="Any of these matches" Checked="RMatch_Checked" />
+                            </StackPanel>
+                            <ItemsControl x:Name="CondList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:Cond}">
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="8" /><ColumnDefinition Width="150" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding Fields, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Field}" SelectedValuePath="Value" DisplayMemberPath="Text" />
+                                            <ComboBox Grid.Column="2" ItemsSource="{Binding Ops, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Op}" SelectedValuePath="Value" DisplayMemberPath="Text" />
+                                            <TextBox Grid.Column="4" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+                                            <Button Grid.Column="5" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveCond_Click" ToolTip="Remove" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="+ Condition" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddCond_Click" />
+
+                            <TextBlock Text="Then" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <ItemsControl x:Name="ActList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:RuleAction}">
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <ComboBox ItemsSource="{Binding Acts, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Kind}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="ActKind_SelectionChanged" />
+                                            <ComboBox x:Name="FolderPick" Grid.Column="2" ItemsSource="{Binding FolderChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                                            <ComboBox x:Name="TagPick" Grid.Column="2" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                                            <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveAct_Click" ToolTip="Remove" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Move"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Copy"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Tag"><Setter TargetName="TagPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="+ Action" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddAct_Click" />
+                            <TextBlock Style="{StaticResource Hint}" Text="To filter mail you already have, right-click a folder and choose Run filters on this folder." />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Spam & privacy ============ -->
+            <TabItem Header="Privacy">
+                <StackPanel Margin="4,16,0,0" MaxWidth="640" HorizontalAlignment="Left">
+                    <CheckBox x:Name="SpamOn" Content="Move spam to the Spam folder automatically" Margin="0,0,0,8" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14" Text="Mark messages with Spam (J) or Not spam (Shift+J) and the filter learns from them." />
+                    <TextBlock Text="Threshold" Style="{StaticResource Label}" />
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock x:Name="ThresholdText" DockPanel.Dock="Right" Width="40" TextAlignment="Right" />
+                        <Slider x:Name="Threshold" Minimum="50" Maximum="99" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Threshold_ValueChanged" />
+                    </DockPanel>
+                    <TextBlock x:Name="Trained" Style="{StaticResource Hint}" Margin="0,0,0,24" />
+
+                    <TextBlock Text="Remote images" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Images from the web stay blocked until you allow them. Allowed senders:" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Click="RemoveTrusted_Click" />
+                        <ListBox x:Name="TrustedList" Height="160" Style="{StaticResource Side}" Background="{DynamicResource Well}" />
+                    </DockPanel>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ============ General ============ -->
+            <TabItem Header="General">
+                <StackPanel Margin="4,16,0,0" MaxWidth="640" HorizontalAlignment="Left">
+                    <CheckBox x:Name="CloseToTray" Content="Keep running in the notification area after the window closes" Margin="0,0,0,14" />
+                    <TextBlock Text="Check other folders every (minutes)" Style="{StaticResource Label}" />
+                    <TextBox x:Name="SyncMinutes" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Text="Default mail app" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Opens Windows Default apps with Mail Labs ready to choose." />
+                    <Button Content="Make Mail Labs the default mail app" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="DefaultApp_Click" />
+                    <TextBlock Text="Data" Style="{StaticResource SectionTitle}" Margin="0,20,0,6" />
+                    <TextBlock x:Name="DataPath" Style="{StaticResource Hint}" Margin="0,0,0,10" />
+                    <Button Content="Open the data folder" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="OpenData_Click" />
+                    <TextBlock Text="Updates" Style="{StaticResource SectionTitle}" Margin="0,20,0,6" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Hint}" Margin="0,0,0,10" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="CheckUpdatesButton" Content="Check for updates" Style="{StaticResource Pill}" Click="CheckUpdates_Click" />
+                        <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="420" />
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
+
+            <!-- ============ Appearance ============ -->
+            <TabItem Header="Appearance">
+                <StackPanel Margin="4,16,0,0">
+                    <TextBlock Text="Theme" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                    <WrapPanel x:Name="ThemePicker" />
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </ContentControl>
+</Window>
