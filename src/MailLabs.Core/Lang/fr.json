@@ -760,5 +760,8 @@
   "Signatures": "Signatures",
   "Signatures…": "Signatures…",
   "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Cette image fait {0}. Les images d'une signature peuvent faire jusqu'à {1}, car elles partent avec chaque message.",
-  "The editor stopped and was started again. The last few seconds of typing may be missing.": "L'éditeur s'est arrêté et a été relancé. Les dernières secondes de saisie peuvent manquer."
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "L'éditeur s'est arrêté et a été relancé. Les dernières secondes de saisie peuvent manquer.",
+  "Draft saved on this computer. It will be uploaded when the account connects.": "Brouillon enregistré sur cet ordinateur. Il sera envoyé au serveur dès que le compte sera connecté.",
+  "{0} is kept on this computer; the server didn't take it: {1}": "{0} est conservé sur cet ordinateur ; le serveur ne l'a pas accepté : {1}",
+  "The server has no folder for it.": "Le serveur n'a pas de dossier pour cela."
 }

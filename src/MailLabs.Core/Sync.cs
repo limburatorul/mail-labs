@@ -158,6 +158,8 @@ public static class Mailer
             var old = list.Select(m => (m.Id, m.Uid)).ToList();
             foreach (var m in list) { Store.MoveRow(m.Id, dest, -m.Id); m.Folder = dest; }   // placeholder uid until the server says
             Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
+            old = [.. old.Where(o => o.Uid > 0)];   // what waits to be uploaded (StoreUploads.cs) goes up into the folder it is in by then
+            if (old.Count == 0) continue;
             sync.Enqueue(async (c, ct) =>
             {
                 try
@@ -188,10 +190,12 @@ public static class Mailer
             var trash = Store.FolderByRole(row.Account, "trash");
             if (!permanent && trash is not null && row.Role is not ("trash" or "spam")) { Move(g.ToList(), trash.Id); continue; }
             var list = g.ToList();
-            Store.DeleteMessages(list.Select(m => m.Id));
+            Store.DeleteMessages(list.Select(m => m.Id));   // and what was waiting to be uploaded is no longer
+            foreach (var m in list) uploading.TryRemove(m.Id, out _);
             Store.Touch(g.Key); Store.Touch(0);
             if (!IsImap(g.Key, out var sync, out _)) continue;
             var uids = list.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
+            if (uids.Count == 0) continue;
             sync.Enqueue(async (c, ct) =>
             {
                 var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
@@ -252,26 +256,82 @@ public static class Mailer
         }
         Store.Collect(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
         // Gmail files what it sends by itself; everyone else needs a copy put in Sent.
-        if (!a.OutHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase)) SaveCopy(a, message, "sent", MF.Seen);
+        if (!a.OutHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase)) _ = SaveCopy(a, message, "sent", MF.Seen);
     }
 
-    public static void SaveCopy(Account a, MimeMessage message, string role, MF flags)
+    /// <summary>
+    /// A copy in one of the account's folders: a draft, or what was just sent. It is in the cache, on disk, when this
+    /// returns. An IMAP server gets it once the account is connected, now or after a restart (UploadPending): the task
+    /// ends then, with null, or with why the server refused it. Null: there is no server to wait for (or no such folder).
+    /// </summary>
+    public static Task<string?>? SaveCopy(Account a, MimeMessage message, string role, MF flags)
     {
-        if (Store.FolderByRole(a.Id, role) is not { } folder) return;
+        var folder = Store.FolderByRole(a.Id, role);
+        // An account that hasn't listed its folders yet: a draft still needs a place. It moves to the server's Drafts when that is known.
+        if (folder is null && a.Kind == "imap" && role == "drafts") folder = Store.Folder(Store.EnsureFolder(a.Id, "Drafts", "Drafts", "drafts"));
+        if (folder is null) return null;
         var raw = Html.Bytes(message);
-        if (a.Kind != "imap" || !syncs.TryGetValue(a.Id, out var sync))
+        if (a.Kind != "imap")
         {
             Store.Insert(folder.Id, [NewMsg.From(message, Store.NextLocalUid(folder.Id), flags, raw.Length)], [raw]);
             Store.Touch(folder.Id); Store.Touch(0);
-            return;
+            return null;
         }
-        var mflags = (flags.HasFlag(MF.Seen) ? MessageFlags.Seen : 0) | (flags.HasFlag(MF.Draft) ? MessageFlags.Draft : 0);
-        sync.Enqueue(async (c, ct) =>
+        var id = Store.InsertPending(folder.Id, message, flags, raw);
+        Store.Touch(folder.Id); Store.Touch(0);
+        var done = uploading[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (syncs.TryGetValue(a.Id, out var sync)) sync.Kick(full: false);
+        return done.Task;
+    }
+
+    /// <summary>Whoever saved a copy in this run and waits to hear that the server has it (SaveCopy's task).</summary>
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<long, TaskCompletionSource<string?>> uploading = new();
+
+    /// <summary>
+    /// Sends the server what was saved here while it couldn't be reached (StoreUploads.cs), each message once. A message
+    /// the server refuses stays here, with the reason, and is offered again at the next full check (<paramref name="again"/>).
+    /// Returns the folders that got something, and what to tell the user ("" when nothing was refused).
+    /// </summary>
+    /// <param name="append">Puts the message in the folder; returns its uid there (0: the server didn't say). Throws what the server answered when it refuses.</param>
+    /// <param name="remove">Takes an uploaded copy back: the message was deleted or sent while it was going up.</param>
+    internal static async Task<(List<string> Paths, string Problem)> UploadPending(Account a, bool again, Func<string, bool> onServer,
+        Func<Store.FolderRow, MimeMessage, MF, Task<long>> append, Func<Store.FolderRow, long, Task> remove)
+    {
+        var paths = new List<string>();
+        string problem = "";
+        foreach (var (id, error) in Store.Uploads(a.Id))
         {
-            var f = await c.GetFolderAsync(folder.Path, ct);
-            await f.AppendAsync(new AppendRequest(message, mflags), ct);
-            sync.Kick(full: false, folder.Path);
-        });
+            if (error.Length > 0 && !again) continue;
+            if (Store.Message(id) is not { } m || Store.Folder(m.Folder) is not { } home || Store.Body(id) is not { } raw) continue;
+            // Saved before the account knew its folders (or the folder was renamed since): the server's folder for the same thing.
+            var dest = onServer(home.Path) ? home
+                : Store.Folders(a.Id).Where(f => f.Role == home.Role && f.Role.Length > 0 && onServer(f.Path)).MinBy(f => f.Path.Length);
+            string? why = null;
+            long uid = 0;
+            if (dest is null) why = T("The server has no folder for it.");
+            else
+                try
+                {
+                    if (dest.Id != home.Id) { Store.MoveRow(id, dest.Id, -id); Store.Touch(home.Id); Store.Touch(0); }
+                    uid = await append(dest, Html.Parse(raw), m.Flags);
+                }
+                catch (Exception e) when (e is ImapCommandException or FolderNotFoundException) { why = e.Message; }
+            if (why is not null)
+            {
+                Store.UploadFailed(id, why);
+                problem = T("{0} is kept on this computer; the server didn't take it: {1}", m.ShownSubject, why);
+                Report(a, problem, true);
+                if (uploading.TryRemove(id, out var refused)) refused.TrySetResult(why);
+                continue;
+            }
+            // ponytail: a crash right here uploads it a second time at the next start; a draft replaces its older copy (AccountSync.Upload), a sent copy would be there twice.
+            if (!Store.Uploaded(id)) { if (uid > 0) await remove(dest!, uid); continue; }
+            if (uid > 0) Store.MoveRow(id, dest!.Id, uid);   // else the next sync of the folder finds it by its Message-ID
+            Store.Touch(dest!.Id);
+            paths.Add(dest.Path);
+            if (uploading.TryRemove(id, out var done)) done.TrySetResult(null);
+        }
+        return (paths, problem);
     }
 
     // ---------- what happens to new mail ----------
@@ -422,6 +482,8 @@ public sealed class AccountSync(Account account)
     volatile bool fullDue = true;
     readonly HashSet<string> dirty = [];
     string delimiter = "/";
+    HashSet<string> onServer = [];   // the folders the server listed at the last full check
+    string problem = "";             // something the server refused that is still waiting here: stays under the account's name
 
     public void Start() => _ = Task.Run(Loop);
     public void Stop() { cts.Cancel(); wake.Release(); CheckFailed("stopped"); }
@@ -486,13 +548,14 @@ public sealed class AccountSync(Account account)
                             idler ??= c.Capabilities.Contains(ImapCapability.Idle) ? Task.Run(() => Idle(linked.Token)) : null;
                             continue;
                         }
+                        foreach (var p in await Upload(c, again: false, ct)) lock (dirty) dirty.Add(p);
                         string[] paths;
                         lock (dirty) { paths = [.. dirty]; dirty.Clear(); }
                         foreach (var p in paths)
                             if (Store.FolderByPath(Account.Id, p) is { } row) await SyncFolder(c, row, ct);
                         if (paths.Length > 0) continue;
                         if (await Prefetch(c, ct)) continue;
-                        Mailer.Report(Account, "");
+                        Mailer.Report(Account, problem, problem.Length > 0);
                         await Wait(ct);
                     }
                 }
@@ -554,6 +617,29 @@ public sealed class AccountSync(Account account)
         }
     }
 
+    /// <summary>What was saved here while the server couldn't be reached goes up now (Mailer.UploadPending). Returns the folders to look at again.</summary>
+    async Task<List<string>> Upload(ImapClient c, bool again, CancellationToken ct)
+    {
+        var (paths, said) = await Mailer.UploadPending(Account, again, onServer.Contains, async (folder, m, flags) =>
+        {
+            var f = await Open(c, folder.Path, FolderAccess.ReadWrite, ct);
+            // A draft saved again replaces the server's older copy, also when deleting that one was never sent (the app was closed first).
+            IList<UniqueId> older = folder.Role == "drafts" && m.MessageId is { Length: > 0 } mid ? await f.SearchAsync(SearchQuery.HeaderContains("Message-ID", mid), ct) : [];
+            var mflags = (flags.HasFlag(MF.Seen) ? MessageFlags.Seen : 0) | (flags.HasFlag(MF.Draft) ? MessageFlags.Draft : 0) | (flags.HasFlag(MF.Flagged) ? MessageFlags.Flagged : 0);
+            var uid = await f.AppendAsync(new AppendRequest(m, mflags), ct);
+            if (older.Count > 0) await Expunge(f, older, ct);
+            return uid?.Id ?? 0;
+        }, async (folder, uid) => await Expunge(await Open(c, folder.Path, FolderAccess.ReadWrite, ct), [new UniqueId((uint)uid)], ct));
+        if (again || said.Length > 0) problem = said;
+        return paths;
+    }
+
+    static async Task Expunge(IMailFolder f, IList<UniqueId> uids, CancellationToken ct)
+    {
+        await f.StoreAsync(uids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted) { Silent = true }, ct);
+        await f.ExpungeAsync(uids, ct);
+    }
+
     public async Task<IMailFolder> Open(ImapClient c, string path, FolderAccess access, CancellationToken ct)
     {
         var f = await c.GetFolderAsync(path, ct);
@@ -608,18 +694,21 @@ public sealed class AccountSync(Account account)
             seen.Add(f.FullName);
         }
         if (!seen.Contains(c.Inbox.FullName)) { Store.EnsureFolder(Account.Id, c.Inbox.FullName, "Inbox", "inbox"); seen.Add(c.Inbox.FullName); }
-        foreach (var gone in Store.Folders(Account.Id).Where(f => !seen.Contains(f.Path))) Store.DeleteFolder(gone.Id);
+        onServer = seen;
+        await Upload(c, again: true, ct);   // before the folders are read: a draft saved offline is there when Drafts is
+        // A folder the server doesn't have goes, unless it holds something the server refused: that is the only copy.
+        foreach (var gone in Store.Folders(Account.Id).Where(f => !seen.Contains(f.Path) && !Store.HasPending(f.Id))) Store.DeleteFolder(gone.Id);
         Store.Touch(0);
 
         // Inbox first, then the folders people look at; Gmail's "All Mail" and "Starred" repeat every other folder, so they are skipped.
-        var order = Store.Folders(Account.Id).Where(f => f.Role is not ("all" or "flagged"))
+        var order = Store.Folders(Account.Id).Where(f => f.Role is not ("all" or "flagged") && seen.Contains(f.Path))
             .OrderBy(f => f.Role switch { "inbox" => 0, "sent" => 1, "drafts" => 2, "" => 3, "archive" => 4, _ => 5 }).ToList();
         foreach (var row in order)
         {
             await RunJobs(c, ct);
             await SyncFolder(c, row, ct);
         }
-        Mailer.Report(Account, "");
+        Mailer.Report(Account, problem, problem.Length > 0);
     }
 
     static MF FlagsOf(IMessageSummary s)
@@ -652,7 +741,7 @@ public sealed class AccountSync(Account account)
         if (gone.Count > 0) { Store.DeleteMessages(gone); Store.Touch(row.Id); }
 
         // Messages this app moved here before the server reported their new uid: matched by Message-Id instead of added twice.
-        var placeholders = Store.Query("SELECT msgid, id FROM messages WHERE folder=$1 AND uid < 0", r => (r.GetString(0), r.GetInt64(1)), row.Id)
+        var placeholders = Store.Query("SELECT msgid, id FROM messages WHERE folder=$1 AND uid < 0 AND id NOT IN (SELECT msg FROM uploads)", r => (r.GetString(0), r.GetInt64(1)), row.Id)
             .GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
 
         var fresher = server.Where(u => !local.ContainsKey(u.Id)).OrderByDescending(u => u.Id).ToList();

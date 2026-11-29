@@ -760,5 +760,8 @@
   "Signatures": "Подписи",
   "Signatures…": "Подписи…",
   "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Размер этого изображения {0}. Изображения в подписи могут быть до {1}, так как они отправляются с каждым сообщением.",
-  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Редактор остановился и был запущен снова. Текст, набранный за последние секунды, мог не сохраниться."
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Редактор остановился и был запущен снова. Текст, набранный за последние секунды, мог не сохраниться.",
+  "Draft saved on this computer. It will be uploaded when the account connects.": "Черновик сохранен на этом компьютере. Он будет отправлен на сервер, когда учетная запись подключится.",
+  "{0} is kept on this computer; the server didn't take it: {1}": "{0} остается на этом компьютере; сервер не принял сообщение: {1}",
+  "The server has no folder for it.": "На сервере нет подходящей папки."
 }

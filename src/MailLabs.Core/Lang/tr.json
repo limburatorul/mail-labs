@@ -760,5 +760,8 @@
   "Signatures": "İmzalar",
   "Signatures…": "İmzalar…",
   "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Bu resim {0} boyutunda. İmzadaki resimler her iletiyle birlikte gittiği için en çok {1} olabilir.",
-  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Düzenleyici durdu ve yeniden başlatıldı. Son birkaç saniyede yazdıklarınız eksik olabilir."
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Düzenleyici durdu ve yeniden başlatıldı. Son birkaç saniyede yazdıklarınız eksik olabilir.",
+  "Draft saved on this computer. It will be uploaded when the account connects.": "Taslak bu bilgisayara kaydedildi. Hesap bağlandığında karşıya yüklenecek.",
+  "{0} is kept on this computer; the server didn't take it: {1}": "{0} bu bilgisayarda tutuluyor; sunucu kabul etmedi: {1}",
+  "The server has no folder for it.": "Sunucuda bunun için bir klasör yok."
 }

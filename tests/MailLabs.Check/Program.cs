@@ -212,6 +212,9 @@ AutomationCheck.Run(Check);
 // ---- signatures ----
 SignaturesCheck.Run(Check);
 
+// ---- drafts saved while the server can't be reached ----
+DraftsCheck.Run(Check, db);
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

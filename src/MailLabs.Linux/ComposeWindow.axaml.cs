@@ -21,7 +21,8 @@ public partial class ComposeWindow : Window
     readonly MimeMessage? om;
     readonly MF answerFlag;
     readonly List<FileItem> files = [];
-    readonly string messageId = MimeUtils.GenerateMessageId();
+    // A draft opened again keeps its Message-ID: saving it replaces the copy in Drafts, here and on the server, instead of adding one.
+    readonly string messageId;
     string body = "", initialHtml = "";
     bool sent, changed, closingAsked, filling, encryptTouched;
     bool signaturePicked;   // a signature was chosen by hand in this message: changing From no longer swaps it
@@ -38,6 +39,7 @@ public partial class ComposeWindow : Window
         this.mode = mode;
         this.orig = orig;
         this.om = om;
+        messageId = mode == ComposeMode.Draft && om?.MessageId is { Length: > 0 } was ? was : MimeUtils.GenerateMessageId();
         this.answerFlag = answerFlag ?? (orig is null ? MF.None : mode is ComposeMode.Reply or ComposeMode.ReplyAll ? MF.Answered : mode == ComposeMode.Forward ? MF.Forwarded : MF.None);
         InitializeComponent();
         Watch0.Header = "✓ " + T("Off");
@@ -427,12 +429,26 @@ public partial class ComposeWindow : Window
     {
         if (await Build(forSending: false) is not { } m || Account is not { } a) return false;
         RemoveOldDrafts();
-        Mailer.SaveCopy(a, m, "drafts", MF.Seen | MF.Draft);
+        var up = Mailer.SaveCopy(a, m, "drafts", MF.Seen | MF.Draft);
         changed = false;
         initialHtml = await BodyHtml();   // closing right after doesn't ask about a draft again
-        Status.Text = T("Draft saved {0:t}", DateTime.Now);
+        // On an IMAP account it is on disk now and on the server a moment later, or when the account next connects: say which.
+        Status.Text = up is null ? T("Draft saved {0:t}", DateTime.Now) : T("Draft saved on this computer. It will be uploaded when the account connects.");
+        if (up is not null) ShowUploaded(up, m.Subject ?? "");
         return true;
     }
+
+    /// <summary>The server has the draft, or refused it: the status says which (unless it was saved again meanwhile).</summary>
+    async void ShowUploaded(Task<string?> up, string subject)
+    {
+        uploading = up;
+        var why = await up;
+        if (uploading != up) return;
+        Status.Text = why is null ? T("Draft saved {0:t}", DateTime.Now)
+            : T("{0} is kept on this computer; the server didn't take it: {1}", subject.Length > 0 ? subject : T("(no subject)"), why);
+    }
+
+    Task<string?>? uploading;
 
     async void Window_Closing(object? sender, WindowClosingEventArgs e)
     {

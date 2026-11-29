@@ -760,5 +760,8 @@
   "Signatures": "签名",
   "Signatures…": "签名…",
   "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "这张图片为 {0}。签名中的图片会随每封邮件发送，因此最大为 {1}。",
-  "The editor stopped and was started again. The last few seconds of typing may be missing.": "编辑器已停止并重新启动。最后几秒输入的内容可能丢失。"
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "编辑器已停止并重新启动。最后几秒输入的内容可能丢失。",
+  "Draft saved on this computer. It will be uploaded when the account connects.": "草稿已保存在这台计算机上。帐户连接后将会上传。",
+  "{0} is kept on this computer; the server didn't take it: {1}": "{0} 保留在这台计算机上；服务器未接受：{1}",
+  "The server has no folder for it.": "服务器上没有对应的文件夹。"
 }

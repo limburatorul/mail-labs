@@ -118,7 +118,8 @@ public static partial class Store
         if (!cols.Contains("category")) Exec(c, "ALTER TABLE messages ADD COLUMN category INTEGER NOT NULL DEFAULT -1");
         // Pins are this computer's: IMAP has no flag for them.
         if (!cols.Contains("pinned")) Exec(c, "ALTER TABLE messages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
-        // Each feature's own tables, in its own file (StorePgp.cs, StoreDav.cs, StoreTools.cs).
+        // Each feature's own tables, in its own file (StorePgp.cs, StoreDav.cs, StoreTools.cs, StoreUploads.cs).
+        InitUploads(c);
         InitPgp(c);
         InitDav(c);
         InitTools(c);
@@ -127,6 +128,7 @@ public static partial class Store
     static partial void InitPgp(SqliteConnection c);
     static partial void InitDav(SqliteConnection c);
     static partial void InitTools(SqliteConnection c);
+    static partial void InitUploads(SqliteConnection c);
 
     public static SqliteConnection Open()
     {
@@ -226,6 +228,7 @@ public static partial class Store
     {
         using var c = Open();
         Exec(c, "BEGIN IMMEDIATE");
+        Exec(c, "DELETE FROM uploads WHERE msg IN (SELECT id FROM messages WHERE folder=$1)", id);
         Exec(c, "DELETE FROM fts WHERE rowid IN (SELECT id FROM messages WHERE folder=$1)", id);
         Exec(c, "DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE folder=$1)", id);
         Exec(c, "DELETE FROM messages WHERE folder=$1", id);
@@ -233,13 +236,15 @@ public static partial class Store
         Exec(c, "COMMIT");
     }
 
+    /// <summary>The server's copy of the folder starts over (its uids changed). What waits to be uploaded isn't the server's: it stays.</summary>
     public static void ClearFolder(long id)
     {
         using var c = Open();
+        const string its = "(SELECT id FROM messages WHERE folder=$1 AND id NOT IN (SELECT msg FROM uploads))";
         Exec(c, "BEGIN IMMEDIATE");
-        Exec(c, "DELETE FROM fts WHERE rowid IN (SELECT id FROM messages WHERE folder=$1)", id);
-        Exec(c, "DELETE FROM bodies WHERE id IN (SELECT id FROM messages WHERE folder=$1)", id);
-        Exec(c, "DELETE FROM messages WHERE folder=$1", id);
+        Exec(c, "DELETE FROM fts WHERE rowid IN " + its, id);
+        Exec(c, "DELETE FROM bodies WHERE id IN " + its, id);
+        Exec(c, "DELETE FROM messages WHERE id IN " + its, id);
         Exec(c, "COMMIT");
     }
 
@@ -306,6 +311,7 @@ public static partial class Store
         foreach (var id in ids)
         {
             Exec(c, "DELETE FROM messages WHERE id=$1", id);
+            Exec(c, "DELETE FROM uploads WHERE msg=$1", id);   // deleted (or sent) before the server had it: nothing to upload
             Exec(c, "DELETE FROM bodies WHERE id=$1", id);
             Exec(c, "DELETE FROM fts WHERE rowid=$1", id);
         }
