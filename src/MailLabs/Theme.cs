@@ -60,11 +60,11 @@ public static class Theme
         if (t.Dark)
         {
             A("Text0", "#F5F5F7"); A("Text1", "#CCFFFFFF"); A("Text2", "#99FFFFFF"); A("Hairline", "#1AFFFFFF"); A("Muted", "#66FFFFFF");
-            A("RowHover", "#0FFFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#1AFFFFFF"); A("CapsuleHover", "#29FFFFFF");
+            A("RowHover", "#0FFFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#14FFFFFF"); A("CapsuleHover", "#29FFFFFF");
             A("HoverFill", "#1FFFFFFF"); A("PressFill", "#33FFFFFF"); A("PillHover", "#29FFFFFF"); A("HoverRing", "#40FFFFFF");
             B("GlassStrong", Mix(card, Colors.White, 0.07)); B("Raised", Mix(card, Colors.White, 0.2)); A("ShadowRing", "#59000000");
             A("ScrollThumb", "#59FFFFFF"); A("ScrollThumbHover", "#8CFFFFFF");
-            A("Danger", "#FF453A"); A("DangerTint", "#29FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340"); A("AmberTint", "#24FFB340"); A("Star", "#FFB340");
+            A("Danger", "#FF6B63"); A("DangerTint", "#29FF6B63"); A("Success", "#32D74B"); A("Amber", "#FFB340"); A("AmberTint", "#24FFB340"); A("Star", "#FFB340");
         }
         else
         {

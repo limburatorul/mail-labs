@@ -537,7 +537,13 @@
 
             <!-- Context menus: the popup surface (elevation 2, radius 12); the items stay Fluent's. The margin is room for the
                  shadow, so the offsets put the visible menu where the pointer is. -->
-            <Style TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}">
+            <Style TargetType="ContextMenu">
+                <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="HasDropShadow" Value="False" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="Grid.IsSharedSizeScope" Value="True" />
                 <Setter Property="HorizontalOffset" Value="-16" />
                 <Setter Property="VerticalOffset" Value="-4" />
                 <Setter Property="Template">
@@ -555,10 +561,6 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
-            </Style>
-
-            <Style TargetType="PasswordBox" BasedOn="{StaticResource {x:Type PasswordBox}}">
-                <Setter Property="BorderBrush" Value="{DynamicResource TextControlElevationBorderBrush}" />
             </Style>
 
             <Style TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
