@@ -137,6 +137,10 @@ static class StringsCheck
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = null;
         Strings.Use("auto");
         check(german && austrian && taiwan && alone, $"culture: a chosen language brings its dates and times (German {german}, Traditional Chinese {taiwan}), keeps the region when the system already speaks it ({austrian}); auto leaves the system's alone ({alone})");
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        var when = Strings.DayAndTime(new DateTime(2026, 11, 28, 17, 0, 0));
+        System.Globalization.CultureInfo.CurrentCulture = was;
+        check(when == "Sat 28 Nov, 5:00 PM" || when == "Sat 28 Nov, 5:00 PM", $"dates: a day with its time has the whole time, not the first letter of PM ({when})");
         check(Strings.N(1, "{0:N0} message", "{0:N0} messages") == "1 message" && Strings.N(5, "{0:N0} message", "{0:N0} messages") == "5 messages" && Strings.T("no such string") == "no such string",
               "strings: with no translation loaded the English shows, singular and plural");
 
