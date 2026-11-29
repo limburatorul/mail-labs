@@ -711,6 +711,24 @@ public sealed class AccountSync(Account account)
         Mailer.Report(Account, problem, problem.Length > 0);
     }
 
+    /// <summary>
+    /// Whether the server's BODYSTRUCTURE shows a file: a part marked as an attachment, or one with a file name (many senders
+    /// name a PDF only in Content-Type, without Content-Disposition, and MailKit's Attachments leaves those out). Signatures
+    /// and the PGP/MIME control part are not files; an encrypted body counts as none until it is opened.
+    /// </summary>
+    internal static bool HasFiles(IMessageSummary s)
+    {
+        if (s.Body is BodyPartMultipart { ContentType: var t } && (t.IsMimeType("multipart", "encrypted"))) return false;
+        foreach (var p in s.BodyParts)
+        {
+            var mime = p.ContentType.MimeType.ToLowerInvariant();
+            if (mime is "application/pgp-signature" or "application/pgp-encrypted" or "application/pkcs7-signature" or "application/x-pkcs7-signature") continue;
+            if (!p.IsAttachment && !string.IsNullOrEmpty(p.ContentId)) continue;   // a picture inside the HTML, not a file
+            if (p.IsAttachment || !string.IsNullOrEmpty(p.FileName) || !string.IsNullOrEmpty(p.ContentType.Name)) return true;
+        }
+        return s.Body is BodyPartMessage || s.BodyParts.Any(p => p.ContentType.IsMimeType("message", "rfc822"));
+    }
+
     static MF FlagsOf(IMessageSummary s)
     {
         var f = s.Flags ?? MessageFlags.None;
@@ -760,7 +778,7 @@ public sealed class AccountSync(Account account)
                 var from = env?.From.Mailboxes.FirstOrDefault();
                 var nm = new NewMsg(s.UniqueId.Id, env?.MessageId ?? "", NewMsg.ThreadKey(env?.MessageId, env?.InReplyTo, s.References?.ToList()),
                     env?.Subject ?? "", from?.Name ?? "", from?.Address ?? "", env is null ? "" : NewMsg.Addrs(env.To), env is null ? "" : NewMsg.Addrs(env.Cc),
-                    env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, FlagsOf(s), s.Size ?? 0, (s.PreviewText ?? "").Trim(), s.Attachments?.Any() == true,
+                    env?.Date ?? s.InternalDate ?? DateTimeOffset.Now, FlagsOf(s), s.Size ?? 0, (s.PreviewText ?? "").Trim(), HasFiles(s),
                     Kinds.Of(from?.Address ?? "", h => s.Headers?[h]));
                 if (nm.MessageId.Length > 0 && placeholders.Remove(nm.MessageId, out var pid)) { Store.MoveRow(pid, row.Id, nm.Uid); continue; }
                 rows.Add(nm);

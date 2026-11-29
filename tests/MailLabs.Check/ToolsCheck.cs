@@ -250,5 +250,26 @@ static class ToolsCheck
         check(Filters.Matches(new Cond { Field = Field.From, Op = Op.EndsWith, Value = "@harborcoffee.example" }, row)
            && Filters.Matches(new Cond { Field = Field.To, Op = Op.EndsWith, Value = "@x.example" }, row),
               "colour rules: the same on list rows");
+
+        // New mail's paperclip comes from the server's BODYSTRUCTURE: a PDF named only in Content-Type (no
+        // Content-Disposition) is a file; a cid picture inside the HTML and a signature are not.
+        MailKit.BodyPartBasic Part(string type, string sub, string? name = null, string? disposition = null, string? cid = null)
+        {
+            var ct = new MimeKit.ContentType(type, sub); if (name is not null) ct.Name = name;
+            return new MailKit.BodyPartBasic(ct, "1") { ContentId = cid,
+                ContentDisposition = disposition is null ? null : new MimeKit.ContentDisposition(disposition) };
+        }
+        MailKit.MessageSummary Sum(params MailKit.BodyPart[] parts)
+        {
+            var mp = new MailKit.BodyPartMultipart(new MimeKit.ContentType("multipart", "mixed"), "");
+            foreach (var x in parts) mp.BodyParts.Add(x);
+            return new MailKit.MessageSummary(0) { Body = mp };
+        }
+        check(AccountSync.HasFiles(Sum(Part("text", "plain"), Part("application", "pdf", name: "menu.pdf")))
+           && AccountSync.HasFiles(Sum(Part("text", "plain"), Part("application", "pdf", disposition: "attachment")))
+           && !AccountSync.HasFiles(Sum(Part("text", "html"), Part("image", "png", name: "logo.png", disposition: "inline", cid: "logo@x")))
+           && !AccountSync.HasFiles(Sum(Part("text", "plain"), Part("application", "pgp-signature", name: "signature.asc", disposition: "attachment")))
+           && !AccountSync.HasFiles(Sum(Part("text", "plain"))),
+              "new mail: a file named only in Content-Type counts as an attachment; inline pictures and signatures don't");
     }
 }
