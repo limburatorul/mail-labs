@@ -68,7 +68,7 @@ public sealed class TaskItem : Notify
 /// The local cache: every folder and message header, bodies once read or prefetched, full-text search, contacts,
 /// calendar, spam training. SQLite in WAL mode, so the sync threads write while the window reads without waiting.
 /// </summary>
-public static class Store
+public static partial class Store
 {
     public static readonly string DbPath = Path.Combine(Settings.Folder, "mail.db");
     static string cs = "";
@@ -118,7 +118,15 @@ public static class Store
         if (!cols.Contains("category")) Exec(c, "ALTER TABLE messages ADD COLUMN category INTEGER NOT NULL DEFAULT -1");
         // Pins are this computer's: IMAP has no flag for them.
         if (!cols.Contains("pinned")) Exec(c, "ALTER TABLE messages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+        // Each feature's own tables, in its own file (StorePgp.cs, StoreDav.cs, StoreTools.cs).
+        InitPgp(c);
+        InitDav(c);
+        InitTools(c);
     }
+
+    static partial void InitPgp(SqliteConnection c);
+    static partial void InitDav(SqliteConnection c);
+    static partial void InitTools(SqliteConnection c);
 
     public static SqliteConnection Open()
     {

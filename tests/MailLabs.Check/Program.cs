@@ -200,6 +200,11 @@ Store.SaveTask(task);
 task.Done = true; Store.SaveTask(task);
 Check(Store.Tasks().Single(t => t.Id == task.Id) is { Done: true, Title: "Call Ana" }, "task saved and completed");
 
+// ---- encryption and identities, calendar sync, mail tools ----
+PgpCheck.Run(Check);
+DavCheck.Run(Check);
+ToolsCheck.Run(Check);
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

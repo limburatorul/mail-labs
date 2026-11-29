@@ -12,7 +12,7 @@ namespace MailLabs;
 public enum Sec { Ssl, StartTls, None }
 
 /// <summary>A mail account. "local" holds folders that live only on this computer (POP mail, imported mbox).</summary>
-public sealed class Account
+public sealed partial class Account
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Kind { get; set; } = "imap";   // imap | pop3 | local
@@ -46,7 +46,7 @@ public sealed class Account
 }
 
 /// <summary>What Mail Labs remembers between runs, next to the other Protagonist Labs apps.</summary>
-public sealed class Settings
+public sealed partial class Settings
 {
     public List<Account> Accounts { get; set; } = [];
     public List<Rule> Rules { get; set; } = [];

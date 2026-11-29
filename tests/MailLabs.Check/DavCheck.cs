@@ -1,0 +1,9 @@
+using MailLabs;
+
+/// <summary>Checks for its feature; called from Program.cs after the database is set up.</summary>
+static class DavCheck
+{
+    public static void Run(Action<bool, string> check)
+    {
+    }
+}
