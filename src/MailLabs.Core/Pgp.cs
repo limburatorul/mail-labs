@@ -100,12 +100,12 @@ public sealed partial class Pgp
         var secret = ctx.SecretKeyRingBundle.GetSecretKeyRing(master.KeyId);
         var fpr = Fingerprint(master);
         return new(fpr, UserIds(master).ToList(), master.CreationTime, Expiry(master), EncryptionKey(ring) is not null,
-            secret is not null && SigningKey(secret) is not null, secret is not null, master.IsRevoked(), Store.IsAutocryptKey(fpr));
+            secret is not null && SigningKey(secret) is not null, secret is not null, master.HasRevocation(), Store.IsAutocryptKey(fpr));
     }
 
     static string Fingerprint(PgpPublicKey k) => Convert.ToHexString(k.GetFingerprint());
     static DateTime? Expiry(PgpPublicKey k) => k.GetValidSeconds() > 0 ? k.CreationTime.AddSeconds(k.GetValidSeconds()) : null;
-    static bool Usable(PgpPublicKey k) => !k.IsRevoked() && !(Expiry(k) < DateTime.UtcNow);
+    static bool Usable(PgpPublicKey k) => !k.HasRevocation() && !(Expiry(k) < DateTime.UtcNow);
 
     /// <summary>The newest usable encryption key of a ring, a subkey before the primary key.</summary>
     static PgpPublicKey? EncryptionKey(PgpPublicKeyRing ring) =>
@@ -410,10 +410,11 @@ public sealed partial class Pgp
         {
             await Task.Run(() =>
             {
+                var body = m.Body ?? new TextPart("plain") { Text = "" };
                 lock (gate)
-                    m.Body = !encrypt ? MultipartSigned.Create(ctx, signer!, DigestAlgorithm.Sha256, m.Body, ct)
-                        : signer is null ? MultipartEncrypted.Encrypt(ctx, keys, m.Body, ct)
-                        : MultipartEncrypted.SignAndEncrypt(ctx, signer, DigestAlgorithm.Sha256, keys, m.Body, ct);
+                    m.Body = !encrypt ? MultipartSigned.Create(ctx, signer!, DigestAlgorithm.Sha256, body, ct)
+                        : signer is null ? MultipartEncrypted.Encrypt(ctx, keys, body, ct)
+                        : MultipartEncrypted.SignAndEncrypt(ctx, signer, DigestAlgorithm.Sha256, keys, body, ct);
             }, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)   // whatever BouncyCastle throws, the outbox must keep the message
@@ -550,7 +551,7 @@ public sealed partial class Pgp
         if (sigs is not { Count: > 0 }) return new(e, PgpSignature.None, "", "", Words(e, PgpSignature.None, ""));
         var s = sigs[0];
         var cert = s.SignerCertificate as OpenPgpDigitalCertificate;
-        var who = cert is null ? "" : UserIds(cert.KeyRing.GetPublicKey()).FirstOrDefault() ?? cert.Email;   // not cert.Name: it reads UTF-8 names as Latin-1
+        var who = cert is null ? "" : UserIds(cert.KeyRing.GetPublicKey()).FirstOrDefault() ?? cert.Email ?? "";   // not cert.Name: it reads UTF-8 names as Latin-1
         PgpSignature sig;
         try { sig = s.Verify() ? PgpSignature.Valid : PgpSignature.Invalid; }
         catch (DigitalSignatureVerifyException) { sig = cert is null ? PgpSignature.UnknownKey : PgpSignature.Invalid; }
