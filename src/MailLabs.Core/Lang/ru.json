@@ -272,7 +272,6 @@
   "Opens mailto: links (on web pages, in other apps) in Mail Labs.": "Открывает ссылки mailto: (на веб-страницах, в других приложениях) в Mail Labs.",
   "Outgoing": "Исходящая почта",
   "Password": "Пароль",
-  "Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.": "Пароль для {0} ({1} на {2}). Для Gmail, Outlook.com, iCloud и Yahoo нужен пароль приложения.",
   "Password needed": "Требуется пароль",
   "Password or app password": "Пароль или пароль приложения",
   "People": "Люди",
@@ -377,7 +376,6 @@
   "That email address doesn't look right.": "Похоже, адрес электронной почты указан неверно.",
   "The download doesn't match the checksum published for it.": "Загруженный файл не совпадает с опубликованной для него контрольной суммой.",
   "The download is {0:N0} bytes, expected {1:N0}.": "Размер загруженного файла в байтах: {0:N0}, ожидалось {1:N0}.",
-  "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password.": "Сервер не принял имя пользователя или пароль. Для Gmail, Outlook.com и iCloud нужен пароль приложения.",
   "The update didn't install: {0}": "Обновление не установилось: {0}",
   "Theme": "Тема",
   "Then": "Затем",
@@ -736,5 +734,13 @@
   "{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.": "{0}: элемент изменен и здесь, и на сервере; показана версия с сервера, ваша сохранена в «На этом компьютере».",
   "{0}: the server didn't let an item be deleted ({1}), so it is back.": "{0}: сервер не разрешил удалить элемент ({1}), поэтому он восстановлен.",
   "{0}: the server didn't take a change ({1}); it is kept in On this computer.": "{0}: сервер не принял изменение ({1}); оно сохранено в «На этом компьютере».",
-  "{0}: {1}": "{0}: {1}"
+  "{0}: {1}": "{0}: {1}",
+  "Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "Пароль для {0} ({1} на {2}). Для Gmail, Yahoo и iCloud нужен пароль приложения; для Outlook.com и Microsoft 365 нужен вход Microsoft, который Mail Labs пока не поддерживает.",
+  "The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "Сервер не принял имя пользователя или пароль. Для Gmail, Yahoo и iCloud нужен пароль приложения; для Outlook.com и Microsoft 365 нужен вход Microsoft, который Mail Labs пока не поддерживает.",
+  "Start a Cron Labs job": "Запустить задание Cron Labs",
+  "Cron Labs job": "Задание Cron Labs",
+  "A job from Cron Labs, by its name": "Задание из Cron Labs, по его имени",
+  "Couldn't start the Cron Labs job {0}: {1}": "Не удалось запустить задание Cron Labs {0}: {1}",
+  "The keyring didn't take the restored passwords: they last until Mail Labs closes.": "Связка ключей не приняла восстановленные пароли: они действуют, пока Mail Labs не закрыт.",
+  "The passwords of the restored backup couldn't be read ({0}).": "Не удалось прочитать пароли из восстановленной резервной копии ({0})."
 }

@@ -66,6 +66,7 @@ public partial class SettingsWindow : Window
     [
         new(T("Move to"), Act.Move), new(T("Copy to"), Act.Copy), new(T("Mark as read"), Act.MarkRead), new(T("Star"), Act.Flag), new(T("Tag"), Act.Tag),
         new(T("Mark as spam"), Act.Spam), new(T("Delete"), Act.Delete), new(T("Stop other filters"), Act.Stop),
+        .. Family.OfferJobs(App.S) ? [new Choice(T("Start a Cron Labs job"), Act.CronJob)] : Array.Empty<Choice>(),   // only with Cron Labs installed
     ];
     // Colour rules look at the list row, which also knows its tags and flags (Filters.Matches(Cond, Msg)).
     static readonly Choice[] ColorFields = [.. Fields, new(T("Tag"), Field.Tags), new(T("Unread"), Field.Unread), new(T("Starred"), Field.Flagged)];
@@ -464,6 +465,16 @@ public partial class SettingsWindow : Window
             row.Children.Add(kind);
             if (a.Kind is Act.Move or Act.Copy) { var pick = Combo(folderChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
             else if (a.Kind == Act.Tag) { var pick = Combo(TagChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
+            else if (a.Kind == Act.CronJob)
+            {
+                // A box one can also type in: it shows the job's name and keeps its id.
+                var jobs = Family.CronJobs();
+                var pick = new AutoCompleteBox { ItemsSource = jobs.Select(j => j.Name).ToList(), Text = Family.JobName(a.Value), MinimumPrefixLength = 0, FilterMode = AutoCompleteFilterMode.ContainsOrdinal, Margin = new Thickness(0, 0, 8, 10) };
+                Avalonia.Automation.AutomationProperties.SetName(pick, T("Cron Labs job"));
+                ToolTip.SetTip(pick, T("A job from Cron Labs, by its name"));
+                pick.TextChanged += (_, _) => a.Value = jobs.FirstOrDefault(j => j.Name == pick.Text).Id ?? (pick.Text ?? "").Trim();
+                row.Children.Add(pick);
+            }
             else row.Children.Add(new Panel());
             host.Children.Add(row);
         }
@@ -1346,12 +1357,12 @@ public partial class SettingsWindow : Window
         foreach (var r in s.Rules)
         {
             r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field != Field.HasAttachment);
-            r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
+            r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         }
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         s.ScreenerOn = ScreenerOn.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
-        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
+        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && !IsFlag(c.Field));
         s.Save();
     }

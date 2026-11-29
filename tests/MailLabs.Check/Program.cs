@@ -6,6 +6,7 @@ using MailLabs;
 using MimeKit;
 
 if (args is ["--strings", var path]) return StringsCheck.Export(path);
+if (args is ["--args", ..]) return AutomationCheck.EchoArgs(args[1..]);
 
 int failures = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) failures++; }
@@ -204,6 +205,9 @@ Check(Store.Tasks().Single(t => t.Id == task.Id) is { Done: true, Title: "Call A
 PgpCheck.Run(Check);
 DavCheck.Run(Check);
 ToolsCheck.Run(Check);
+
+// ---- the command line, the sister apps ----
+AutomationCheck.Run(Check);
 
 // ---- translations ----
 StringsCheck.Run(Check);

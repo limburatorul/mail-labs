@@ -240,6 +240,13 @@ public static class Family
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or OperationCanceledException) { return e.Message; }
     }
 
+    /// <summary>
+    /// Whether the filter and Quick Step editors offer "Start a Cron Labs job": Cron Labs is installed and its card names
+    /// a command-line program; or an action already uses it (settings from another computer), so it can be seen and removed.
+    /// </summary>
+    public static bool OfferJobs(Settings s) => CronCli is not null
+        || s.Rules.SelectMany(r => r.Actions).Concat(s.QuickSteps.SelectMany(q => q.Actions)).Any(a => a.Kind == Act.CronJob);
+
     /// <summary>A job as the settings show it: its name from Cron Labs' list, or the id as stored when the list doesn't know it.</summary>
     public static string JobName(string id) => CronJobs().FirstOrDefault(j => j.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is { Id.Length: > 0 } j ? j.Name : id;
 

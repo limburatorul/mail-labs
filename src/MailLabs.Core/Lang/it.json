@@ -272,7 +272,6 @@
   "Opens mailto: links (on web pages, in other apps) in Mail Labs.": "Apre in Mail Labs i collegamenti mailto: (nelle pagine web, in altre app).",
   "Outgoing": "In uscita",
   "Password": "Password",
-  "Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.": "Password per {0} ({1} su {2}). Gmail, Outlook.com, iCloud e Yahoo richiedono una password per le app.",
   "Password needed": "Password necessaria",
   "Password or app password": "Password o password per le app",
   "People": "Persone",
@@ -377,7 +376,6 @@
   "That email address doesn't look right.": "Questo indirizzo email non sembra corretto.",
   "The download doesn't match the checksum published for it.": "Il download non corrisponde al checksum pubblicato.",
   "The download is {0:N0} bytes, expected {1:N0}.": "Il download è di {0:N0} byte, attesi {1:N0}.",
-  "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password.": "Il server non ha accettato il nome utente o la password. Gmail, Outlook.com e iCloud richiedono una password per le app.",
   "The update didn't install: {0}": "L'aggiornamento non è stato installato: {0}",
   "Theme": "Tema",
   "Then": "Quindi",
@@ -736,5 +734,13 @@
   "{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.": "{0}: un elemento è stato modificato qui e sul server; viene mostrata la versione del server, la tua è conservata in Su questo computer.",
   "{0}: the server didn't let an item be deleted ({1}), so it is back.": "{0}: il server non ha consentito di eliminare un elemento ({1}), quindi è tornato.",
   "{0}: the server didn't take a change ({1}); it is kept in On this computer.": "{0}: il server non ha accettato una modifica ({1}); è conservata in Su questo computer.",
-  "{0}: {1}": "{0}: {1}"
+  "{0}: {1}": "{0}: {1}",
+  "Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "Password per {0} ({1} su {2}). Gmail, Yahoo e iCloud richiedono una password per le app; Outlook.com e Microsoft 365 richiedono l'accesso Microsoft, che Mail Labs non supporta ancora.",
+  "The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "Il server non ha accettato il nome utente o la password. Gmail, Yahoo e iCloud richiedono una password per le app; Outlook.com e Microsoft 365 richiedono l'accesso Microsoft, che Mail Labs non supporta ancora.",
+  "Start a Cron Labs job": "Avvia un processo di Cron Labs",
+  "Cron Labs job": "Processo di Cron Labs",
+  "A job from Cron Labs, by its name": "Un processo di Cron Labs, per nome",
+  "Couldn't start the Cron Labs job {0}: {1}": "Impossibile avviare il processo di Cron Labs {0}: {1}",
+  "The keyring didn't take the restored passwords: they last until Mail Labs closes.": "Il portachiavi non ha salvato le password ripristinate: valgono finché Mail Labs non viene chiuso.",
+  "The passwords of the restored backup couldn't be read ({0}).": "Impossibile leggere le password del backup ripristinato ({0})."
 }

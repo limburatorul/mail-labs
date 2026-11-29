@@ -272,7 +272,6 @@
   "Opens mailto: links (on web pages, in other apps) in Mail Labs.": "mailto: bağlantılarını (web sayfalarında, diğer uygulamalarda) Mail Labs'ta açar.",
   "Outgoing": "Giden",
   "Password": "Parola",
-  "Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.": "{0} için parola ({2} üzerinde {1}). Gmail, Outlook.com, iCloud ve Yahoo uygulama parolası gerektirir.",
   "Password needed": "Parola gerekli",
   "Password or app password": "Parola veya uygulama parolası",
   "People": "Kişiler",
@@ -377,7 +376,6 @@
   "That email address doesn't look right.": "Bu e-posta adresi doğru görünmüyor.",
   "The download doesn't match the checksum published for it.": "İndirilen dosya, onun için yayımlanan sağlama toplamıyla eşleşmiyor.",
   "The download is {0:N0} bytes, expected {1:N0}.": "İndirilen dosya {0:N0} bayt, beklenen: {1:N0}.",
-  "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password.": "Sunucu kullanıcı adını veya parolayı kabul etmedi. Gmail, Outlook.com ve iCloud uygulama parolası gerektirir.",
   "The update didn't install: {0}": "Güncelleştirme yüklenemedi: {0}",
   "Theme": "Tema",
   "Then": "Sonra",
@@ -736,5 +734,13 @@
   "{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.": "{0}: bir öğe hem burada hem sunucuda değişti; sunucunun sürümü gösteriliyor, sizinki “Bu bilgisayarda” içinde saklanıyor.",
   "{0}: the server didn't let an item be deleted ({1}), so it is back.": "{0}: sunucu bir öğenin silinmesine izin vermedi ({1}), bu yüzden geri geldi.",
   "{0}: the server didn't take a change ({1}); it is kept in On this computer.": "{0}: sunucu bir değişikliği kabul etmedi ({1}); değişiklik “Bu bilgisayarda” içinde saklanıyor.",
-  "{0}: {1}": "{0}: {1}"
+  "{0}: {1}": "{0}: {1}",
+  "Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "{0} için parola ({2} üzerinde {1}). Gmail, Yahoo ve iCloud uygulama parolası gerektirir; Outlook.com ve Microsoft 365 ise Mail Labs'in henüz desteklemediği Microsoft oturum açmasını gerektirir.",
+  "The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "Sunucu kullanıcı adını veya parolayı kabul etmedi. Gmail, Yahoo ve iCloud uygulama parolası gerektirir; Outlook.com ve Microsoft 365 ise Mail Labs'in henüz desteklemediği Microsoft oturum açmasını gerektirir.",
+  "Start a Cron Labs job": "Cron Labs işi başlat",
+  "Cron Labs job": "Cron Labs işi",
+  "A job from Cron Labs, by its name": "Adına göre bir Cron Labs işi",
+  "Couldn't start the Cron Labs job {0}: {1}": "Cron Labs işi {0} başlatılamadı: {1}",
+  "The keyring didn't take the restored passwords: they last until Mail Labs closes.": "Anahtarlık geri yüklenen parolaları kaydetmedi: Mail Labs kapanana kadar geçerlidir.",
+  "The passwords of the restored backup couldn't be read ({0}).": "Geri yüklenen yedeğin parolaları okunamadı ({0})."
 }

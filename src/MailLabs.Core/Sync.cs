@@ -404,7 +404,7 @@ public static class Mailer
             await s.DisconnectAsync(true, ct);
             return null;
         }
-        catch (AuthenticationException) { return T("The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password."); }
+        catch (AuthenticationException) { return T("The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet."); }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or SslHandshakeException or ProtocolException or CommandException or OperationCanceledException or TimeoutException)
         { return e.Message; }
     }

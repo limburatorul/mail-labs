@@ -33,6 +33,8 @@ public partial class SettingsWindow : Window
         new(T("Mark as spam"), Act.Spam), new(T("Delete"), Act.Delete), new(T("Stop other filters"), Act.Stop),
     ];
     public List<Choice> FolderChoices { get; } = [];
+    /// <summary>Cron Labs' jobs by name; the action keeps the job's id (a name typed by hand is kept as typed).</summary>
+    public List<Choice> JobChoices { get; } = [.. Family.CronJobs().Select(j => new Choice(j.Name, j.Id))];
     public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(T(t.Name), t.Key))];
     /// <summary>Colour rules look at list rows, which also know their tags, unread and starred.</summary>
     public List<Choice> ColorFields { get; }
@@ -43,6 +45,7 @@ public partial class SettingsWindow : Window
         foreach (var f in Store.Folders().OrderBy(f => f.Account).ThenBy(f => f.Path))
             if (s.Accounts.FirstOrDefault(a => a.Id == f.Account) is { } a) FolderChoices.Add(new Choice($"{a.Title} › {f.Path}", $"{a.Id}|{f.Path}"));
         ColorFields = [.. Fields, new(T("Tag"), Field.Tags), new(T("Unread"), Field.Unread), new(T("Starred"), Field.Flagged)];
+        if (Family.OfferJobs(s)) Acts.Add(new(T("Start a Cron Labs job"), Act.CronJob));   // only with Cron Labs installed
         InitializeComponent();
         InitTools();
         InitDav();
@@ -322,6 +325,18 @@ public partial class SettingsWindow : Window
         if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => { ActList.Items.Refresh(); StepActs.Items.Refresh(); });
     }
 
+    // The job picker is a box one can also type in: it shows the job's name and keeps its id.
+    void JobPick_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: RuleAction a } box) box.Text = JobChoices.FirstOrDefault(c => (string)c.Value == a.Value)?.Text ?? a.Value;
+    }
+
+    void JobPick_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: RuleAction { Kind: Act.CronJob } a, IsLoaded: true } box)
+            a.Value = JobChoices.FirstOrDefault(c => c.Text == box.Text)?.Value as string ?? box.Text.Trim();
+    }
+
     void CondField_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => { CondList.Items.Refresh(); ColorConds.Items.Refresh(); });
@@ -459,12 +474,12 @@ public partial class SettingsWindow : Window
         s.ScreenerOn = ScreenerOn.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment or Field.Unread or Field.Flagged));
-        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
+        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         s.MessageTemplates.RemoveAll(t => t.Subject.Trim().Length == 0 && t.Body.Trim().Length == 0 && t.To.Length == 0 && t.Attachments.Count == 0);
         if (UndoSeconds.SelectedValue is int u) s.UndoSeconds = u;
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
-        foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0); }
+        foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0); }
         s.Save();
     }
 }

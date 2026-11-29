@@ -272,7 +272,6 @@
   "Opens mailto: links (on web pages, in other apps) in Mail Labs.": "mailto: リンク (Web ページやほかのアプリ内) を Mail Labs で開きます。",
   "Outgoing": "送信",
   "Password": "パスワード",
-  "Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.": "{0} のパスワード ({2} の {1})。Gmail、Outlook.com、iCloud、Yahoo ではアプリ パスワードが必要です。",
   "Password needed": "パスワードが必要です",
   "Password or app password": "パスワードまたはアプリ パスワード",
   "People": "ユーザー",
@@ -377,7 +376,6 @@
   "That email address doesn't look right.": "メール アドレスが正しくないようです。",
   "The download doesn't match the checksum published for it.": "ダウンロードしたファイルが、公開されているチェックサムと一致しません。",
   "The download is {0:N0} bytes, expected {1:N0}.": "ダウンロードしたファイルは {0:N0} バイトですが、正しくは {1:N0} バイトです。",
-  "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password.": "サーバーがユーザー名またはパスワードを受け付けませんでした。Gmail、Outlook.com、iCloud ではアプリ パスワードが必要です。",
   "The update didn't install: {0}": "更新をインストールできませんでした: {0}",
   "Theme": "テーマ",
   "Then": "アクション",
@@ -736,5 +734,13 @@
   "{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.": "{0}: 項目がここでもサーバーでも変更されました。サーバー側の内容を表示し、こちらの内容は「このコンピューター上」に保存しました。",
   "{0}: the server didn't let an item be deleted ({1}), so it is back.": "{0}: サーバーで項目を削除できなかったため ({1})、元に戻しました。",
   "{0}: the server didn't take a change ({1}); it is kept in On this computer.": "{0}: サーバーが変更を受け付けなかったため ({1})、「このコンピューター上」に保存しました。",
-  "{0}: {1}": "{0}: {1}"
+  "{0}: {1}": "{0}: {1}",
+  "Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "{0} のパスワード ({2} の {1})。Gmail、Yahoo、iCloud ではアプリ パスワードが必要です。Outlook.com と Microsoft 365 では Microsoft サインインが必要ですが、Mail Labs はまだ対応していません。",
+  "The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "サーバーがユーザー名またはパスワードを受け付けませんでした。Gmail、Yahoo、iCloud ではアプリ パスワードが必要です。Outlook.com と Microsoft 365 では Microsoft サインインが必要ですが、Mail Labs はまだ対応していません。",
+  "Start a Cron Labs job": "Cron Labs のジョブを開始",
+  "Cron Labs job": "Cron Labs のジョブ",
+  "A job from Cron Labs, by its name": "Cron Labs のジョブ (名前で指定)",
+  "Couldn't start the Cron Labs job {0}: {1}": "Cron Labs のジョブ {0} を開始できませんでした: {1}",
+  "The keyring didn't take the restored passwords: they last until Mail Labs closes.": "キーリングが復元されたパスワードを保存できませんでした。Mail Labs を閉じるまでは有効です。",
+  "The passwords of the restored backup couldn't be read ({0}).": "復元されたバックアップのパスワードを読み取れませんでした ({0})。"
 }

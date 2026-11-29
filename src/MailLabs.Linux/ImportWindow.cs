@@ -151,7 +151,7 @@ public sealed class ImportWindow : Window
         s.Save();
         foreach (var a in added.Where(a => a.Kind != "local" && a.Secret is null))
         {
-            var pw = await Dialogs.Input(this, T("Password"), T("Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.", a.Title, a.User, a.InHost), password: true);
+            var pw = await Dialogs.Input(this, T("Password"), T("Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.", a.Title, a.User, a.InHost), password: true);
             if (string.IsNullOrEmpty(pw)) continue;
             a.Password = pw;
             s.Save();

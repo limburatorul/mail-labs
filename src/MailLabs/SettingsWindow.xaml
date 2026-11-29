@@ -86,12 +86,15 @@
                 <ComboBox ItemsSource="{Binding Acts, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Kind}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="ActKind_SelectionChanged" />
                 <ComboBox x:Name="FolderPick" Grid.Column="2" ItemsSource="{Binding FolderChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
                 <ComboBox x:Name="TagPick" Grid.Column="2" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                <ComboBox x:Name="JobPick" Grid.Column="2" ItemsSource="{Binding JobChoices, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Text" IsEditable="True" Visibility="Collapsed"
+                          Loaded="JobPick_Loaded" TextBoxBase.TextChanged="JobPick_TextChanged" ToolTip="{local:T 'A job from Cron Labs, by its name'}" AutomationProperties.Name="{local:T 'Cron Labs job'}" />
                 <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveAct_Click" ToolTip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" />
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="Move"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Copy"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="Tag"><Setter TargetName="TagPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="CronJob"><Setter TargetName="JobPick" Property="Visibility" Value="Visible" /></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 

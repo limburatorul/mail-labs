@@ -272,7 +272,6 @@
   "Opens mailto: links (on web pages, in other apps) in Mail Labs.": "在 Mail Labs 中開啟 mailto: 連結（網頁或其他應用程式中的連結）。",
   "Outgoing": "外寄郵件",
   "Password": "密碼",
-  "Password for {0} ({1} on {2}). Gmail, Outlook.com, iCloud and Yahoo need an app password.": "{0} 的密碼（{2} 上的 {1}）。Gmail、Outlook.com、iCloud 和 Yahoo 需要使用應用程式密碼。",
   "Password needed": "需要密碼",
   "Password or app password": "密碼或應用程式密碼",
   "People": "個人郵件",
@@ -377,7 +376,6 @@
   "That email address doesn't look right.": "該電子郵件地址似乎不正確。",
   "The download doesn't match the checksum published for it.": "下載的檔案與公布的總和檢查碼不符。",
   "The download is {0:N0} bytes, expected {1:N0}.": "下載的檔案為 {0:N0} 位元組，應為 {1:N0} 位元組。",
-  "The server didn't accept the user name or password. Gmail, Outlook.com and iCloud need an app password.": "伺服器不接受此使用者名稱或密碼。Gmail、Outlook.com 和 iCloud 需要使用應用程式密碼。",
   "The update didn't install: {0}": "更新未安裝：{0}",
   "Theme": "佈景主題",
   "Then": "然後執行",
@@ -736,5 +734,13 @@
   "{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.": "{0}：某個項目在本機和伺服器上都有變更；目前顯示伺服器上的版本，你的版本保存在「在這台電腦上」中。",
   "{0}: the server didn't let an item be deleted ({1}), so it is back.": "{0}：伺服器不允許刪除某個項目（{1}），因此已將它復原。",
   "{0}: the server didn't take a change ({1}); it is kept in On this computer.": "{0}：伺服器未接受某項變更（{1}）；該變更已保存在「在這台電腦上」中。",
-  "{0}: {1}": "{0}：{1}"
+  "{0}: {1}": "{0}：{1}",
+  "Password for {0} ({1} on {2}). Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "{0} 的密碼（{2} 上的 {1}）。Gmail、Yahoo 和 iCloud 需要使用應用程式密碼；Outlook.com 和 Microsoft 365 需要 Microsoft 登入，Mail Labs 尚未支援。",
+  "The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet.": "伺服器不接受此使用者名稱或密碼。Gmail、Yahoo 和 iCloud 需要使用應用程式密碼；Outlook.com 和 Microsoft 365 需要 Microsoft 登入，Mail Labs 尚未支援。",
+  "Start a Cron Labs job": "啟動 Cron Labs 工作",
+  "Cron Labs job": "Cron Labs 工作",
+  "A job from Cron Labs, by its name": "Cron Labs 中的工作（依名稱）",
+  "Couldn't start the Cron Labs job {0}: {1}": "無法啟動 Cron Labs 工作 {0}：{1}",
+  "The keyring didn't take the restored passwords: they last until Mail Labs closes.": "金鑰圈未儲存已還原的密碼：這些密碼在 Mail Labs 關閉前有效。",
+  "The passwords of the restored backup couldn't be read ({0}).": "無法讀取已還原備份中的密碼（{0}）。"
 }

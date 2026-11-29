@@ -49,7 +49,8 @@ public static partial class Automation
     public static readonly string MutexName = OperatingSystem.IsWindows() ? @"Local\MailLabs.Single" + Suffix : @"Global\mail-labs-" + Environment.UserName + Suffix;
     /// <summary>"Show your window": an event on Windows, a pipe on Linux.</summary>
     public static readonly string ShowName = OperatingSystem.IsWindows() ? @"Local\MailLabs.Show" + Suffix : "mail-labs-show-" + Environment.UserName + Suffix;
-    public static readonly string PipeName = "mail-labs-do-" + Environment.UserName + Suffix;
+    /// <summary>The check program gives its own pipe another name, so it can never be the real app's.</summary>
+    internal static string PipeName = "mail-labs-do-" + Environment.UserName + Suffix;
 
     /// <summary>Whether a Mail Labs of this user (on this data folder) is running or starting: its mutex is taken.</summary>
     public static bool Running()
@@ -204,18 +205,7 @@ public static partial class Automation
         catch (Fail f) { return new(2, "", f.Message); }
 
         if (!running) StartInTray();
-        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        try { await pipe.ConnectAsync(30_000); }
-        catch (TimeoutException) { return new(2, "", running ? "Mail Labs is running but doesn't answer." : "Mail Labs couldn't start."); }
-
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(a.Timeout + 5));   // the app gives up at the timeout and says so; this is for an app that hangs
-        Result r;
-        try
-        {
-            await WriteLine(pipe, JsonSerializer.Serialize(new Request(args, cwd)), limit.Token);
-            r = JsonSerializer.Deserialize<Result>(await ReadLine(pipe, limit.Token)) ?? new(2, "", "Mail Labs gave no answer.");
-        }
-        catch (OperationCanceledException) { return new(2, "", $"Timed out after {a.Timeout} s."); }
+        var r = await Ask(args, cwd, a.Timeout, running ? "Mail Labs is running but doesn't answer." : "Mail Labs couldn't start.");
         if (a.Command != "quit" || r.Code != 0) return r;
 
         // quit: done once the process is gone, so the caller can copy the data folder.
@@ -226,6 +216,22 @@ public static partial class Automation
         }
         catch (ArgumentException) { }   // already gone
         return new(0, "Mail Labs closed.");
+    }
+
+    /// <summary>One command to the running app over its pipe, waiting up to 30 s for the pipe to be there (the app may be starting).</summary>
+    internal static async Task<Result> Ask(string[] args, string cwd, int timeout, string noAnswer)
+    {
+        using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        try { await pipe.ConnectAsync(30_000); }
+        catch (TimeoutException) { return new(2, "", noAnswer); }
+
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(timeout + 5));   // the app gives up at the timeout and says so; this is for an app that hangs
+        try
+        {
+            await WriteLine(pipe, JsonSerializer.Serialize(new Request(args, cwd)), limit.Token);
+            return JsonSerializer.Deserialize<Result>(await ReadLine(pipe, limit.Token)) ?? new(2, "", "Mail Labs gave no answer.");
+        }
+        catch (OperationCanceledException) { return new(2, "", $"Timed out after {timeout} s."); }
     }
 
     /// <summary>
@@ -505,7 +511,11 @@ public static partial class Automation
     /// <summary>The file name --name asks for: {date} {from} {subject} {name}; the file's own extension is kept when the pattern leaves {name} out.</summary>
     internal static string AttachmentName(string pattern, Msg m, string original)
     {
-        original = Files.Safe(original);
+        // The file's own name: its last part only, nothing a folder could start with, short enough to leave room, its extension kept.
+        original = NamePart(original[(original.LastIndexOfAny(['/', '\\']) + 1)..]).Trim(' ', '.');
+        var ext = Path.GetExtension(original) is { Length: <= 16 } x1 ? x1 : "";
+        var stem = original[..(original.Length - ext.Length)];
+        original = stem.Length == 0 ? "attachment" + ext : (stem.Length > 100 ? stem[..100] : stem) + ext;
         var name = Placeholder().Replace(pattern, x => x.Groups[1].Value switch
         {
             "date" => m.Date.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -513,7 +523,6 @@ public static partial class Automation
             "subject" => NamePart(m.Subject),
             _ => original,
         });
-        var ext = Path.GetExtension(original);
         if (!pattern.Contains("{name}") && !name.EndsWith(ext, ic)) name += ext;
         var safe = Files.Safe(name);   // drops any folder the pattern itself named
         return safe.EndsWith(ext, ic) ? safe : Path.GetFileNameWithoutExtension(safe) + ext;   // cut for length: the extension stays
