@@ -6,10 +6,15 @@ namespace MailLabs;
 /// <summary>Writing attachments to disk safely.</summary>
 public static class Files
 {
+    static readonly char[] Unsafe = ['<', '>', ':', '"', '/', '\\', '|', '?', '*', .. Enumerable.Range(0, 32).Select(i => (char)i)];
+
     public static string Safe(string name)
     {
-        name = Path.GetFileName(name.Replace(':', '_'));   // keeps only the last part of "..\..\x" or "C:\x"
-        foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+        // The same rules on every system, Windows' (the strictest), so a file saved on Linux also copies to a USB stick or a
+        // Windows share: only the last part of "..\..\x", "../x" or "C:\x", and none of < > : " / \ | ? * or control characters.
+        name = name.Replace(':', '_');
+        name = name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
+        foreach (var c in Unsafe) name = name.Replace(c, '_');
         name = name.Trim(' ', '.');
         return name.Length == 0 ? "attachment" : name.Length > 120 ? name[..120] : name;
     }
