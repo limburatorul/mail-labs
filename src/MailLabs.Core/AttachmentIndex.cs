@@ -40,10 +40,12 @@ public static class AttachmentIndex
     /// </summary>
     internal static IEnumerable<Found> PartsOf(MimeMessage m)
     {
+        if (Encrypted(m)) yield break;   // its files are inside the ciphertext: none until it's opened
         int i = -1;
         foreach (var e in m.BodyParts)
         {
             i++;
+            if (CryptoPart(e)) continue;
             if (e is MessagePart mp)
             {
                 yield return new(i, (mp.Message?.Subject is { Length: > 0 } s ? s : "message") + ".eml", "message/rfc822", 0, "", false, AttachmentKind.Other);
@@ -61,6 +63,17 @@ public static class AttachmentIndex
             yield return new(i, name, mime, size, cid ? p.ContentId!.Trim('<', '>') : "", inline, KindOf(name, mime));
         }
     }
+
+    /// <summary>The whole message is PGP/MIME or S/MIME encrypted.</summary>
+    public static bool Encrypted(MimeMessage m) => m.Body?.ContentType is { } t
+        && (t.IsMimeType("multipart", "encrypted") || t.IsMimeType("application", "pkcs7-mime") || t.IsMimeType("application", "x-pkcs7-mime"));
+
+    /// <summary>A signature or the PGP/MIME control part: belongs to the signing or encryption, not a file the sender attached.</summary>
+    public static bool CryptoPart(MimeEntity e) => e.ContentType.MimeType.ToLowerInvariant() is "application/pgp-signature" or "application/pgp-encrypted"
+        or "application/pkcs7-signature" or "application/x-pkcs7-signature";
+
+    /// <summary>Files the sender attached, as the list's paperclip means it.</summary>
+    public static bool HasFiles(MimeMessage m) => !Encrypted(m) && m.Attachments.Any(a => !CryptoPart(a));
 
     /// <summary>The part an AttachmentRow points at, in the loaded message.</summary>
     public static MimeEntity? Part(MimeMessage m, int part) => m.BodyParts.ElementAtOrDefault(part);

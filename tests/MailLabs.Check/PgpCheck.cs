@@ -159,5 +159,16 @@ static class PgpCheck
         {
             try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
         }
+
+        // Signatures and the encrypted body are not files: no paperclip, nothing in the Attachments list.
+        var signedOnly = new MimeKit.MimeMessage();
+        signedOnly.From.Add(MimeKit.MailboxAddress.Parse("a@x.example"));
+        var mixed = new MimeKit.Multipart("signed") { new MimeKit.TextPart("plain") { Text = "hi" } };
+        mixed.Add(new MimeKit.MimePart("application", "pgp-signature") { FileName = "signature.asc", Content = new MimeKit.MimeContent(new MemoryStream(new byte[] { 1, 2 })) });
+        signedOnly.Body = mixed;
+        var encOnly = new MimeKit.MimeMessage();
+        encOnly.Body = new MimeKit.Multipart("encrypted") { new MimeKit.MimePart("application", "pgp-encrypted"), new MimeKit.MimePart("application", "octet-stream") { FileName = "encrypted.asc", Content = new MimeKit.MimeContent(new MemoryStream(new byte[] { 1 })) } };
+        check(!AttachmentIndex.HasFiles(signedOnly) && !AttachmentIndex.HasFiles(encOnly) && !NewMsg.From(signedOnly, 1, MF.None, 10).Attach,
+              "pgp: signature.asc and encrypted.asc don't count as attachments");
     }
 }

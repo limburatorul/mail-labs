@@ -58,4 +58,23 @@ public static class Icons
     public static readonly string Code = "\uF2EF";   // code
     public static readonly string Save = "\uF67F";   // save
     public static readonly string Checkmark = "\uF294";   // checkmark
+    public static readonly string Note = "\uF56B";   // note
+    public static readonly string Mute = "\uF118";   // alert_off
+    public static readonly string Screener = "\uF5D6";   // person_question_mark
+    public static readonly string People = "\uF5A8";   // people
+    public static readonly string QuickStep = "\uE618";   // flash
+    public static readonly string Pdf = "\uF3AC";   // document_pdf
+    public static readonly string Document = "\uF378";   // document
+    public static readonly string Zip = "\uF435";   // folder_zip
+    public static readonly string PersonAdd = "\uF5C2";   // person_add
+    public static readonly string Template = "\uF5E9";   // mail_template
+    public static readonly string SavedSearch = char.ConvertFromUtf32(0xF038E);   // folder_search
+    public static readonly string Info = "\uF4A3";   // info
+    public static readonly string Warning = "\uF869";   // warning
+    public static readonly string Lock = "\uE78F";   // lock_closed
+    public static readonly string Key = "\uF4B6";   // key
+    public static readonly string Copy = "\uF32B";   // copy
+    public static readonly string Repeat = "\uF171";   // arrow_repeat_all
+    public static readonly string Sync = "\uF190";   // arrow_sync
+    public static readonly string Sign = "\uF6DC";   // signature
 }

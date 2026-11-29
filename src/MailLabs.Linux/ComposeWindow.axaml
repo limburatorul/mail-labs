@@ -7,6 +7,8 @@
   <Window.Styles>
     <Style Selector="TextBlock.field"><Setter Property="Width" Value="64" /><Setter Property="Foreground" Value="{DynamicResource Text2}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
     <Style Selector="Button.fmt"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /><Setter Property="FontSize" Value="15" /></Style>
+    <Style Selector="TextBlock.note"><Setter Property="Foreground" Value="{DynamicResource Text2}" /></Style>
+    <Style Selector="TextBlock.note.warn"><Setter Property="Foreground" Value="{DynamicResource Amber}" /></Style>
   </Window.Styles>
   <Border Classes="card" Margin="12" Padding="0" ClipToBounds="True">
     <DockPanel>
@@ -40,11 +42,10 @@
       </DockPanel>
 
       <StackPanel DockPanel.Dock="Top" Margin="18,14,18,0">
-        <DockPanel Margin="0,0,0,8">
+        <!-- Shown when there is more than one address to send from (accounts and their identities). -->
+        <DockPanel x:Name="FromRow" Margin="0,0,0,8">
           <TextBlock Text="{local:T 'From'}" Classes="field" />
-          <ComboBox x:Name="From" HorizontalAlignment="Stretch">
-            <ComboBox.ItemTemplate><DataTemplate x:DataType="local:Account"><TextBlock Text="{Binding Email}" /></DataTemplate></ComboBox.ItemTemplate>
-          </ComboBox>
+          <ComboBox x:Name="From" HorizontalAlignment="Stretch" SelectionChanged="From_SelectionChanged" />
         </DockPanel>
         <DockPanel Margin="0,0,0,8">
           <TextBlock Text="{local:T 'To'}" Classes="field" />
@@ -52,15 +53,25 @@
             <Button Classes="pill" Content="{local:T 'Cc'}" Padding="10,3" Click="CcToggle_Click" />
             <Button Classes="pill" Content="{local:T 'Bcc'}" Padding="10,3" Click="BccToggle_Click" />
           </StackPanel>
-          <TextBox x:Name="To" TextChanged="Address_TextChanged" />
+          <TextBox x:Name="To" TextChanged="Address_TextChanged" LostFocus="Address_LostFocus" />
         </DockPanel>
         <DockPanel x:Name="CcRow" Margin="0,0,0,8" IsVisible="False">
           <TextBlock Text="{local:T 'Cc'}" Classes="field" />
-          <TextBox x:Name="Cc" TextChanged="Address_TextChanged" />
+          <TextBox x:Name="Cc" TextChanged="Address_TextChanged" LostFocus="Address_LostFocus" />
         </DockPanel>
         <DockPanel x:Name="BccRow" Margin="0,0,0,8" IsVisible="False">
           <TextBlock Text="{local:T 'Bcc'}" Classes="field" />
-          <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" />
+          <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" LostFocus="Address_LostFocus" />
+        </DockPanel>
+        <!-- Before sending: a recipient whose domain imitates a known one, or a mix of inside and outside addresses. -->
+        <DockPanel x:Name="RecipientNote" Margin="64,-2,0,8" IsVisible="False">
+          <TextBlock x:Name="RecipientIcon" Classes="icon note" FontSize="13" Text="{x:Static local:Icons.Info}" Margin="0,1,6,0" VerticalAlignment="Top" />
+          <TextBlock x:Name="RecipientText" Classes="hint note" />
+        </DockPanel>
+        <!-- Encrypt is on and someone has no key: they couldn't read it. -->
+        <DockPanel x:Name="KeyNote" Margin="64,-2,0,8" IsVisible="False">
+          <TextBlock Classes="icon note warn" FontSize="13" Text="{x:Static local:Icons.Warning}" Margin="0,1,6,0" VerticalAlignment="Top" />
+          <TextBlock x:Name="KeyNoteText" Classes="hint note warn" />
         </DockPanel>
         <DockPanel Margin="0,0,0,10">
           <TextBlock Text="{local:T 'Subject'}" Classes="field" />
@@ -94,7 +105,25 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+        <DockPanel Margin="-4,0,0,6">
+        <!-- OpenPGP: sign, encrypt, and your public key as an attachment. -->
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="AttachKeyButton" Classes="icon fmt" Margin="0,0,6,0" Content="{x:Static local:Icons.Key}" Click="AttachKey_Click"
+                  ToolTip.Tip="{local:T 'Attach my public key'}" AutomationProperties.Name="{local:T 'Attach my public key'}" ToolTip.ShowOnDisabled="True" />
+          <ToggleButton x:Name="SignToggle" Classes="chip" ToolTip.ShowOnDisabled="True" IsCheckedChanged="Pgp_Changed">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="13" Text="{x:Static local:Icons.Sign}" />
+              <TextBlock Text="{local:T 'Sign'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton x:Name="EncryptToggle" Classes="chip" Margin="0" IsCheckedChanged="Pgp_Changed" Click="Encrypt_Click" ToolTip.Tip="{local:T 'Encrypt: only the recipients can read it'}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <TextBlock Classes="icon" FontSize="13" Text="{x:Static local:Icons.Lock}" />
+              <TextBlock Text="{local:T 'Encrypt'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
           <Button Classes="icon fmt" Content="{x:Static local:Icons.Bold}" ToolTip.Tip="{local:T 'Bold (Ctrl+B)'}" Tag="bold" Click="Format_Click" />
           <Button Classes="icon fmt" Content="{x:Static local:Icons.Italic}" ToolTip.Tip="{local:T 'Italic (Ctrl+I)'}" Tag="italic" Click="Format_Click" />
           <Button Classes="icon fmt" Content="{x:Static local:Icons.Underline}" ToolTip.Tip="{local:T 'Underline (Ctrl+U)'}" Tag="underline" Click="Format_Click" />
@@ -111,7 +140,9 @@
           <Button Classes="icon fmt" Content="{x:Static local:Icons.ClearFormat}" ToolTip.Tip="{local:T 'Clear formatting'}" Tag="removeFormat" Click="Format_Click" />
           <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
           <Button x:Name="TemplatesButton" Classes="icon fmt" Content="{x:Static local:Icons.QuickText}" ToolTip.Tip="{local:T 'Insert quick text'}" Click="Templates_Click" />
+          <Button x:Name="MessageTemplatesButton" Classes="icon fmt" Content="{x:Static local:Icons.Template}" ToolTip.Tip="{local:T 'Templates'}" AutomationProperties.Name="{local:T 'Templates'}" Click="MessageTemplates_Click" />
         </StackPanel>
+        </DockPanel>
       </StackPanel>
       <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">
         <NativeWebView x:Name="Editor" />

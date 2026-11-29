@@ -23,13 +23,15 @@ public partial class ComposeWindow : Window
     readonly List<FileItem> files = [];
     readonly string messageId = MimeUtils.GenerateMessageId();
     string body = "", initialHtml = "";
-    bool sent, changed, closingAsked;
+    bool sent, changed, closingAsked, filling, encryptTouched;
     int watchDays;
     TextBox? suggestFor;
+    List<MailboxAddress> missingKeys = [];
 
     public ComposeWindow() : this(App.S, new Account(), ComposeMode.New, null, null, null) { }
 
-    public ComposeWindow(Settings settings, Account account, ComposeMode mode, Msg? orig, MimeMessage? om, string? to, MF? answerFlag = null)
+    /// <param name="encrypted">Answering a message that came encrypted: Encrypt starts on.</param>
+    public ComposeWindow(Settings settings, Account account, ComposeMode mode, Msg? orig, MimeMessage? om, string? to, MF? answerFlag = null, MessageTemplate? template = null, bool encrypted = false)
     {
         s = settings;
         this.mode = mode;
@@ -38,11 +40,25 @@ public partial class ComposeWindow : Window
         this.answerFlag = answerFlag ?? (orig is null ? MF.None : mode is ComposeMode.Reply or ComposeMode.ReplyAll ? MF.Answered : mode == ComposeMode.Forward ? MF.Forwarded : MF.None);
         InitializeComponent();
         Watch0.Header = "✓ " + T("Off");
-        var senders = s.Accounts.Where(a => a.Kind != "local").ToList();
-        From.ItemsSource = senders;
-        From.SelectedItem = senders.FirstOrDefault(a => a.Id == account.Id) ?? senders.FirstOrDefault();
+        // Every address the accounts send from; the one the message was written to when answering it.
+        var identities = s.Accounts.Where(a => a.Kind != "local").SelectMany(a => a.Identities).ToList();
+        var wanted = om is null ? account.Identities[0]
+            : mode is ComposeMode.Reply or ComposeMode.ReplyAll or ComposeMode.Forward ? Identity.ForReply(s.Accounts, account, om)
+            : account.Identities.FirstOrDefault(i => om.From.Mailboxes.Any(f => f.Address.Equals(i.Email, StringComparison.OrdinalIgnoreCase))) ?? account.Identities[0];
+        filling = true;
+        From.ItemsSource = identities;
+        From.SelectedItem = identities.FirstOrDefault(i => i.Account == wanted.Account && i.Email.Equals(wanted.Email, StringComparison.OrdinalIgnoreCase))
+            ?? identities.FirstOrDefault(i => i.Account.Id == account.Id) ?? identities.FirstOrDefault();
+        FromRow.IsVisible = identities.Count > 1;
+        filling = false;
         if (to is not null) To.Text = to;
-        Fill((From.SelectedItem as Account)?.Email ?? "");
+        Fill();
+        var (sign, encrypt) = mode == ComposeMode.Draft && om is not null ? Pgp.Requested(om) : (false, encrypted);
+        UpdatePgp();
+        SignToggle.IsChecked = sign && SignToggle.IsEnabled;
+        EncryptToggle.IsChecked = encrypt;
+        encryptTouched = mode == ComposeMode.Draft || encrypted;   // the request the message already had stands
+        Opened += async (_, _) => await CheckKeys();
         changed = false;
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         Closing += Window_Closing;
@@ -51,6 +67,7 @@ public partial class ComposeWindow : Window
         Editor.NavigationCompleted += async (_, _) =>
         {
             initialHtml = await BodyHtml();   // the editor's own spelling of the starting text, to tell later whether anything was typed
+            if (template is not null) { await ApplyTemplate(template, atStart: true); template = null; }
             if ((To.Text ?? "").Length > 0 && mode != ComposeMode.Forward) { Editor.Focus(); await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);"); }
             else To.Focus();
         };
@@ -59,11 +76,14 @@ public partial class ComposeWindow : Window
             new Uri("https://mail.local/compose"));
     }
 
-    void Fill(string me)
+    static string SignatureBlock(Identity? id) => id is { Signature.Length: > 0 } ? "<br><br><div class=\"sig\">-- <br>" + id.Signature + "</div>" : "";
+
+    void Fill()
     {
-        var sig = From.SelectedItem is Account { Signature.Length: > 0 } a ? "<br><br><div class=\"sig\">-- <br>" + a.Signature + "</div>" : "";
+        var sig = SignatureBlock(Identity);
         if (om is null) { body = "<br>" + sig; return; }
-        bool Me(MailboxAddress x) => x.Address.Equals(me, StringComparison.OrdinalIgnoreCase);
+        var me = Account;
+        bool Me(MailboxAddress x) => me?.Owns(x.Address) == true;   // the account's own address and its aliases
         var subject = om.Subject ?? "";
         switch (mode)
         {
@@ -81,7 +101,7 @@ public partial class ComposeWindow : Window
                 break;
             case ComposeMode.Forward:
                 Subject.Text = Regex.IsMatch(subject, @"^\s*fwd?\s*:", RegexOptions.IgnoreCase) ? subject : "Fwd: " + subject;
-                foreach (var part in om.Attachments) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
+                foreach (var part in om.Attachments.Where(a => !AttachmentIndex.CryptoPart(a))) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
                 body = "<br>" + sig + "<br><div>" + Html.Encode(T("---------- Forwarded message ----------")) + "<br>" +
                        Html.Encode(T("From: {0}", om.From.ToString())) + "<br>" + Html.Encode(T("Date: {0:f}", om.Date.ToLocalTime())) + "<br>" +
                        Html.Encode(T("Subject: {0}", subject)) + "<br>" + Html.Encode(T("To: {0}", om.To.ToString())) + "</div><br>" +
@@ -89,7 +109,7 @@ public partial class ComposeWindow : Window
                 break;
             case ComposeMode.Draft:
                 To.Text = om.To.ToString(); Cc.Text = om.Cc.ToString(); Bcc.Text = om.Bcc.ToString(); Subject.Text = subject;
-                foreach (var part in om.Attachments) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
+                foreach (var part in om.Attachments.Where(a => !AttachmentIndex.CryptoPart(a))) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
                 body = Html.WithDataImages(om, Html.Quotable(om));
                 break;
         }
@@ -98,7 +118,71 @@ public partial class ComposeWindow : Window
         FileList.ItemsSource = files.ToList();
     }
 
-    Account? Account => From.SelectedItem as Account;
+    Identity? Identity => From.SelectedItem as Identity;
+    /// <summary>The account that sends it: the outbox, Sent and Drafts are its.</summary>
+    Account? Account => Identity?.Account;
+
+    // ---------- the address it goes out from ----------
+
+    async void From_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (filling || !IsLoaded) return;
+        // the old signature gives way to the new one, wherever it is in the text
+        var sig = Identity is { Signature.Length: > 0 } id ? "-- <br>" + id.Signature : "";
+        await Editor.InvokeScript("(function(){var e=document.getElementById('ed'),d=e.querySelector('.sig'),h=" + JsonSerializer.Serialize(sig) + ";" +
+            "if(d){if(h)d.innerHTML=h;else d.remove();}else if(h){var n=document.createElement('div');n.className='sig';n.innerHTML=h;" +
+            "var b=document.createElement('br');e.insertBefore(n,e.childNodes[1]||null);e.insertBefore(document.createElement('br'),n);e.insertBefore(b,n);}})()");
+        changed = true;
+        UpdatePgp();
+        await CheckKeys();
+    }
+
+    // ---------- OpenPGP: sign, encrypt, attach the public key ----------
+
+    /// <summary>Your own key for the address chosen in From, or null.</summary>
+    PgpKey? OwnKey() => Identity is not { } id ? null : Pgp.Shared.Keys().FirstOrDefault(k => k.IsOwn && !k.Revoked && !k.Expired && k.UserIds.Any(u =>
+        (MailboxAddress.TryParse(u, out var mb) ? mb.Address : u).Equals(id.Email, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Sign and Attach my public key need a key of yours for the From address.</summary>
+    void UpdatePgp()
+    {
+        bool own = Identity is { } id && Pgp.Shared.HasOwnKey(id.Email);
+        SignToggle.IsEnabled = AttachKeyButton.IsEnabled = own;
+        if (!own) SignToggle.IsChecked = false;
+        var why = Identity is { } i && !own ? T("There is no OpenPGP key of yours for {0}, so the message can't be signed.", i.Email) : null;
+        ToolTip.SetTip(SignToggle, why ?? T("Sign: people with your public key can check it is from you and unchanged"));
+        ToolTip.SetTip(AttachKeyButton, why ?? T("Attach my public key"));
+    }
+
+    void Pgp_Changed(object? sender, RoutedEventArgs e) { if (IsLoaded) { changed = true; _ = CheckKeys(); } }
+    void Encrypt_Click(object? sender, RoutedEventArgs e) => encryptTouched = true;
+
+    List<MailboxAddress> Recipients() =>
+        [.. new[] { To, Cc, Bcc }.SelectMany(b => InternetAddressList.TryParse((b.Text ?? "").Trim().TrimEnd(',', ';').Replace(';', ','), out var l) ? l.Mailboxes : [])];
+
+    /// <summary>
+    /// With Encrypt on, who has no key (the sender too, so Sent stays readable): said under the addresses. Encrypt turns
+    /// itself on when everyone asked for it (Autocrypt's mutual), until it is switched by hand.
+    /// </summary>
+    async Task CheckKeys()
+    {
+        var people = Recipients();
+        if (!encryptTouched && people.Count > 0 && await Task.Run(() => Pgp.Shared.AllMutual(people))) EncryptToggle.IsChecked = true;
+        if (EncryptToggle.IsChecked == true && Identity is { } id) people.Add(new MailboxAddress(id.Name, id.Email));
+        missingKeys = EncryptToggle.IsChecked == true && people.Count > 0 ? await Task.Run(() => Pgp.Shared.MissingKeys(people)) : [];
+        KeyNote.IsVisible = missingKeys.Count > 0;
+        KeyNoteText.Text = T("No OpenPGP key for {0}. They won't be able to read it.", string.Join(", ", missingKeys.Select(m => m.Address)));
+    }
+
+    void AttachKey_Click(object? sender, RoutedEventArgs e)
+    {
+        if (OwnKey() is not { } key) return;
+        var part = Pgp.Shared.KeyAttachment(key.Fingerprint);
+        if (files.Any(f => f.Part is MimePart p && p.FileName == part.FileName)) return;
+        files.Add(new FileItem(part.FileName ?? "OpenPGP.asc", null, part));
+        FileList.ItemsSource = files.ToList();
+        changed = true;
+    }
 
     async Task<string> BodyHtml()
     {
@@ -113,9 +197,10 @@ public partial class ComposeWindow : Window
 
     async Task<MimeMessage?> Build(bool forSending)
     {
-        if (Account is not { } a) { Status.Text = T("Add an account first."); return null; }
+        if (Identity is not { } identity) { Status.Text = T("Add an account first."); return null; }
         var m = new MimeMessage { Subject = (Subject.Text ?? "").Trim(), MessageId = messageId, Date = DateTimeOffset.Now };
-        m.From.Add(new MailboxAddress(a.DisplayName, a.Email));
+        identity.ApplyTo(m);
+        Pgp.SetRequest(m, SignToggle.IsChecked == true, EncryptToggle.IsChecked == true);
         foreach (var (box, list) in new[] { (To, m.To), (Cc, m.Cc), (Bcc, m.Bcc) })
         {
             var text = (box.Text ?? "").Trim().TrimEnd(',', ';');
@@ -166,7 +251,19 @@ public partial class ComposeWindow : Window
     async Task Send(DateTime at)
     {
         if (await Build(forSending: true) is not { } m || Account is not { } a) return;
+        var risky = (await CheckRecipients()).Where(w => w.Level >= Safety.Level.Warning).ToList();
+        if (risky.Count > 0 && await Dialogs.Ask(this, T("Check the recipients") + "\n\n" + string.Join("\n", risky.Select(w => w.Text)), [T("Send anyway"), T("Cancel")]) != 0) return;
         if (string.IsNullOrEmpty(m.Subject) && !await Dialogs.Confirm(this, T("Send without a subject?"), T("Send"))) return;
+        if (EncryptToggle.IsChecked == true)
+        {
+            // the outbox would refuse it later: ask now
+            await CheckKeys();
+            if (missingKeys.Count > 0)
+            {
+                if (!await Dialogs.Confirm(this, KeyNoteText.Text ?? "", T("Send unencrypted"))) return;
+                Pgp.SetRequest(m, SignToggle.IsChecked == true, false);
+            }
+        }
         var id = Outbox.Queue(a, m, at, orig, answerFlag, watchDays);
         sent = true;
         RemoveOldDrafts();
@@ -215,6 +312,92 @@ public partial class ComposeWindow : Window
         manage.Click += async (_, _) => await new SettingsWindow(s, tab: "Quick text").ShowDialog(this);
         items.Add(manage);
         new MenuFlyout { ItemsSource = items, Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft }.ShowAt(TemplatesButton);
+    }
+
+    // ---------- message templates ----------
+
+    void MessageTemplates_Click(object? sender, RoutedEventArgs e)
+    {
+        var items = new List<Control>();
+        foreach (var t in s.MessageTemplates)
+        {
+            var item = new MenuItem { Header = t.Name };
+            item.Click += async (_, _) => await ApplyTemplate(t, atStart: false);
+            items.Add(item);
+        }
+        if (items.Count > 0) items.Add(new Separator());
+        var save = new MenuItem { Header = T("Save as template") };
+        save.Click += async (_, _) => await SaveAsTemplate();
+        items.Add(save);
+        var manage = new MenuItem { Header = T("Manage templates…") };
+        manage.Click += async (_, _) => await new SettingsWindow(s, tab: "Templates").ShowDialog(this);
+        items.Add(manage);
+        new MenuFlyout { ItemsSource = items, Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft }.ShowAt(MessageTemplatesButton);
+    }
+
+    /// <summary>
+    /// A template into this message: its recipients when none are written yet, its subject when there is none,
+    /// its text at the cursor (or at the top, for a new message), its files; placeholders filled for the first recipient.
+    /// </summary>
+    async Task ApplyTemplate(MessageTemplate t, bool atStart)
+    {
+        if ((To.Text ?? "").Trim().Length == 0)
+        {
+            To.Text = t.To; Cc.Text = t.Cc; Bcc.Text = t.Bcc;
+            CcRow.IsVisible = Cc.Text.Length > 0;
+            BccRow.IsVisible = Bcc.Text.Length > 0;
+        }
+        var first = InternetAddressList.TryParse((To.Text ?? "").Replace(';', ','), out var list) ? list.Mailboxes.FirstOrDefault()?.ToString() : null;
+        var x = t.Expand(first, Identity?.Name ?? "", Identity?.Email ?? "");
+        if ((Subject.Text ?? "").Trim().Length == 0) Subject.Text = x.Subject;
+        var caret = atStart ? "var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);" : "";
+        Editor.Focus();
+        await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();" + caret + "document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(x.Body) + ")");
+        var gone = x.Attachments.Where(p => !File.Exists(p)).ToList();
+        AddFiles(x.Attachments.Where(File.Exists));
+        if (gone.Count > 0) Status.Text = T("These files are no longer there: {0}", string.Join(", ", gone.Select(Path.GetFileName)));
+        changed = true;
+    }
+
+    async Task SaveAsTemplate()
+    {
+        var name = await Dialogs.Input(this, T("Save as template"), T("Name"), (Subject.Text ?? "").Trim());
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var html = await BodyHtml();
+        int sig = html.IndexOf("<div class=\"sig\">", StringComparison.OrdinalIgnoreCase);   // the account's signature comes with each message, not with the template
+        if (sig >= 0) html = html[..sig];
+        s.MessageTemplates.Add(new MessageTemplate
+        {
+            Name = name, Subject = (Subject.Text ?? "").Trim(), To = (To.Text ?? "").Trim(), Cc = (Cc.Text ?? "").Trim(), Bcc = (Bcc.Text ?? "").Trim(),
+            Body = html, Attachments = [.. files.Where(f => f.Path is not null).Select(f => f.Path!)],
+        });
+        s.Save();
+        Status.Text = T("Saved.");
+    }
+
+    // ---------- recipients ----------
+
+    List<string> RecipientAddresses() =>
+        [.. new[] { To, Cc, Bcc }.SelectMany(b => InternetAddressList.TryParse((b.Text ?? "").Trim().TrimEnd(',', ';').Replace(';', ','), out var l) ? l.Mailboxes.Select(x => x.Address) : [])];
+
+    async Task<List<Safety.Warning>> CheckRecipients()
+    {
+        var list = RecipientAddresses();
+        var from = Identity?.Email;
+        return list.Count == 0 ? [] : await Task.Run(() => Safety.CheckRecipients(list, from));
+    }
+
+    async void Address_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        await CheckKeys();
+        var found = await CheckRecipients();
+        RecipientNote.IsVisible = found.Count > 0;
+        if (found.Count == 0) return;
+        bool warn = found.Any(w => w.Level >= Safety.Level.Warning);
+        RecipientIcon.Text = warn ? Icons.Warning : Icons.Info;
+        RecipientIcon.Classes.Set("warn", warn);
+        RecipientText.Classes.Set("warn", warn);
+        RecipientText.Text = string.Join("\n", found.Select(w => w.Text));
     }
 
     void RemoveOldDrafts()

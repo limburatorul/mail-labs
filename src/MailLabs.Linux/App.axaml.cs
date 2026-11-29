@@ -25,11 +25,23 @@ public partial class App : Application
             desktop.MainWindow = window;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             window.Show();
+            // Asked by the reader (UI thread) and the outbox timer (UI thread too): the dialog's owner is always the main window.
+            Pgp.Shared.AskPassphrase = (key, wrong) => Avalonia.Threading.Dispatcher.UIThread.CheckAccess()
+                ? AskPassphrase(window, key, wrong)
+                : Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => AskPassphrase(window, key, wrong));
             Mailer.Start(S);
+            DavSync.Start(S);
+            desktop.Exit += (_, _) => DavSync.Stop();
             if (Mailto is not null) window.OpenMailto(Mailto);
-            SetupTray(window, desktop);
-        }
+            SetupTray(window, desktop);        }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>A dialog needs a visible owner: a window closed to the tray comes back first.</summary>
+    static Task<string?> AskPassphrase(MainWindow window, string key, bool wrong)
+    {
+        if (!window.IsVisible) window.ShowFromTray();
+        return Dialogs.Passphrase(window, key, wrong);
     }
 
     void SetupTray(MainWindow window, IClassicDesktopStyleApplicationLifetime desktop)

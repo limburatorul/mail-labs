@@ -13,10 +13,13 @@
       <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal">
           <RadioButton x:Name="TabAccounts" Classes="segment" GroupName="Tabs" Content="{local:T 'Accounts'}" IsChecked="True" IsCheckedChanged="Tab_Changed" />
+          <RadioButton x:Name="TabDav" Classes="segment" GroupName="Tabs" Content="{local:T 'Calendar &amp; Contacts'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabFilters" Classes="segment" GroupName="Tabs" Content="{local:T 'Filters'}" IsCheckedChanged="Tab_Changed" />
+          <RadioButton x:Name="TabSenders" Classes="segment" GroupName="Tabs" Content="{local:T 'Senders'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabPrivacy" Classes="segment" GroupName="Tabs" Content="{local:T 'Privacy'}" IsCheckedChanged="Tab_Changed" />
+          <RadioButton x:Name="TabCrypto" Classes="segment" GroupName="Tabs" Content="{local:T 'Encryption'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabGeneral" Classes="segment" GroupName="Tabs" Content="{local:T 'General'}" IsCheckedChanged="Tab_Changed" />
-          <RadioButton x:Name="TabQuick" Classes="segment" GroupName="Tabs" Content="{local:T 'Quick text'}" IsCheckedChanged="Tab_Changed" />
+          <RadioButton x:Name="TabQuick" Classes="segment" GroupName="Tabs" Content="{local:T 'Templates'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabLook" Classes="segment" GroupName="Tabs" Content="{local:T 'Appearance'}" IsCheckedChanged="Tab_Changed" />
         </StackPanel>
       </Border>
@@ -79,6 +82,13 @@
               </StackPanel>
               <TextBlock Text="{local:T 'Signature (HTML allowed)'}" Classes="label" />
               <TextBox x:Name="ASignature" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" />
+              <!-- More addresses this account sends from (aliases); the account's own address is the fields above. -->
+              <StackPanel x:Name="IdentitiesBox" Margin="0,6,0,0">
+                <TextBlock Text="{local:T 'Identities'}" Classes="title" Margin="0,0,0,4" />
+                <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Other addresses you send from with this account. The address above is always the first.'}" />
+                <StackPanel x:Name="AliasList" />
+                <Button Classes="pill" Content="{local:T 'Add identity'}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="AddAlias_Click" />
+              </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,10">
                 <Button x:Name="SaveAccountButton" Classes="pill primary" Content="{local:T 'Check and save'}" Click="SaveAccount_Click" />
                 <Button x:Name="SaveNoCheck" Classes="pill" Content="{local:T 'Save without checking'}" Click="SaveAccountNoCheck_Click" />
@@ -88,8 +98,74 @@
           </ScrollViewer>
         </Grid>
 
-        <!-- ============ Filters ============ -->
-        <Grid x:Name="PageFilters" ColumnDefinitions="250,20,*" IsVisible="False">
+        <!-- ============ Calendar & Contacts: CalDAV / CardDAV accounts ============ -->
+        <Grid x:Name="PageDav" ColumnDefinitions="250,20,*" IsVisible="False">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'Add account'}" Click="AddDav_Click" />
+              <Button Classes="pill danger" Content="{local:T 'Remove'}" Click="RemoveDav_Click" />
+            </StackPanel>
+            <Grid>
+              <ListBox x:Name="DavList" Classes="rows" SelectionChanged="DavList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:DavRow">
+                    <StackPanel>
+                      <TextBlock Text="{Binding A.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{Binding Error, Converter={x:Static local:Conv.StatusBrush}}"
+                                 IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="DavEmpty" Text="{local:T 'Add an account to sync calendars and contacts with iCloud, Fastmail, Nextcloud or another CalDAV and CardDAV server.'}" Classes="hint" TextAlignment="Center" Margin="16,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+          </DockPanel>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel x:Name="DavForm" Margin="0,0,12,0" IsVisible="False">
+              <TextBlock Text="{local:T 'Provider'}" Classes="label" />
+              <ComboBox x:Name="DProvider" Width="300" HorizontalAlignment="Left" SelectionChanged="DProvider_SelectionChanged" />
+              <TextBlock x:Name="DNote" Classes="hint" Margin="2,-2,0,14" />
+              <StackPanel x:Name="DFields">
+              <Grid ColumnDefinitions="*,14,*">
+                <StackPanel><TextBlock Text="{local:T 'Email or user name'}" Classes="label" /><TextBox x:Name="DUser" LostFocus="DUser_LostFocus" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="{local:T 'Password or app password'}" Classes="label" /><TextBox x:Name="DPassword" PasswordChar="•" /></StackPanel>
+              </Grid>
+              <StackPanel x:Name="DServerRow">
+                <TextBlock Text="{local:T 'Server'}" Classes="label" /><TextBox x:Name="DUrl" PlaceholderText="https://cloud.example.com" />
+              </StackPanel>
+              <StackPanel x:Name="DCardRow">
+                <TextBlock Text="{local:T 'Contacts server'}" Classes="label" /><TextBox x:Name="DCardUrl" PlaceholderText="{local:T 'The same as the server, if empty'}" />
+              </StackPanel>
+              <TextBlock Text="{local:T 'Account name'}" Classes="label" /><TextBox x:Name="DName" />
+              </StackPanel>
+              <StackPanel x:Name="DButtons" Orientation="Horizontal" Spacing="8" Margin="0,4,0,10">
+                <Button x:Name="DSave" Classes="pill primary" Click="DavSave_Click" />
+                <Button x:Name="DTest" Classes="pill" Content="{local:T 'Test'}" Click="DavTest_Click" />
+                <Button x:Name="DSync" Classes="pill" Click="DavSync_Click">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="icon" FontSize="13" Text="{x:Static local:Icons.Sync}" />
+                    <TextBlock Text="{local:T 'Sync now'}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <TextBlock x:Name="DStatus" Classes="hint" Margin="2,0,0,12" />
+              <StackPanel x:Name="DCollections" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- ============ Filters, Quick steps, Color rules, Saved searches ============ -->
+        <DockPanel x:Name="PageFilters" IsVisible="False">
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="SubFilters" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Filters'}" IsChecked="True" IsCheckedChanged="SubTab_Changed" />
+            <RadioButton x:Name="SubSteps" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Quick steps'}" IsCheckedChanged="SubTab_Changed" />
+            <RadioButton x:Name="SubColors" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Color rules'}" IsCheckedChanged="SubTab_Changed" />
+            <RadioButton x:Name="SubSearches" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Saved searches'}" IsCheckedChanged="SubTab_Changed" />
+          </StackPanel>
+        </Border>
+        <Panel>
+        <Grid x:Name="FiltersPane" ColumnDefinitions="250,20,*">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
               <Button Classes="pill primary" Content="{local:T 'New filter'}" Click="AddRule_Click" />
@@ -127,6 +203,131 @@
           </ScrollViewer>
         </Grid>
 
+        <!-- Quick steps: a name and filter actions, run on the chosen messages. -->
+        <Grid x:Name="StepsPane" ColumnDefinitions="250,20,*" IsVisible="False">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'New quick step'}" Click="AddStep_Click" />
+              <Button Classes="icon" Margin="8,0,0,0" Content="{x:Static local:Icons.ChevronUp}" ToolTip.Tip="{local:T 'Move up'}" AutomationProperties.Name="{local:T 'Move up'}" Click="StepUp_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.ChevronDown}" ToolTip.Tip="{local:T 'Move down'}" AutomationProperties.Name="{local:T 'Move down'}" Click="StepDown_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveStep_Click" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,8" Text="{local:T 'Run on the chosen messages from their menu, or with Ctrl+Shift+1 to 9.'}" />
+            <ListBox x:Name="StepList" Classes="rows" SelectionChanged="StepList_SelectionChanged">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="local:QuickStep"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel x:Name="StepForm" Margin="0,0,12,0" IsVisible="False">
+              <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="StepName" TextChanged="StepName_TextChanged" />
+              <TextBlock Text="{local:T 'Then'}" Classes="title" Margin="0,4,0,8" />
+              <StackPanel x:Name="StepActList" />
+              <Button Classes="pill" Content="{local:T '+ Action'}" HorizontalAlignment="Left" Click="AddStepAct_Click" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Color rules: conditions on the list row, a colour. -->
+        <Grid x:Name="ColorsPane" ColumnDefinitions="250,20,*" IsVisible="False">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'New color rule'}" Click="AddColor_Click" />
+              <Button Classes="icon" Margin="8,0,0,0" Content="{x:Static local:Icons.ChevronUp}" ToolTip.Tip="{local:T 'Move up'}" AutomationProperties.Name="{local:T 'Move up'}" Click="ColorUp_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.ChevronDown}" ToolTip.Tip="{local:T 'Move down'}" AutomationProperties.Name="{local:T 'Move down'}" Click="ColorDown_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveColor_Click" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,8" Text="{local:T 'The first rule that matches marks the message in the list.'}" />
+            <ListBox x:Name="ColorList" Classes="rows" SelectionChanged="ColorList_SelectionChanged">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:ColorRule">
+                  <DockPanel>
+                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" VerticalAlignment="Center" />
+                    <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:Conv.RuleColor}}" />
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel x:Name="ColorForm" Margin="0,0,12,0" IsVisible="False">
+              <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="ColorName" TextChanged="ColorName_TextChanged" />
+              <TextBlock Text="{local:T 'Color'}" Classes="label" />
+              <WrapPanel x:Name="ColorSwatches" Margin="0,0,0,8" />
+              <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,10">
+                <RadioButton x:Name="ColorAll" GroupName="ColorMatch" Content="{local:T 'All of these match'}" IsCheckedChanged="ColorMatch_Changed" />
+                <RadioButton x:Name="ColorAny" GroupName="ColorMatch" Content="{local:T 'Any of these matches'}" IsCheckedChanged="ColorMatch_Changed" />
+              </StackPanel>
+              <StackPanel x:Name="ColorCondList" />
+              <Button Classes="pill" Content="{local:T '+ Condition'}" HorizontalAlignment="Left" Click="AddColorCond_Click" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Saved searches: the smart folders in the folder list. -->
+        <Grid x:Name="SearchesPane" ColumnDefinitions="250,20,*" IsVisible="False">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'New saved search'}" Click="AddSearch_Click" />
+              <Button Classes="icon" Margin="8,0,0,0" Content="{x:Static local:Icons.ChevronUp}" ToolTip.Tip="{local:T 'Move up'}" AutomationProperties.Name="{local:T 'Move up'}" Click="SearchUp_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.ChevronDown}" ToolTip.Tip="{local:T 'Move down'}" AutomationProperties.Name="{local:T 'Move down'}" Click="SearchDown_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSearch_Click" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,8" Text="{local:T 'Shown in the folder list. Save one from the search box too.'}" />
+            <ListBox x:Name="SearchList" Classes="rows" SelectionChanged="SearchList_SelectionChanged">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="local:SavedSearch"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel x:Name="SearchForm" Margin="0,0,12,0" IsVisible="False">
+              <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="SearchName" TextChanged="SearchForm_Changed" />
+              <TextBlock Text="{local:T 'Search'}" Classes="label" /><TextBox x:Name="SearchQuery" PlaceholderText="from:  to:  subject:" TextChanged="SearchForm_Changed" />
+              <TextBlock Text="{local:T 'For'}" Classes="label" /><ComboBox x:Name="SearchAccount" SelectionChanged="SearchAccount_Changed" />
+              <TextBlock Text="{local:T 'Folder'}" Classes="label" /><ComboBox x:Name="SearchFolder" SelectionChanged="SearchFolder_Changed" />
+              <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
+                <CheckBox x:Name="SearchUnread" Content="{local:T 'Unread'}" IsCheckedChanged="SearchQuick_Changed" />
+                <CheckBox x:Name="SearchStarred" Content="{local:T 'Starred'}" IsCheckedChanged="SearchQuick_Changed" />
+                <CheckBox x:Name="SearchAttach" Content="{local:T 'With attachments'}" IsCheckedChanged="SearchQuick_Changed" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+        </Panel>
+        </DockPanel>
+
+        <!-- ============ Senders: the Screener, blocked senders ============ -->
+        <ScrollViewer x:Name="PageSenders" IsVisible="False">
+          <StackPanel Margin="4,8,0,0" MaxWidth="640" HorizontalAlignment="Left">
+            <TextBlock Text="{local:T 'Screener'}" Classes="title" Margin="0,0,0,8" />
+            <CheckBox x:Name="ScreenerOn" Content="{local:T 'Screen new senders'}" Margin="0,0,0,4" />
+            <TextBlock Classes="hint" Margin="0,0,0,12" Text="{local:T 'New mail from people you haven\'t heard from waits in Screener until you allow them.'}" />
+            <TextBlock Text="{local:T 'Allowed senders'}" Classes="label" />
+            <DockPanel Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Remove'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="RemoveAllowed_Click" />
+              <Border CornerRadius="10" Background="{DynamicResource Well}">
+                <ListBox x:Name="AllowedList" Classes="rows" Height="120" SelectionMode="Multiple" />
+              </Border>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,24">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="AddAllowed_Click" />
+              <TextBox x:Name="AllowedNew" PlaceholderText="{local:T 'name@example.com or @example.com'}" />
+            </DockPanel>
+            <TextBlock Text="{local:T 'Blocked senders'}" Classes="title" Margin="0,0,0,6" />
+            <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Their new mail is marked as read and moved out of the inbox.'}" />
+            <DockPanel Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Remove'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="RemoveBlocked_Click" />
+              <Border CornerRadius="10" Background="{DynamicResource Well}">
+                <ListBox x:Name="BlockedList" Classes="rows" Height="120" SelectionMode="Multiple" />
+              </Border>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="AddBlocked_Click" />
+              <TextBox x:Name="BlockedNew" PlaceholderText="{local:T 'name@example.com or @example.com'}" />
+            </DockPanel>
+            <CheckBox x:Name="BlockedToSpam" Content="{local:T 'Move blocked mail to Spam instead of Trash'}" />
+          </StackPanel>
+        </ScrollViewer>
+
         <!-- ============ Privacy ============ -->
         <StackPanel x:Name="PagePrivacy" Margin="4,8,0,0" MaxWidth="640" HorizontalAlignment="Left" IsVisible="False">
           <CheckBox x:Name="SpamOn" Content="{local:T 'Move spam to the Spam folder automatically'}" Margin="0,0,0,8" />
@@ -146,6 +347,92 @@
             </Border>
           </DockPanel>
         </StackPanel>
+
+        <!-- ============ Encryption: OpenPGP keys, Autocrypt ============ -->
+        <ScrollViewer x:Name="PageCrypto" IsVisible="False">
+          <StackPanel Margin="4,8,12,0" MaxWidth="780" HorizontalAlignment="Left">
+            <DockPanel Margin="0,0,0,6">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Classes="pill" Content="{local:T 'Import…'}" Click="KeyImport_Click" ToolTip.Tip="{local:T 'A public key, or your secret key from a backup (.asc, .gpg)'}" />
+                <Button Classes="pill primary" Content="{local:T 'New key…'}" Click="NewKey_Click" />
+              </StackPanel>
+              <TextBlock Text="{local:T 'Keys'}" Classes="title" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Your keys sign and decrypt your mail; other people\'s keys encrypt mail to them. Compare a fingerprint with its owner before you rely on it.'}" />
+            <Border CornerRadius="10" Background="{DynamicResource Well}">
+              <Grid>
+                <ListBox x:Name="KeyList" Classes="rows" MinHeight="96" MaxHeight="330" SelectionChanged="KeyList_SelectionChanged">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:KeyRow">
+                      <DockPanel>
+                        <Border Width="30" Height="30" CornerRadius="15" Background="{DynamicResource AccentTint}" Margin="0,0,10,0" VerticalAlignment="Top">
+                          <TextBlock Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
+                        </Border>
+                        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,1,0,0" MaxWidth="250" HorizontalAlignment="Right">
+                          <Border CornerRadius="7" Background="{DynamicResource AccentTint}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.IsOwn}">
+                            <TextBlock Text="{local:T 'Yours'}" FontSize="11" Foreground="{DynamicResource AccentText}" />
+                          </Border>
+                          <Border CornerRadius="7" Background="{DynamicResource Well}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.CanEncrypt}">
+                            <TextBlock Text="{local:T 'Can encrypt'}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                          </Border>
+                          <Border CornerRadius="7" Background="{DynamicResource Well}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.CanSign}">
+                            <TextBlock Text="{local:T 'Can sign'}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                          </Border>
+                          <Border CornerRadius="7" Background="{DynamicResource Well}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.FromAutocrypt}">
+                            <TextBlock Text="{local:T 'From Autocrypt'}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                          </Border>
+                          <Border CornerRadius="7" Background="{DynamicResource DangerTint}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.Expired}">
+                            <TextBlock Text="{local:T 'Expired'}" FontSize="11" Foreground="{DynamicResource Danger}" />
+                          </Border>
+                          <Border CornerRadius="7" Background="{DynamicResource DangerTint}" Padding="7,1" Margin="4,0,0,4" IsVisible="{Binding K.Revoked}">
+                            <TextBlock Text="{local:T 'Revoked'}" FontSize="11" Foreground="{DynamicResource Danger}" />
+                          </Border>
+                        </WrapPanel>
+                        <StackPanel>
+                          <TextBlock TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /> <Run Text="{Binding Address, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                          </TextBlock>
+                          <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,2,0,0">
+                            <TextBlock Text="{Binding Short}" FontFamily="monospace" FontSize="12" Foreground="{DynamicResource Text1}" VerticalAlignment="Center" ToolTip.Tip="{Binding K.FingerprintShown}" />
+                            <Button Classes="icon" Width="22" Height="22" FontSize="12" Content="{x:Static local:Icons.Copy}" Click="CopyFingerprint_Click"
+                                    ToolTip.Tip="{local:T 'Copy fingerprint'}" AutomationProperties.Name="{local:T 'Copy fingerprint'}" />
+                            <TextBlock Text="{Binding Dates}" FontSize="12" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                          </StackPanel>
+                        </StackPanel>
+                      </DockPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="KeysEmpty" Text="{local:T 'No OpenPGP keys yet. Make one to sign your mail and read mail encrypted to you, or import the keys you have.'}" Classes="hint" TextAlignment="Center" MaxWidth="440" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+              </Grid>
+            </Border>
+            <!-- What can be done with the chosen key. -->
+            <Border x:Name="KeyBar" CornerRadius="12" Background="{DynamicResource Well}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                  <Button Classes="pill" Padding="12,4" Content="{local:T 'Export…'}" Click="KeyExport_Click" ToolTip.Tip="{local:T 'Save the public key as an .asc file'}" />
+                  <Button x:Name="KeyBackupButton" Classes="pill" Padding="12,4" Content="{local:T 'Back up secret key…'}" Click="KeyBackup_Click" />
+                  <Button Classes="pill danger" Padding="12,4" Content="{local:T 'Delete'}" Click="KeyDelete_Click" />
+                </StackPanel>
+                <TextBlock x:Name="KeyBarName" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </Border>
+            <DockPanel x:Name="BackupNote" Margin="2,10,0,0" IsVisible="False">
+              <TextBlock Classes="icon" FontSize="13" Text="{x:Static local:Icons.Info}" Foreground="{DynamicResource AccentText}" Margin="0,1,6,0" VerticalAlignment="Top" />
+              <TextBlock Classes="hint" Text="{local:T 'Back up your secret key: losing it means your encrypted mail can\'t be read.'}" />
+            </DockPanel>
+            <TextBlock x:Name="KeysStatus" Classes="hint" Margin="2,10,0,0" IsVisible="{Binding #KeysStatus.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock x:Name="KeysProblem" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Amber}" Margin="2,6,0,0" IsVisible="{Binding #KeysProblem.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,14,0,0">
+              <Button Classes="pill" Content="{local:T 'Forget passphrases'}" Click="ForgetPassphrases_Click" />
+              <TextBlock Classes="hint" VerticalAlignment="Center" Text="{local:T 'Passphrases are remembered until Mail Labs closes. This forgets them now.'}" />
+            </StackPanel>
+
+            <TextBlock x:Name="AutocryptTitle" Text="{local:T 'Send my public key with my mail (Autocrypt)'}" Classes="title" Margin="0,26,0,4" />
+            <TextBlock x:Name="AutocryptHint" Classes="hint" Margin="0,0,0,10" Text="{local:T 'Mail apps that read it can then write to you encrypted. Only for addresses that have a key of yours.'}" />
+            <StackPanel x:Name="AutocryptList" Spacing="6" />
+          </StackPanel>
+        </ScrollViewer>
 
         <!-- ============ General ============ -->
         <ScrollViewer x:Name="PageGeneral" IsVisible="False">
@@ -176,8 +463,61 @@
           </StackPanel>
         </ScrollViewer>
 
-        <!-- ============ Quick text ============ -->
-        <Grid x:Name="PageQuick" ColumnDefinitions="250,20,*" IsVisible="False">
+        <!-- ============ Templates: whole messages, and Quick text ============ -->
+        <DockPanel x:Name="PageQuick" IsVisible="False">
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="SubTemplates" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Templates'}" IsChecked="True" IsCheckedChanged="SubTab_Changed" />
+            <RadioButton x:Name="SubQuickText" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Quick text'}" IsCheckedChanged="SubTab_Changed" />
+          </StackPanel>
+        </Border>
+        <Panel>
+        <Grid x:Name="TemplatesPane" ColumnDefinitions="250,20,*">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'New template'}" Click="AddTemplate_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveTemplate_Click" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,8" Text="{local:T 'Whole messages to start from, in the compose window or next to New message.'}" />
+            <ListBox x:Name="TemplateList" Classes="rows" SelectionChanged="TemplateList_SelectionChanged">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="local:MessageTemplate"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <ScrollViewer Grid.Column="2">
+            <StackPanel x:Name="TemplateForm" Margin="0,0,12,0" IsVisible="False">
+              <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="TplName" TextChanged="Template_Changed" />
+              <TextBlock Text="{local:T 'To'}" Classes="label" /><TextBox x:Name="TplTo" TextChanged="Template_Changed" />
+              <Grid ColumnDefinitions="*,14,*">
+                <StackPanel><TextBlock Text="{local:T 'Cc'}" Classes="label" /><TextBox x:Name="TplCc" TextChanged="Template_Changed" /></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Text="{local:T 'Bcc'}" Classes="label" /><TextBox x:Name="TplBcc" TextChanged="Template_Changed" /></StackPanel>
+              </Grid>
+              <TextBlock Text="{local:T 'Subject'}" Classes="label" /><TextBox x:Name="TplSubject" TextChanged="Template_Changed" GotFocus="TemplateField_GotFocus" />
+              <DockPanel Margin="0,0,0,4">
+                <Button x:Name="PlaceholderButton" DockPanel.Dock="Right" Classes="pill" Padding="10,2" FontSize="12" Content="{local:T 'Insert placeholder'}" Click="Placeholder_Click" />
+                <TextBlock Text="{local:T 'Text'}" Classes="label" VerticalAlignment="Bottom" />
+              </DockPanel>
+              <TextBox x:Name="TplBody" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="200" TextChanged="Template_Changed" GotFocus="TemplateField_GotFocus" />
+              <TextBlock Classes="hint" Margin="2,0,0,14" Text="{local:T 'Placeholders are filled in for each recipient when the template is used.'}" />
+              <TextBlock Text="{local:T 'Attachments'}" Classes="label" />
+              <ItemsControl x:Name="TplFiles">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" />
+                        <TextBlock Text="{Binding Converter={x:Static local:Conv.FileName}}" VerticalAlignment="Center" ToolTip.Tip="{Binding}" />
+                        <Button Classes="icon" Width="22" Height="22" FontSize="11" Content="{x:Static local:Icons.Dismiss}" ToolTip.Tip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" Click="RemoveTemplateFile_Click" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Classes="pill" Content="{local:T 'Attach files'}" HorizontalAlignment="Left" Click="AttachTemplateFile_Click" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+        <Grid x:Name="QuickTextPane" ColumnDefinitions="250,20,*" IsVisible="False">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
               <Button Classes="pill primary" Content="{local:T 'New quick text'}" Click="AddQuickText_Click" />
@@ -193,6 +533,8 @@
             <TextBlock Text="{local:T 'Text'}" Classes="label" /><TextBox x:Name="QText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220" TextChanged="QuickText_Changed" />
           </StackPanel>
         </Grid>
+        </Panel>
+        </DockPanel>
 
         <!-- ============ Appearance ============ -->
         <StackPanel x:Name="PageLook" Margin="4,8,0,0" IsVisible="False">

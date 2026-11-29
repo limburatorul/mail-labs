@@ -19,7 +19,9 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - Undo send: a message waits 10 seconds (5 to 30, or off) with an Undo capsule; Undo opens it again as it was.
 - Send later from the arrow next to Send (in an hour, tomorrow morning, Monday morning, any time). Scheduled mail is listed under Scheduled, where it can be opened, changed or cancelled. It goes out while Mail Labs runs (it stays in the notification area); anything due while it was closed goes at the next start.
 - Remind me if nobody replies (1 day, 3 days, a week): a notification when no answer came, and an Awaiting reply list.
-- Quick text: snippets inserted from the compose toolbar, managed in Settings.
+- Templates: whole messages (subject, recipients, text, attachments) with placeholders such as {first name} and {date}; Quick text for short snippets.
+- Identities: several From addresses per account, each with its own name, signature and Reply-To; replies pick the address the mail was sent to.
+- A check before sending: a recipient you've never written to whose domain looks like one you know (gmial.com) is pointed out.
 
 **Inbox tools**
 - Snooze (Later today, Tomorrow, This weekend, Next week, any time): the message leaves the list and comes back unread at that time.
@@ -28,6 +30,21 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - Tracking pixels stay blocked even when a sender's images are allowed, and the message says so.
 - Optional inbox categories: People, Newsletters, Notifications (Settings > General).
 - Conversations grouped per folder, with a compact conversation bar.
+- Screener (optional): mail from someone new waits in Screener until you allow or block the sender.
+- Senders: every sender with how much mail they sent, sortable; archive, delete, mark read, unsubscribe or block all of it in one go.
+- Block a sender or a whole domain: their mail goes straight to Trash (or Spam).
+- Attachments: every file you received in one list, by type, sender and name.
+- Saved searches appear as folders, with their unread count.
+- Contact card: first contact, how much you wrote to each other, recent conversations and shared files.
+- Notes on messages, mute a conversation, Quick Steps (several actions in one click, Ctrl+Shift+1 to 9), colour rules for the list.
+
+**Safety**
+- Warnings in the message, worked out on your PC: a name that doesn't match the address, look-alike domains, Reply-To elsewhere, failed SPF/DKIM/DMARC, links whose text names another site, dangerous attachments. Links are turned off in messages that look like phishing until you choose otherwise.
+
+**Encryption (OpenPGP)**
+- Make, import, export and back up keys (ed25519/cv25519); keys from Thunderbird or GnuPG import as they are.
+- Sign and encrypt from compose; encrypted and signed mail is opened and checked in the reader. Encrypted mail stays encrypted in the cache and in Sent.
+- Autocrypt: keys travel in the headers of ordinary mail, so encrypting to other Autocrypt users (Thunderbird and others) needs no key exchange.
 
 **Tasks**: a task list with due dates and reminders; a task can be made from a message.
 
@@ -41,7 +58,7 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - eM Client: best effort (see below).
 - Any app: `.mbox` and `.eml` files; `.vcf` contacts; `.ics` calendars (also by drag & drop).
 
-**Contacts and calendar**: an address book (vCard import/export) and a month calendar with events, reminders 15 minutes before, and .ics import/export.
+**Contacts and calendar**: an address book (vCard import/export) and a month calendar with events, repeating events, reminders 15 minutes before, and .ics import/export. CalDAV and CardDAV sync both ways with iCloud, Fastmail, Nextcloud and other standard servers.
 
 **Themes**: Follow Windows, Light, Dark, Midnight, Graphite, Forest, Ocean, Rose, Lavender, Sand (Settings › Appearance), switched live.
 
@@ -73,10 +90,10 @@ Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packagin
 ## Not yet
 
 - OAuth sign-in for Gmail / Outlook.com: use an app password for now.
-- CardDAV / CalDAV sync; repeating events show only their first occurrence.
+- Google calendars and contacts: Google requires OAuth for CalDAV/CardDAV, which Mail Labs doesn't do yet.
 - On Linux: messages can't be dragged onto folders yet (use Move to), Outlook import is Windows only, and updates are installed by hand.
 - eM Client's storage isn't documented and wasn't available to test against; its import reads what looks like account rows from its SQLite files. Outlook PST files and Exchange accounts aren't imported (add Exchange/Outlook.com by address).
-- Translations (only English so far), OpenPGP / S/MIME, newsgroups and feeds.
+- S/MIME, newsgroups and feeds.
 
 ## Code
 

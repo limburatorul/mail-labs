@@ -117,6 +117,16 @@
     <Style Selector="Button.pill:disabled">
       <Setter Property="Opacity" Value="0.45" />
     </Style>
+    <!-- Disabled keeps its own shape and colour, faded: Fluent's grey fills would stand out on the glass. -->
+    <Style Selector="Button.pill:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Capsule}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Accent}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
 
     <!-- Round icon buttons (toolbars, rows). -->
     <Style Selector="Button.icon">
@@ -150,6 +160,10 @@
     <Style Selector="Button.icon:disabled">
       <Setter Property="Opacity" Value="0.3" />
     </Style>
+    <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource Text1}" />
+    </Style>
 
     <!-- Quick filters: on/off capsules. -->
     <Style Selector="ToggleButton.chip">
@@ -172,6 +186,13 @@
     <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
       <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="ToggleButton.chip:disabled">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="ToggleButton.chip:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Well}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text1}" />
     </Style>
     <!-- A view mode, not a filter: stays quiet, the icon turns accent when on. -->
     <Style Selector="ToggleButton.mode:checked /template/ ContentPresenter#PART_ContentPresenter">

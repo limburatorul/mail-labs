@@ -51,7 +51,7 @@ static class AppTheme
             A("RowHover", "#14FFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#1FFFFFFF"); A("CapsuleHover", "#33FFFFFF");
             A("HoverFill", "#24FFFFFF"); A("PressFill", "#36FFFFFF"); A("PillHover", "#3DFFFFFF"); A("HoverRing", "#40FFFFFF");
             B("GlassStrong", Mix(ground, Colors.White, 0.08)); A("ShadowRing", "#33000000");
-            A("Danger", "#FF453A"); A("DangerTint", "#26FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340");
+            A("Danger", "#FF453A"); A("DangerTint", "#26FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340"); A("AmberTint", "#24FFB340");
         }
         else
         {
@@ -59,7 +59,7 @@ static class AppTheme
             A("RowHover", "#0D000000"); A("Well", "#0F000000"); A("Capsule", "#C7FFFFFF"); A("CapsuleHover", "#F2FFFFFF");
             A("HoverFill", "#17000000"); A("PressFill", "#26000000"); A("PillHover", "#FFFFFFFF"); A("HoverRing", "#29000000");
             A("GlassStrong", "#FBF6F7FA"); A("ShadowRing", "#0D000000");
-            A("Danger", "#D70015"); A("DangerTint", "#1AD70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00");
+            A("Danger", "#D70015"); A("DangerTint", "#1AD70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00"); A("AmberTint", "#14E08A00");
         }
         // Fluent's own controls (text boxes, check boxes, combo boxes, selection) follow the accent too.
         r["SystemAccentColor"] = accent;

@@ -30,7 +30,8 @@ public partial class MainWindow
     {
         outboxTimer.Tick += async (_, _) => { await Outbox.Tick(); UpdateUndo(); };
         outboxTimer.Start();
-        laterTimer.Tick += (_, _) => { WakeSnoozed(); CheckWatches(); };
+        laterTimer.Tick += (_, _) => { WakeSnoozed(); CheckWatches(); if (searchCountsDirty) UpdateSearchCounts(); };
+        filesTimer.Tick += (_, _) => { filesTimer.Stop(); LoadFiles(); };
         laterTimer.Start();
         reminders.Tick += (_, _) => Remind();
         reminders.Start();
@@ -39,6 +40,12 @@ public partial class MainWindow
         Outbox.Changed += () => Dispatcher.UIThread.Post(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
         Outbox.Failed += (subject, why) => Dispatcher.UIThread.Post(() => Desktop.Notify(T("Not sent yet"), $"{subject}\n{why}\n" + T("Mail Labs tries again in two minutes.")));
         AppTheme.Changed += RefreshCalendar;
+        // CalDAV / CardDAV brought changes (raised on a background thread)
+        DavSync.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (CalendarView.IsVisible) RefreshCalendar();
+            if (ContactsView.IsVisible) RefreshContacts();
+        });
         _ = Task.Run(Store.SortStoredBodies);
         var culture = CultureInfo.CurrentCulture;
         for (int i = 0; i < 7; i++)
@@ -319,6 +326,17 @@ public partial class MainWindow
         ContactEmpty.IsVisible = false;
         ContactForm.IsVisible = true;
         CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+        // this computer's address book first, then the synced ones that are on; a read-only one opens for reading
+        var books = DavSync.AddressBooks();
+        if (books.All(b => b.Id != c.Book) && DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) is { } other) books.Add(other);
+        CBook.ItemsSource = books;
+        CBook.SelectedItem = books.FirstOrDefault(b => b.Id == c.Book) ?? books[0];
+        CBookRow.IsVisible = books.Count > 1;
+        bool readOnly = !DavSync.CanEdit(c.Book);
+        foreach (var box in new[] { CName, CEmail, CPhone, CNotes }) box.IsReadOnly = readOnly;
+        CBook.IsHitTestVisible = CBook.Focusable = !readOnly;
+        CSave.IsVisible = CDelete.IsVisible = !readOnly;
+        CReadOnly.IsVisible = readOnly;
     }
 
     void ContactNew_Click(object? sender, RoutedEventArgs e) { ContactList.SelectedItem = null; ShowContact(new Contact()); CName.Focus(); }
@@ -327,9 +345,14 @@ public partial class MainWindow
     {
         if (editing is null) return;
         var email = (CEmail.Text ?? "").Trim();
-        if (!MailboxAddress.TryParse(email, out _) || !email.Contains('@')) { await Dialogs.Tell(this, T("That email address doesn't look right.")); return; }
-        editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? "";
-        try { Store.SaveContact(editing); }
+        var book = (CBook.SelectedItem as DavCollection)?.Id ?? "local";
+        // a synced address book may hold people with only a phone number; this computer's is keyed by the address
+        bool needsAddress = book == "local" || email.Length > 0;
+        if (needsAddress && (!MailboxAddress.TryParse(email, out _) || !email.Contains('@'))) { await Dialogs.Tell(this, T("That email address doesn't look right.")); return; }
+        if (email.Length == 0 && (CName.Text ?? "").Trim().Length == 0 && (CPhone.Text ?? "").Trim().Length == 0) { CName.Focus(); return; }
+        editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? ""; editing.Book = book;
+        var saving = editing;
+        try { await Task.Run(() => Store.SaveContact(saving)); }
         catch (Microsoft.Data.Sqlite.SqliteException) { await Dialogs.Tell(this, T("Another contact already has this address.")); return; }
         RefreshContacts();
     }
@@ -378,7 +401,7 @@ public partial class MainWindow
         MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
         int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
         var start = month.AddDays(-offset);
-        var events = await Task.Run(() => Store.Events(start, start.AddDays(42)));
+        var events = await Task.Run(() => Store.Occurrences(start, start.AddDays(42)));   // each time a repeating event happens
         MonthGrid.Children.Clear();
         for (int i = 0; i < 42; i++)
         {
@@ -400,8 +423,10 @@ public partial class MainWindow
             foreach (var ev in todays.Take(3))
                 cell.Children.Add(new Border
                 {
-                    CornerRadius = new CornerRadius(5), Background = Res("AccentTint"), Padding = new Thickness(5, 1), Margin = new Thickness(0, 0, 0, 2),
-                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("AccentText") },
+                    // the calendar's colour as a bar at the start (the accent for this computer's), the pill tinted with it
+                    CornerRadius = new CornerRadius(5), Background = Conv.EventTint(ev.Color), BorderBrush = Dialogs.CalendarBrush(ev.Color), BorderThickness = new Thickness(3, 0, 0, 0),
+                    Padding = new Thickness(5, 1), Margin = new Thickness(0, 0, 0, 2),
+                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Conv.EventText(ev.Color) },
                 });
             if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = T("+{0} more", todays.Count - 3), FontSize = 11, Foreground = Res("Text2") });
             var dayCopy = d;
@@ -432,20 +457,40 @@ public partial class MainWindow
     void Today_Click(object? sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
     async void EventNew_Click(object? sender, RoutedEventArgs e) => await NewEventOn(day);
 
+    string lastCalendar = "local";   // a new event goes where the last one went
+
     async Task NewEventOn(DateTime d)
     {
         var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
-        var ev = new CalEvent { Start = start, End = start.AddHours(1) };
-        if (await Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); RefreshCalendar(); }
+        var ev = new CalEvent { Start = start, End = start.AddHours(1), Calendar = lastCalendar };
+        if (await Dialogs.EditEvent(this, ev) is not true) return;
+        lastCalendar = ev.Calendar;
+        await Task.Run(() => Store.SaveEvent(ev));
+        RefreshCalendar();
     }
 
     async void EventOpen_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is not CalEvent ev) return;
+        if ((sender as Control)?.DataContext is not CalEvent shown) return;
+        var ev = shown.Clone();   // the day list keeps what it shows until it reloads
         var result = await Dialogs.EditEvent(this, ev);
-        if (result is true) Store.SaveEvent(ev);
-        else if (result is null) Store.DeleteEvent(ev.Id);
-        else return;
+        if (result is false) return;
+        if (ev.IsOccurrence)
+        {
+            // one time of a repeating event: only it, or the whole series
+            int which = await Dialogs.Ask(this, result is true ? T("Change only this event, or the whole series?") : T("Delete only this event, or the whole series?"),
+                [T("This event"), T("All events"), T("Cancel")], danger: result is null);
+            if (which is not (0 or 1)) return;
+            await Task.Run(() =>
+            {
+                if (result is true && which == 0) Store.SaveOccurrence(ev);
+                else if (result is true) Store.SaveSeries(ev);
+                else if (which == 0) Store.DeleteOccurrence(ev);
+                else Store.DeleteEvent(ev.Id);
+            });
+        }
+        else await Task.Run(() => { if (result is true) Store.SaveEvent(ev); else Store.DeleteEvent(ev.Id); });
+        if (result is true) lastCalendar = ev.Calendar;
         RefreshCalendar();
     }
 
@@ -467,7 +512,7 @@ public partial class MainWindow
     void Remind()
     {
         var now = DateTime.Now;
-        foreach (var ev in Store.Events(now, now.AddMinutes(16)))
+        foreach (var ev in Store.Occurrences(now, now.AddMinutes(16)))
         {
             if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
             if (ev.AllDay && ev.Start.Date != now.Date) continue;

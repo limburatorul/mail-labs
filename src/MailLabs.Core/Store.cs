@@ -15,7 +15,7 @@ public sealed record NewMsg(long Uid, string MessageId, string Thread, string Su
         var from = m.From.Mailboxes.FirstOrDefault();
         return new(uid, m.MessageId ?? "", ThreadKey(m.MessageId, m.InReplyTo, m.References), m.Subject ?? "",
             from?.Name ?? "", from?.Address ?? "", Addrs(m.To), Addrs(m.Cc), m.Date, flags, size,
-            Html.Preview(m), m.Attachments.Any(), Kinds.Of(from?.Address ?? "", h => m.Headers[h]));
+            Html.Preview(m), AttachmentIndex.HasFiles(m), Kinds.Of(from?.Address ?? "", h => m.Headers[h]));
     }
 
     public static string Addrs(InternetAddressList l) => string.Join(", ", l.Mailboxes.Select(a => a.Name is { Length: > 0 } n ? $"{n} <{a.Address}>" : a.Address));

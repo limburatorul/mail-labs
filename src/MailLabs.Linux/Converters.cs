@@ -23,10 +23,29 @@ static class Conv
     {
         "inbox" => Icons.Inbox, "sent" => Icons.Send, "drafts" => Icons.Drafts, "trash" => Icons.Delete, "spam" => Icons.Spam,
         "archive" => Icons.Archive, "account" => Icons.Person, "all" => Icons.AllMail, "flagged" => Icons.Star,
-        "scheduled" => Icons.Scheduled, "snoozed" => Icons.Snooze, "waiting" => Icons.Waiting, _ => Icons.Folder,
+        "scheduled" => Icons.Scheduled, "snoozed" => Icons.Snooze, "waiting" => Icons.Waiting, "screener" => Icons.Screener,
+        "senders" => Icons.People, "attachments" => Icons.Attach, "searches" => Icons.Search, "search" => Icons.SavedSearch, _ => Icons.Folder,
     });
 
-    public static readonly IValueConverter StatusBrush = new FuncValueConverter<bool, IBrush?>(error => Res(error ? "Danger" : "Text2"));
+    public static readonly IValueConverter FileName = new FuncValueConverter<string?, string>(p => Path.GetFileName(p ?? ""));
+    public static readonly IValueConverter FileSize = new FuncValueConverter<long, string>(b => b > 0 ? Files.Size(b) : "");
+    public static readonly IValueConverter Day = new FuncValueConverter<DateTimeOffset, string>(d => d.ToLocalTime().ToString("d", CultureInfo.CurrentCulture));
+    public static readonly IValueConverter KindGlyph = new FuncValueConverter<AttachmentKind, string>(k => k switch
+    {
+        AttachmentKind.Image => Icons.Image, AttachmentKind.Pdf => Icons.Pdf, AttachmentKind.Document => Icons.Document, AttachmentKind.Archive => Icons.Zip, _ => Icons.Attach,
+    });
+
+    /// <summary>A colour rule's "#RRGGBB" (data, not theme), or nothing.</summary>
+    public static readonly IValueConverter RuleColor = new FuncValueConverter<string?, IBrush?>(c => c is not null && Color.TryParse(c, out var col) ? new SolidColorBrush(col) : null);
+
+    // An event in the calendar's colour (data): a tint of it behind, a bar of it at the start. Without one, the accent.
+    public static IBrush? EventTint(string color) => Color.TryParse(color, out var c) ? new SolidColorBrush(Color.FromArgb((byte)(AppTheme.Current.Dark ? 0x40 : 0x29), c.R, c.G, c.B)) : Res("AccentTint");
+    public static IBrush? EventText(string color) => Res(Color.TryParse(color, out _) ? "Text0" : "AccentText");
+    public static readonly IValueConverter EventTintOf = new FuncValueConverter<string?, IBrush?>(c => EventTint(c ?? ""));
+    public static readonly IValueConverter EventTextOf = new FuncValueConverter<string?, IBrush?>(c => EventText(c ?? ""));
+    public static readonly IValueConverter EventBarOf = new FuncValueConverter<string?, IBrush?>(c => Dialogs.CalendarBrush(c ?? ""));
+
+    public static readonly IValueConverter StatusBrush =new FuncValueConverter<bool, IBrush?>(error => Res(error ? "Danger" : "Text2"));
     public static readonly IValueConverter OverdueBack = new FuncValueConverter<bool, IBrush?>(o => Res(o ? "DangerTint" : "Well"));
     public static readonly IValueConverter OverdueFore = new FuncValueConverter<bool, IBrush?>(o => Res(o ? "Danger" : "Text1"));
     public static readonly IValueConverter DoneFore = new FuncValueConverter<bool, IBrush?>(d => Res(d ? "Text2" : "Text0"));

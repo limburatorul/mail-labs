@@ -4,6 +4,9 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using MimeKit;
 using static MailLabs.Strings;
 
 namespace MailLabs;
@@ -13,6 +16,24 @@ public sealed record Choice(string Text, object Value)
     public override string ToString() => Text;
 }
 
+/// <summary>A calendar and contacts account in its list, with what its sync last said.</summary>
+public sealed record DavRow(DavAccount A, string Status, bool Error);
+
+/// <summary>An OpenPGP key in the Encryption list.</summary>
+public sealed class KeyRow(PgpKey key)
+{
+    public PgpKey K { get; } = key;
+    readonly MailboxAddress? who = MailboxAddress.TryParse(key.Name, out var mb) ? mb : null;
+    public string Name => who is { Name.Length: > 0 } ? who.Name : who?.Address ?? K.Name;
+    public string Address => who is { Name.Length: > 0 } ? who.Address : "";
+    public string Initials => Html.Initials(Name);
+    /// <summary>The last 16 digits, as people quote a key; the whole one is in the tooltip and copied.</summary>
+    public string Short => K.FingerprintShown.Length > 19 ? K.FingerprintShown[^19..] : K.FingerprintShown;
+    public string Dates => T("Created {0}", K.Created.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture)) + "  ·  " +
+        (K.Expires is not { } e ? T("Doesn't expire") : K.Expired ? T("Expired {0}", Day(e)) : T("Expires {0}", Day(e)));
+    static string Day(DateTime d) => d.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+}
+
 /// <summary>Accounts, filters, privacy, general, quick text and themes, as on Windows.</summary>
 public partial class SettingsWindow : Window
 {
@@ -20,7 +41,16 @@ public partial class SettingsWindow : Window
     Account? account;
     Rule? rule;
     QuickText? quick;
-    bool loadingRule, loadingQuick;
+    QuickStep? step;
+    ColorRule? colorRule;
+    SavedSearch? search;
+    MessageTemplate? template;
+    TextBox? placeholderTarget;
+    bool loadingRule, loadingQuick, loadingTool;
+    List<Identity> aliases = [];   // the account form's identities, kept apart until it is saved
+    DavAccount? dav;               // the calendar account in the form
+    bool davIsNew;                 // ... not yet in the settings: a successful Test listed its calendars, forgotten if it isn't added
+    readonly Action<string, string, bool> davStatus;
 
     static readonly Choice[] Fields =
     [
@@ -36,6 +66,17 @@ public partial class SettingsWindow : Window
     [
         new(T("Move to"), Act.Move), new(T("Copy to"), Act.Copy), new(T("Mark as read"), Act.MarkRead), new(T("Star"), Act.Flag), new(T("Tag"), Act.Tag),
         new(T("Mark as spam"), Act.Spam), new(T("Delete"), Act.Delete), new(T("Stop other filters"), Act.Stop),
+    ];
+    // Colour rules look at the list row, which also knows its tags and flags (Filters.Matches(Cond, Msg)).
+    static readonly Choice[] ColorFields = [.. Fields, new(T("Tag"), Field.Tags), new(T("Unread"), Field.Unread), new(T("Starred"), Field.Flagged)];
+    static readonly Choice[] YesNo = [new(T("is"), Op.Is), new(T("isn't"), Op.IsNot)];
+    static readonly Choice[] StepActs = [.. Acts.Where(a => (Act)a.Value is not Act.Stop), new(T("Not spam"), Act.NotSpam)];
+    static bool IsFlag(Field f) => f is Field.HasAttachment or Field.Unread or Field.Flagged;
+    /// <summary>Colour rule colours (data, the same in every theme), with names for screen readers.</summary>
+    static readonly (string Hex, string Name)[] RuleColors =
+    [
+        ("#D70015", T("Red")), ("#E08A00", T("Orange")), ("#C9A400", T("Yellow")), ("#1A7F37", T("Green")), ("#00897B", T("Teal")),
+        ("#0068D9", T("Blue")), ("#5856D6", T("Indigo")), ("#8E44AD", T("Purple")), ("#D63384", T("Pink")), ("#6E6E73", T("Gray")),
     ];
     readonly List<Choice> folderChoices = [];
     static readonly Choice[] TagChoices = [.. Tags.Standard.Select(t => new Choice(T(t.Name), t.Key))];
@@ -73,8 +114,27 @@ public partial class SettingsWindow : Window
         DataPath.Text = Settings.Folder;
         VersionText.Text = T("Mail Labs {0}. New versions are announced from github.com/limburatorul/mail-labs.", Updater.Current);
         QuickTextList.ItemsSource = s.Templates.ToList();
+        StepList.ItemsSource = s.QuickSteps.ToList();
+        ColorList.ItemsSource = s.ColorRules.ToList();
+        SearchList.ItemsSource = s.SavedSearches.ToList();
+        SearchAccount.ItemsSource = RAccount.ItemsSource;
+        TemplateList.ItemsSource = s.MessageTemplates.ToList();
+        ScreenerOn.IsChecked = s.ScreenerOn;
+        BlockedToSpam.IsChecked = s.BlockedToSpam;
+        AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+        BlockedList.ItemsSource = s.Blocked.ToList();
+        AllowedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddAllowed_Click(null, e); };
+        BlockedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddBlocked_Click(null, e); };
         BuildThemePicker();
         Closing += (_, _) => SaveAll();
+        DProvider.ItemsSource = DavPresets.All.Select(p => new Choice(p.Name, p)).Append(new Choice(T("Other (CalDAV / CardDAV server)"), "other")).ToList();
+        davStatus = (id, text, error) => Dispatcher.UIThread.Post(() => DavStatusChanged(id, text, error));
+        DavSync.Status += davStatus;
+        Closed += (_, _) =>
+        {
+            DavSync.Status -= davStatus;
+            if (davIsNew && dav is not null) DavSync.Forget(dav.Id);
+        };
         if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
         if (newRule is not null)
         {
@@ -83,14 +143,37 @@ public partial class SettingsWindow : Window
             TabFilters.IsChecked = true;
             RuleList.SelectedItem = newRule;
         }
-        if (tab == "Quick text") TabQuick.IsChecked = true;
+        switch (tab)
+        {
+            case "Quick text": TabQuick.IsChecked = true; SubQuickText.IsChecked = true; break;
+            case "Templates": TabQuick.IsChecked = true; break;
+            case "Quick steps": TabFilters.IsChecked = true; SubSteps.IsChecked = true; break;
+            case "Encryption": TabCrypto.IsChecked = true; break;
+            case "Calendar & Contacts": TabDav.IsChecked = true; break;
+        }
+    }
+
+    void SubTab_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (FiltersPane is null || QuickTextPane is null) return;
+        FiltersPane.IsVisible = SubFilters.IsChecked == true;
+        StepsPane.IsVisible = SubSteps.IsChecked == true;
+        ColorsPane.IsVisible = SubColors.IsChecked == true;
+        SearchesPane.IsVisible = SubSearches.IsChecked == true;
+        TemplatesPane.IsVisible = SubTemplates.IsChecked == true;
+        QuickTextPane.IsVisible = SubQuickText.IsChecked == true;
     }
 
     void Tab_Changed(object? sender, RoutedEventArgs e)
     {
         if (PageAccounts is null) return;
         PageAccounts.IsVisible = TabAccounts.IsChecked == true;
+        PageDav.IsVisible = TabDav.IsChecked == true;
+        PageCrypto.IsVisible = TabCrypto.IsChecked == true;
+        if (sender == TabDav && TabDav.IsChecked == true) LoadDav();
+        if (sender == TabCrypto && TabCrypto.IsChecked == true) { LoadKeys(); BuildAutocrypt(); }
         PageFilters.IsVisible = TabFilters.IsChecked == true;
+        PageSenders.IsVisible = TabSenders.IsChecked == true;
         PagePrivacy.IsVisible = TabPrivacy.IsChecked == true;
         PageGeneral.IsVisible = TabGeneral.IsChecked == true;
         PageQuick.IsVisible = TabQuick.IsChecked == true;
@@ -114,6 +197,74 @@ public partial class SettingsWindow : Window
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); Select(AOutSec, a.OutSec); AOutUser.Text = a.OutUser;
         ALeave.IsChecked = a.LeaveOnServer; ASignature.Text = a.Signature;
         AccountStatus.Text = DetectStatus.Text = "";
+        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, ReplyTo = x.ReplyTo })];
+        BuildAliases();
+    }
+
+    // ---------- identities: the other addresses an account sends from ----------
+
+    void AddAlias_Click(object? sender, RoutedEventArgs e)
+    {
+        aliases.Add(new Identity { Name = (ADisplay.Text ?? "").Trim() });
+        BuildAliases();
+        if (AliasList.Children.LastOrDefault() is Control last) Dispatcher.UIThread.Post(() => last.BringIntoView(), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>One card per identity: name, address, Reply-To and signature, edited in place.</summary>
+    void BuildAliases()
+    {
+        AliasList.Children.Clear();
+        foreach (var x in aliases)
+        {
+            TextBox Box(string text, Action<string> set, bool multi = false)
+            {
+                var b = new TextBox { Text = text, AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap, MinHeight = multi ? 60 : 32 };
+                b.TextChanged += (_, _) => set(b.Text ?? "");
+                return b;
+            }
+            StackPanel Field(string label, Control box) { var p = new StackPanel(); p.Children.Add(new TextBlock { Text = label, Classes = { "label" } }); p.Children.Add(box); return p; }
+            var allow = new TextBlock { Classes = { "hint" }, Margin = new Thickness(2, -4, 0, 10) };
+            void Allow() { allow.Text = x.Email.Contains('@') ? T("Your mail server must allow sending from {0}.", x.Email.Trim()) : ""; allow.IsVisible = allow.Text.Length > 0; }
+            var email = Box(x.Email, v => { x.Email = v; Allow(); });
+            Allow();
+            var names = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+            var nameField = Field(T("Name"), Box(x.Name, v => x.Name = v));
+            var emailField = Field(T("Email address"), email);
+            Grid.SetColumn(emailField, 2);
+            names.Children.Add(nameField); names.Children.Add(emailField);
+            var fields = new StackPanel();
+            fields.Children.Add(names);
+            fields.Children.Add(allow);
+            fields.Children.Add(Field(T("Reply-To (optional)"), Box(x.ReplyTo, v => x.ReplyTo = v)));
+            fields.Children.Add(Field(T("Signature"), Box(x.Signature, v => x.Signature = v, multi: true)));
+            var remove = new Button { Content = Icons.Delete, Classes = { "icon" }, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, 14, 0, 0) };
+            ToolTip.SetTip(remove, T("Remove"));
+            Avalonia.Automation.AutomationProperties.SetName(remove, T("Remove"));
+            remove.Click += (_, _) => { aliases.Remove(x); BuildAliases(); };
+            DockPanel.SetDock(remove, Dock.Right);
+            var row = new DockPanel();
+            row.Children.Add(remove);
+            row.Children.Add(fields);
+            var card = new Border { Child = row, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 6, 2), Margin = new Thickness(0, 0, 0, 10) };
+            card.Bind(Border.BackgroundProperty, card.GetResourceObservable("Well"));
+            AliasList.Children.Add(card);
+        }
+    }
+
+    /// <summary>The identities as typed, or null (and the form says why) when an address doesn't parse. Empty cards are dropped.</summary>
+    List<Identity>? ReadAliases()
+    {
+        var list = new List<Identity>();
+        foreach (var x in aliases)
+        {
+            var email = x.Email.Trim();
+            var replyTo = x.ReplyTo.Trim();
+            if (email.Length == 0 && x.Name.Trim().Length == 0 && replyTo.Length == 0 && x.Signature.Trim().Length == 0) continue;
+            if (!email.Contains('@') || !MailboxAddress.TryParse(email, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", email); return null; }
+            if (replyTo.Length > 0 && !InternetAddressList.TryParse(replyTo, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", replyTo); return null; }
+            list.Add(new Identity { Name = x.Name.Trim(), Email = email, ReplyTo = replyTo, Signature = x.Signature });
+        }
+        return list;
     }
 
     void AddAccount_Click(object? sender, RoutedEventArgs e)
@@ -130,7 +281,7 @@ public partial class SettingsWindow : Window
         if (ALeave is null) return;
         var kind = KindChosen;
         ALeave.IsVisible = kind == "pop3";
-        ServerFields.IsVisible = SaveNoCheck.IsVisible = kind != "local";
+        ServerFields.IsVisible = SaveNoCheck.IsVisible = IdentitiesBox.IsVisible = kind != "local";
         SaveAccountButton.Content = kind == "local" ? T("Save") : T("Check and save");
         if (kind == "pop3" && AInPort.Text is "993" or "143") AInPort.Text = "995";
         if (kind == "imap" && AInPort.Text is "995" or "110") AInPort.Text = "993";
@@ -160,6 +311,8 @@ public partial class SettingsWindow : Window
             if ((AInHost.Text ?? "").Trim().Length == 0 || (AOutHost.Text ?? "").Trim().Length == 0) { AccountStatus.Text = T("Fill in both servers, or use Find server settings."); return null; }
             if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = T("Ports are numbers from 1 to 65535."); return null; }
         }
+        var identities = kind == "local" ? account.Aliases : ReadAliases();
+        if (identities is null) return null;
         var user = (AUser.Text ?? "").Trim();
         var a = new Account
         {
@@ -167,6 +320,7 @@ public partial class SettingsWindow : Window
             InHost = (AInHost.Text ?? "").Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = Chosen(AInSec, Sec.Ssl), User = user.Length > 0 ? user : email,
             OutHost = (AOutHost.Text ?? "").Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = Chosen(AOutSec, Sec.Ssl), OutUser = (AOutUser.Text ?? "").Trim(),
             LeaveOnServer = ALeave.IsChecked == true, Signature = ASignature.Text ?? "",
+            Aliases = identities, Autocrypt = account.Autocrypt,
         };
         a.Password = APassword.Text;
         return a;
@@ -238,11 +392,12 @@ public partial class SettingsWindow : Window
         return box;
     }
 
-    Button RemoveButton(Action remove)
+    static Button RemoveButton(Action remove, Action rebuild)
     {
         var b = new Button { Content = Icons.Dismiss, Classes = { "icon" }, Margin = new Thickness(6, 0, 0, 10) };
         ToolTip.SetTip(b, T("Remove"));
-        b.Click += (_, _) => { remove(); BuildRows(); };
+        Avalonia.Automation.AutomationProperties.SetName(b, T("Remove"));
+        b.Click += (_, _) => { remove(); rebuild(); };
         return b;
     }
 
@@ -250,36 +405,67 @@ public partial class SettingsWindow : Window
     void BuildRows()
     {
         if (rule is null) return;
-        CondList.Children.Clear();
-        foreach (var c in rule.Conds)
+        CondRows(CondList, rule.Conds, Fields, BuildRows);
+        ActRows(ActList, rule.Actions, Acts, BuildRows);
+    }
+
+    /// <summary>
+    /// Condition rows (filters, colour rules): field, test, value. A yes/no field (attachments, unread, starred) has only
+    /// is / isn't; a tag test that is exact picks one of the tags.
+    /// </summary>
+    static void CondRows(StackPanel host, List<Cond> conds, Choice[] fields, Action rebuild)
+    {
+        host.Children.Clear();
+        foreach (var c in conds)
         {
+            if (IsFlag(c.Field) && c.Op is not (Op.Is or Op.IsNot)) c.Op = c.Op == Op.NotContains ? Op.IsNot : Op.Is;   // the same meaning, said the way the picker can show it
             var row = new DockPanel();
-            var remove = RemoveButton(() => rule.Conds.Remove(c));
+            var remove = RemoveButton(() => conds.Remove(c), rebuild);
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
-            var field = Combo(Fields, c.Field, 140, v => c.Field = (Field)v);
-            var op = Combo(Ops, c.Op, 150, v => c.Op = (Op)v);
+            var field = Combo(fields, c.Field, 140, v =>
+            {
+                bool wasFlag = IsFlag(c.Field), wasTag = c.Field == Field.Tags;
+                c.Field = (Field)v;
+                if (IsFlag(c.Field) != wasFlag || (c.Field == Field.Tags) != wasTag) Avalonia.Threading.Dispatcher.UIThread.Post(rebuild);
+            });
+            var op = Combo(IsFlag(c.Field) ? YesNo : Ops, c.Op, 150, v => { c.Op = (Op)v; if (c.Field == Field.Tags) Avalonia.Threading.Dispatcher.UIThread.Post(rebuild); });
             DockPanel.SetDock(field, Dock.Left); DockPanel.SetDock(op, Dock.Left);
             row.Children.Add(field); row.Children.Add(op);
-            var value = new TextBox { Text = c.Value };
-            value.TextChanged += (_, _) => c.Value = value.Text ?? "";
-            row.Children.Add(value);
-            CondList.Children.Add(row);
+            if (IsFlag(c.Field)) row.Children.Add(new Panel());
+            else if (c.Field == Field.Tags && c.Op is Op.Is or Op.IsNot)
+            {
+                var pick = Combo(TagChoices, c.Value, double.NaN, v => c.Value = (string)v);
+                pick.HorizontalAlignment = HorizontalAlignment.Stretch;
+                row.Children.Add(pick);
+            }
+            else
+            {
+                var value = new TextBox { Text = c.Value };
+                value.TextChanged += (_, _) => c.Value = value.Text ?? "";
+                row.Children.Add(value);
+            }
+            host.Children.Add(row);
         }
-        ActList.Children.Clear();
-        foreach (var a in rule.Actions)
+    }
+
+    /// <summary>Action rows (filters, Quick Steps): what, and the folder or tag it needs.</summary>
+    void ActRows(StackPanel host, List<RuleAction> acts, Choice[] kinds, Action rebuild)
+    {
+        host.Children.Clear();
+        foreach (var a in acts)
         {
             var row = new DockPanel();
-            var remove = RemoveButton(() => rule.Actions.Remove(a));
+            var remove = RemoveButton(() => acts.Remove(a), rebuild);
             DockPanel.SetDock(remove, Dock.Right);
             row.Children.Add(remove);
-            var kind = Combo(Acts, a.Kind, 180, v => { a.Kind = (Act)v; Avalonia.Threading.Dispatcher.UIThread.Post(BuildRows); });
+            var kind = Combo(kinds, a.Kind, 180, v => { a.Kind = (Act)v; Avalonia.Threading.Dispatcher.UIThread.Post(rebuild); });
             DockPanel.SetDock(kind, Dock.Left);
             row.Children.Add(kind);
             if (a.Kind is Act.Move or Act.Copy) { var pick = Combo(folderChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
             else if (a.Kind == Act.Tag) { var pick = Combo(TagChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
             else row.Children.Add(new Panel());
-            ActList.Children.Add(row);
+            host.Children.Add(row);
         }
     }
 
@@ -333,6 +519,335 @@ public partial class SettingsWindow : Window
 
     void AddCond_Click(object? sender, RoutedEventArgs e) { rule?.Conds.Add(new Cond()); BuildRows(); }
     void AddAct_Click(object? sender, RoutedEventArgs e) { rule?.Actions.Add(new RuleAction()); BuildRows(); }
+
+    /// <summary>Moves an item of a settings list up or down, keeping it chosen in its ListBox.</summary>
+    static void MoveIn<TItem>(List<TItem> list, TItem? item, int by, ListBox box) where TItem : class
+    {
+        if (item is null) return;
+        int i = list.IndexOf(item), j = i + by;
+        if (i < 0 || j < 0 || j >= list.Count) return;
+        (list[i], list[j]) = (list[j], list[i]);
+        box.ItemsSource = list.ToList();
+        box.SelectedItem = item;
+    }
+
+    /// <summary>A name was typed: the list shows it (its items aren't observable), the item stays chosen.</summary>
+    static void Relist<TItem>(List<TItem> list, TItem item, ListBox box)
+    {
+        box.ItemsSource = list.ToList();
+        box.SelectedItem = item;
+    }
+
+    // ---------- quick steps ----------
+
+    void StepList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        step = StepList.SelectedItem as QuickStep;
+        StepForm.IsVisible = step is not null;
+        if (step is null) return;
+        loadingTool = true;
+        StepName.Text = step.Name;
+        BuildStepRows();
+        loadingTool = false;
+    }
+
+    void BuildStepRows() { if (step is not null) ActRows(StepActList, step.Actions, StepActs, BuildStepRows); }
+
+    void StepName_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (step is null || loadingTool) return;
+        step.Name = StepName.Text ?? "";
+        Relist(s.QuickSteps, step, StepList);
+    }
+
+    void AddStep_Click(object? sender, RoutedEventArgs e)
+    {
+        var q = new QuickStep { Actions = [new RuleAction { Kind = Act.MarkRead }] };
+        s.QuickSteps.Add(q);
+        Relist(s.QuickSteps, q, StepList);
+        StepName.Focus();
+        StepName.SelectAll();
+    }
+
+    void RemoveStep_Click(object? sender, RoutedEventArgs e)
+    {
+        if (step is null) return;
+        s.QuickSteps.Remove(step);
+        StepList.ItemsSource = s.QuickSteps.ToList();
+    }
+
+    void StepUp_Click(object? sender, RoutedEventArgs e) => MoveIn(s.QuickSteps, step, -1, StepList);
+    void StepDown_Click(object? sender, RoutedEventArgs e) => MoveIn(s.QuickSteps, step, 1, StepList);
+    void AddStepAct_Click(object? sender, RoutedEventArgs e) { step?.Actions.Add(new RuleAction()); BuildStepRows(); }
+
+    // ---------- color rules ----------
+
+    void ColorList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        colorRule = ColorList.SelectedItem as ColorRule;
+        ColorForm.IsVisible = colorRule is not null;
+        if (colorRule is null) return;
+        loadingTool = true;
+        ColorName.Text = colorRule.Name;
+        ColorAll.IsChecked = colorRule.MatchAll;
+        ColorAny.IsChecked = !colorRule.MatchAll;
+        BuildSwatches();
+        BuildColorRows();
+        loadingTool = false;
+    }
+
+    void BuildColorRows() { if (colorRule is not null) CondRows(ColorCondList, colorRule.Conds, ColorFields, BuildColorRows); }
+
+    void BuildSwatches()
+    {
+        ColorSwatches.Children.Clear();
+        if (colorRule is null) return;
+        var accent = Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Accent") as IBrush;
+        foreach (var (hex, name) in RuleColors)
+        {
+            bool on = colorRule.Color.Equals(hex, StringComparison.OrdinalIgnoreCase);
+            var dot = new Border
+            {
+                Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.Parse(hex)),
+                Child = on ? new TextBlock { Text = Icons.Checkmark, Classes = { "icon" }, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center } : null,
+            };
+            var ring = new Border { Child = dot, Padding = new Thickness(2), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), BorderBrush = on ? accent : Brushes.Transparent };
+            var b = new Button { Content = ring, Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
+            ToolTip.SetTip(b, name);
+            Avalonia.Automation.AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => { if (colorRule is null) return; colorRule.Color = hex; BuildSwatches(); Relist(s.ColorRules, colorRule, ColorList); };
+            ColorSwatches.Children.Add(b);
+        }
+    }
+
+    void ColorName_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (colorRule is null || loadingTool) return;
+        colorRule.Name = ColorName.Text ?? "";
+        Relist(s.ColorRules, colorRule, ColorList);
+    }
+
+    void ColorMatch_Changed(object? sender, RoutedEventArgs e) { if (colorRule is not null && !loadingTool) colorRule.MatchAll = ColorAll.IsChecked == true; }
+
+    void AddColor_Click(object? sender, RoutedEventArgs e)
+    {
+        var r = new ColorRule { Name = T("New color rule"), Conds = [new Cond { Field = Field.From, Op = Op.Contains }] };
+        s.ColorRules.Add(r);
+        Relist(s.ColorRules, r, ColorList);
+        ColorName.Focus();
+        ColorName.SelectAll();
+    }
+
+    void RemoveColor_Click(object? sender, RoutedEventArgs e)
+    {
+        if (colorRule is null) return;
+        s.ColorRules.Remove(colorRule);
+        ColorList.ItemsSource = s.ColorRules.ToList();
+    }
+
+    void ColorUp_Click(object? sender, RoutedEventArgs e) => MoveIn(s.ColorRules, colorRule, -1, ColorList);
+    void ColorDown_Click(object? sender, RoutedEventArgs e) => MoveIn(s.ColorRules, colorRule, 1, ColorList);
+    void AddColorCond_Click(object? sender, RoutedEventArgs e) { colorRule?.Conds.Add(new Cond()); BuildColorRows(); }
+
+    // ---------- saved searches ----------
+
+    void SearchList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        search = SearchList.SelectedItem as SavedSearch;
+        SearchForm.IsVisible = search is not null;
+        if (search is null) return;
+        loadingTool = true;
+        SearchName.Text = search.Name;
+        SearchQuery.Text = search.Query;
+        Select(SearchAccount, search.AccountId ?? "");
+        FillSearchFolders();
+        SearchUnread.IsChecked = search.Quick.HasFlag(Store.Quick.Unread);
+        SearchStarred.IsChecked = search.Quick.HasFlag(Store.Quick.Flagged);
+        SearchAttach.IsChecked = search.Quick.HasFlag(Store.Quick.Attachments);
+        loadingTool = false;
+    }
+
+    /// <summary>One folder of the chosen account (or of any, for every account), or all of them.</summary>
+    void FillSearchFolders()
+    {
+        if (search is null) return;
+        var acc = search.AccountId;
+        var choices = folderChoices.Where(c => acc is null || ((string)c.Value).StartsWith(acc + "|", StringComparison.Ordinal)).Prepend(new Choice(T("Every folder"), "")).ToList();
+        if (search.Folder is { } f && !choices.Any(c => (string)c.Value == f)) search.Folder = null;   // a folder of another account
+        bool was = loadingTool;
+        loadingTool = true;
+        SearchFolder.ItemsSource = choices;
+        Select(SearchFolder, search.Folder ?? "");
+        loadingTool = was;
+    }
+
+    void SearchForm_Changed(object? sender, TextChangedEventArgs e)
+    {
+        if (search is null || loadingTool) return;
+        search.Name = SearchName.Text ?? "";
+        search.Query = (SearchQuery.Text ?? "").Trim();
+        if (sender == SearchName) Relist(s.SavedSearches, search, SearchList);
+    }
+
+    void SearchAccount_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (search is null || loadingTool) return;
+        search.AccountId = SearchAccount.SelectedItem is Choice { Value: string id } && id.Length > 0 ? id : null;
+        FillSearchFolders();
+    }
+
+    void SearchFolder_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (search is null || loadingTool) return;
+        search.Folder = SearchFolder.SelectedItem is Choice { Value: string f } && f.Length > 0 ? f : null;
+    }
+
+    void SearchQuick_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (search is null || loadingTool) return;
+        search.Quick = (SearchUnread.IsChecked == true ? Store.Quick.Unread : 0) | (SearchStarred.IsChecked == true ? Store.Quick.Flagged : 0) | (SearchAttach.IsChecked == true ? Store.Quick.Attachments : 0);
+    }
+
+    void AddSearch_Click(object? sender, RoutedEventArgs e)
+    {
+        var x = new SavedSearch();
+        s.SavedSearches.Add(x);
+        Relist(s.SavedSearches, x, SearchList);
+        SearchName.Focus();
+        SearchName.SelectAll();
+    }
+
+    void RemoveSearch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (search is null) return;
+        s.SavedSearches.Remove(search);
+        SearchList.ItemsSource = s.SavedSearches.ToList();
+    }
+
+    void SearchUp_Click(object? sender, RoutedEventArgs e) => MoveIn(s.SavedSearches, search, -1, SearchList);
+    void SearchDown_Click(object? sender, RoutedEventArgs e) => MoveIn(s.SavedSearches, search, 1, SearchList);
+
+    // ---------- senders: allowed and blocked ----------
+
+    /// <summary>An address or "@domain" as typed, or null (and the box says why) when it is neither.</summary>
+    static string? Entry(TextBox box)
+    {
+        var t = (box.Text ?? "").Trim();
+        bool ok = t.StartsWith('@') ? t.Length > 3 && t.IndexOf('.', 1) > 1 && !t[1..].Contains('@') : t.Contains('@') && MimeKit.MailboxAddress.TryParse(t, out _);
+        return ok ? t : null;
+    }
+
+    void AddAllowed_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Entry(AllowedNew) is not { } entry) { AllowedNew.SelectAll(); AllowedNew.Focus(); return; }
+        Screener.Approve(entry);   // allowed, and their held mail comes in
+        AllowedNew.Text = "";
+        AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+    }
+
+    void RemoveAllowed_Click(object? sender, RoutedEventArgs e)
+    {
+        foreach (var t in AllowedList.SelectedItems?.Cast<string>().ToList() ?? []) s.ScreenerAllowed.Remove(t);
+        AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+    }
+
+    void AddBlocked_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Entry(BlockedNew) is not { } entry) { BlockedNew.SelectAll(); BlockedNew.Focus(); return; }
+        Senders.Block(entry, existing: false);   // from now on; mail already here stays where it is
+        BlockedNew.Text = "";
+        BlockedList.ItemsSource = s.Blocked.ToList();
+        AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+    }
+
+    void RemoveBlocked_Click(object? sender, RoutedEventArgs e)
+    {
+        foreach (var t in BlockedList.SelectedItems?.Cast<string>().ToList() ?? []) Senders.Unblock(t);
+        BlockedList.ItemsSource = s.Blocked.ToList();
+    }
+
+    // ---------- templates ----------
+
+    void TemplateList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        template = TemplateList.SelectedItem as MessageTemplate;
+        TemplateForm.IsVisible = template is not null;
+        if (template is null) return;
+        loadingTool = true;
+        TplName.Text = template.Name; TplTo.Text = template.To; TplCc.Text = template.Cc; TplBcc.Text = template.Bcc; TplSubject.Text = template.Subject;
+        TplBody.Text = Html.ToText(template.Body).Trim();
+        TplFiles.ItemsSource = template.Attachments.ToList();
+        loadingTool = false;
+    }
+
+    void Template_Changed(object? sender, TextChangedEventArgs e)
+    {
+        if (template is null || loadingTool) return;
+        template.Name = TplName.Text ?? "";
+        template.To = (TplTo.Text ?? "").Trim(); template.Cc = (TplCc.Text ?? "").Trim(); template.Bcc = (TplBcc.Text ?? "").Trim();
+        template.Subject = TplSubject.Text ?? "";
+        // Edited here, the text is plain: each line a line of the message.
+        if (sender == TplBody) template.Body = string.Join("<br>", Html.Encode(TplBody.Text ?? "").Split('\n').Select(l => l.TrimEnd('\r')));
+        if (sender == TplName) Relist(s.MessageTemplates, template, TemplateList);
+    }
+
+    void TemplateField_GotFocus(object? sender, Avalonia.Input.FocusChangedEventArgs e) => placeholderTarget = sender as TextBox;
+
+    void Placeholder_Click(object? sender, RoutedEventArgs e)
+    {
+        var items = new List<Control>();
+        foreach (var (token, meaning) in MessageTemplate.Placeholders)
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            header.Children.Add(new TextBlock { Text = token, FontWeight = FontWeight.SemiBold, MinWidth = 96 });
+            header.Children.Add(new TextBlock { Text = meaning, Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center });
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => InsertPlaceholder(token);
+            items.Add(item);
+        }
+        new MenuFlyout { ItemsSource = items, Placement = PlacementMode.BottomEdgeAlignedRight }.ShowAt(PlaceholderButton);
+    }
+
+    void InsertPlaceholder(string token)
+    {
+        var box = placeholderTarget ?? TplBody;
+        var text = box.Text ?? "";
+        int at = Math.Clamp(box.CaretIndex, 0, text.Length);
+        box.Text = text.Insert(at, token);
+        box.Focus();
+        box.CaretIndex = at + token.Length;
+    }
+
+    void AddTemplate_Click(object? sender, RoutedEventArgs e)
+    {
+        var t = new MessageTemplate();
+        s.MessageTemplates.Add(t);
+        Relist(s.MessageTemplates, t, TemplateList);
+        TplName.Focus();
+        TplName.SelectAll();
+    }
+
+    void RemoveTemplate_Click(object? sender, RoutedEventArgs e)
+    {
+        if (template is null) return;
+        s.MessageTemplates.Remove(template);
+        TemplateList.ItemsSource = s.MessageTemplates.ToList();
+    }
+
+    async void AttachTemplateFile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (template is null) return;
+        var picked = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true, Title = T("Attach files") });
+        foreach (var p in picked.Select(f => f.TryGetLocalPath()).OfType<string>()) if (!template.Attachments.Contains(p)) template.Attachments.Add(p);
+        TplFiles.ItemsSource = template.Attachments.ToList();
+    }
+
+    void RemoveTemplateFile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (template is null || (sender as Control)?.DataContext is not string path) return;
+        template.Attachments.Remove(path);
+        TplFiles.ItemsSource = template.Attachments.ToList();
+    }
 
     // ---------- privacy, general ----------
 
@@ -405,6 +920,394 @@ public partial class SettingsWindow : Window
         QuickTextList.ItemsSource = s.Templates.ToList();
     }
 
+    // ---------- calendar & contacts: CalDAV / CardDAV ----------
+
+    void LoadDav(DavAccount? select = null)
+    {
+        var rows = s.DavAccounts.Select(a => { var (text, error) = DavSync.StatusOf(a.Id); return new DavRow(a, text, error); }).ToList();
+        DavList.SelectionChanged -= DavList_SelectionChanged;
+        DavList.ItemsSource = rows;
+        var keep = select ?? (davIsNew ? null : dav);
+        DavList.SelectedItem = rows.FirstOrDefault(r => r.A.Id == keep?.Id);
+        DavList.SelectionChanged += DavList_SelectionChanged;
+        DavEmpty.IsVisible = rows.Count == 0;
+        if (DavList.SelectedItem is DavRow r0) EditDav(r0.A, isNew: false);
+        else if (!davIsNew && rows.Count > 0) DavList.SelectedIndex = 0;
+        else if (!davIsNew) DavForm.IsVisible = false;
+    }
+
+    void DavList_SelectionChanged(object? sender, SelectionChangedEventArgs e) { if (DavList.SelectedItem is DavRow r) EditDav(r.A, isNew: false); }
+
+    void AddDav_Click(object? sender, RoutedEventArgs e)
+    {
+        DavList.SelectedItem = null;
+        EditDav(new DavAccount(), isNew: true);
+        DUser.Focus();
+    }
+
+    /// <summary>The preset an account was made with: its server is that preset's; anything else is Other.</summary>
+    static DavPreset? PresetOf(DavAccount a) => DavPresets.All.FirstOrDefault(p => p.CalDav.Length > 0 && p.Supported && p.CalDavFor(a.User) == a.Url);
+
+    void EditDav(DavAccount a, bool isNew)
+    {
+        if (davIsNew && dav is not null && dav != a) DavSync.Forget(dav.Id);   // a tested account that was never added
+        dav = a;
+        davIsNew = isNew;
+        DavForm.IsVisible = true;
+        DUser.Text = a.User; DPassword.Text = isNew ? "" : a.Password ?? ""; DName.Text = a.Name; DUrl.Text = a.Url; DCardUrl.Text = a.CardUrl;
+        var preset = isNew ? DavPresets.All[0] : PresetOf(a);
+        DProvider.SelectedItem = DProvider.Items.OfType<Choice>().FirstOrDefault(c => preset is null ? c.Value is "other" : c.Value == preset);
+        DSave.Content = isNew ? T("Add") : T("Save");
+        DSync.IsVisible = !isNew;
+        var (text, error) = isNew ? ("", false) : DavSync.StatusOf(a.Id);
+        ShowDavStatus(text, error);
+        BuildCollections();
+    }
+
+    DavPreset? ChosenPreset => DProvider.SelectedItem is Choice { Value: DavPreset p } ? p : null;
+
+    void DProvider_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        var p = ChosenPreset;
+        bool other = DProvider.SelectedItem is Choice { Value: "other" };
+        DNote.Text = p?.Note ?? T("Enter the server's address. With only an email address, Mail Labs looks for the server at its domain.");
+        DServerRow.IsVisible = other || p is { CalDav.Length: 0 };   // Nextcloud and Other: the user's own server
+        DCardRow.IsVisible = other;
+        bool can = p is null || p.Supported;   // Google: only says why not
+        DFields.IsVisible = DButtons.IsVisible = can;
+    }
+
+    /// <summary>An address typed first picks its provider, when it is a known one.</summary>
+    void DUser_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (!davIsNew || DavPresets.ForAddress((DUser.Text ?? "").Trim()) is not { } p) return;
+        DProvider.SelectedItem = DProvider.Items.OfType<Choice>().FirstOrDefault(c => c.Value == p);
+    }
+
+    /// <summary>The form as an account (the one being edited, changed), or null with the reason shown.</summary>
+    DavAccount? ReadDav()
+    {
+        if (dav is null) return null;
+        var user = (DUser.Text ?? "").Trim();
+        var password = DPassword.Text ?? "";
+        if (user.Length == 0) { ShowDavStatus(T("Write your email or user name."), true); DUser.Focus(); return null; }
+        if (password.Length == 0) { ShowDavStatus(T("Write the password."), true); DPassword.Focus(); return null; }
+        var p = ChosenPreset;
+        string url = (DUrl.Text ?? "").Trim(), card = (DCardUrl.Text ?? "").Trim();
+        if (p is { CalDav.Length: > 0 }) { url = p.CalDavFor(user); card = p.CardDavFor(user); }
+        else if (url.Length == 0) { ShowDavStatus(T("Write the server's address."), true); DUrl.Focus(); return null; }
+        if (p is { CalDav.Length: 0 }) card = "";   // Nextcloud: the same server for both
+        var a = new DavAccount { Id = dav.Id, Name = (DName.Text ?? "").Trim(), User = user, Url = url, CardUrl = card };
+        if (!davIsNew && password == dav.Password) a.Secret = dav.Secret;   // unchanged: no new keyring entry
+        else a.Password = password;
+        return a;
+    }
+
+    void ShowDavStatus(string text, bool error)
+    {
+        DStatus.Text = text;
+        DStatus.Foreground = Conv.StatusBrush.Convert(error, typeof(IBrush), null, System.Globalization.CultureInfo.CurrentCulture) as IBrush;
+        DStatus.IsVisible = text.Length > 0;
+    }
+
+    async Task<DavAccount?> TestDav()
+    {
+        if (ReadDav() is not { } a) return null;
+        DSave.IsEnabled = DTest.IsEnabled = false;
+        ShowDavStatus(T("Connecting…"), false);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var error = await DavSync.Test(a, cts.Token);
+        DSave.IsEnabled = DTest.IsEnabled = true;
+        if (dav?.Id != a.Id) return null;   // another account was chosen meanwhile
+        BuildCollections();
+        if (error is not null) { ShowDavStatus(error, true); return null; }
+        int cals = DavSync.Collections(a.Id).Count(c => c.Kind == "calendar"), books = DavSync.Collections(a.Id).Count(c => c.Kind == "contacts");
+        ShowDavStatus(T("Found {0} calendars and address books.", cals + books), false);
+        return a;
+    }
+
+    async void DavTest_Click(object? sender, RoutedEventArgs e) => await TestDav();
+
+    async void DavSave_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await TestDav() is not { } a) return;
+        int i = s.DavAccounts.FindIndex(x => x.Id == a.Id);
+        if (i >= 0) s.DavAccounts[i] = a; else s.DavAccounts.Add(a);
+        s.Save();
+        davIsNew = false;
+        dav = a;
+        DavSync.SyncNow();
+        LoadDav(a);
+        ShowDavStatus(T("Saved."), false);
+    }
+
+    void DavSync_Click(object? sender, RoutedEventArgs e)
+    {
+        DavSync.SyncNow();
+        ShowDavStatus(T("Syncing…"), false);
+    }
+
+    async void RemoveDav_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DavList.SelectedItem is not DavRow { A: var a }) return;
+        if (!await Dialogs.Confirm(this, T("Remove this account? Its calendars and contacts will leave this computer. They stay on the server."), T("Remove"), danger: true)) return;
+        s.DavAccounts.Remove(a);
+        s.Save();
+        await Task.Run(() => DavSync.Forget(a.Id));
+        LinuxSecrets.Forget(a.Id);
+        dav = null;
+        LoadDav();
+    }
+
+    void DavStatusChanged(string accountId, string text, bool error)
+    {
+        if (!PageDav.IsVisible) return;
+        if (DavList.ItemsSource is List<DavRow> rows && rows.FindIndex(r => r.A.Id == accountId) is var i and >= 0)
+        {
+            rows[i] = rows[i] with { Status = text, Error = error };
+            DavList.SelectionChanged -= DavList_SelectionChanged;
+            var sel = DavList.SelectedIndex;
+            DavList.ItemsSource = rows.ToList();
+            DavList.SelectedIndex = sel;
+            DavList.SelectionChanged += DavList_SelectionChanged;
+        }
+        if (dav?.Id == accountId && !davIsNew) { ShowDavStatus(text, error); BuildCollections(); }
+    }
+
+    /// <summary>The account's calendars and address books: on or off, the calendars' colours, when they last synced.</summary>
+    void BuildCollections()
+    {
+        DCollections.Children.Clear();
+        if (dav is null) return;
+        var all = DavSync.Collections(dav.Id);
+        foreach (var (kind, heading) in new[] { ("calendar", T("Calendars")), ("contacts", T("Address books")) })
+        {
+            var list = all.Where(c => c.Kind == kind).ToList();
+            if (list.Count == 0) continue;
+            DCollections.Children.Add(new TextBlock { Text = heading, Classes = { "title" }, Margin = new Thickness(0, 8, 0, 8) });
+            var rows = new StackPanel();
+            foreach (var c in list) rows.Children.Add(CollectionRow(c));
+            var well = new Border { Child = rows, CornerRadius = new CornerRadius(10), Padding = new Thickness(4), Margin = new Thickness(0, 0, 0, 8) };
+            well.Bind(Border.BackgroundProperty, well.GetResourceObservable("Well"));
+            DCollections.Children.Add(well);
+        }
+    }
+
+    Control CollectionRow(DavCollection c)
+    {
+        var on = new CheckBox { IsChecked = c.Enabled, MinWidth = 0, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(on, c.Name);
+        on.IsCheckedChanged += async (_, _) =>
+        {
+            bool want = on.IsChecked == true;
+            if (want == c.Enabled) return;
+            if (!want)
+            {
+                var table = c.Kind == "calendar" ? "events WHERE calendar" : "contacts WHERE book";
+                bool unsent = await Task.Run(() => Store.Scalar($"SELECT count(*) FROM {table}=$1 AND dirty > 0", c.Id) is long n && n > 0);
+                var text = (c.Kind == "calendar" ? T("Turn off {0}? Its events will leave this computer. They stay on the server.", c.Name)
+                    : T("Turn off {0}? Its contacts will leave this computer. They stay on the server.", c.Name)) + (unsent ? " " + T("Changes not uploaded yet are lost.") : "");
+                if (!await Dialogs.Confirm(this, text, T("Turn off"), danger: unsent)) { on.IsChecked = true; return; }
+            }
+            await Task.Run(() => DavSync.SetEnabled(c.Id, want));
+            BuildCollections();
+        };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(8, 5, 10, 5) };
+        grid.Children.Add(on);
+        if (c.Kind == "calendar")
+        {
+            var dot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Dialogs.CalendarBrush(c.Color) };
+            var pick = new Button { Content = dot, Classes = { "icon" }, Width = 28, Height = 28, Margin = new Thickness(0, 0, 6, 0) };
+            ToolTip.SetTip(pick, T("Color"));
+            Avalonia.Automation.AutomationProperties.SetName(pick, T("Color"));
+            pick.Click += (_, _) => PickCalendarColor(pick, c);
+            Grid.SetColumn(pick, 1);
+            grid.Children.Add(pick);
+        }
+        var name = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        title.Children.Add(new TextBlock { Text = c.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        if (c.ReadOnly)
+        {
+            var chip = new Border { CornerRadius = new CornerRadius(7), Padding = new Thickness(7, 1), Child = new TextBlock { Text = T("Read-only"), FontSize = 11 } };
+            chip.Bind(Border.BackgroundProperty, chip.GetResourceObservable("CapsuleHover"));
+            title.Children.Add(chip);
+        }
+        name.Children.Add(title);
+        if (c.Error.Length > 0) name.Children.Add(new TextBlock { Text = c.Error, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Conv.StatusBrush.Convert(true, typeof(IBrush), null, System.Globalization.CultureInfo.CurrentCulture) as IBrush });
+        Grid.SetColumn(name, 2);
+        grid.Children.Add(name);
+        var synced = new TextBlock
+        {
+            Text = c.Synced is { } when ? T("Last synced {0}", when.ToString(when.Date == DateTime.Today ? "t" : "g", System.Globalization.CultureInfo.CurrentCulture)) : T("Not synced yet"),
+            Classes = { "hint" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
+        };
+        Grid.SetColumn(synced, 3);
+        grid.Children.Add(synced);
+        return grid;
+    }
+
+    /// <summary>The colour a calendar is drawn in here (it isn't sent to the server): the colour rules' ten.</summary>
+    void PickCalendarColor(Control at, DavCollection c)
+    {
+        var panel = new WrapPanel { MaxWidth = 170, Margin = new Thickness(4) };
+        var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var (hex, label) in RuleColors)
+        {
+            bool chosen = c.Color.Equals(hex, StringComparison.OrdinalIgnoreCase);
+            var dot = new Border
+            {
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(Color.Parse(hex)),
+                Child = chosen ? new TextBlock { Text = Icons.Checkmark, Classes = { "icon" }, FontSize = 12, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center } : null,
+            };
+            var b = new Button { Content = dot, Classes = { "icon" }, Width = 30, Height = 30, Margin = new Thickness(1) };
+            ToolTip.SetTip(b, label);
+            Avalonia.Automation.AutomationProperties.SetName(b, label);
+            b.Click += async (_, _) =>
+            {
+                flyout.Hide();
+                await Task.Run(() => DavSync.SetColor(c.Id, hex));
+                BuildCollections();
+            };
+            panel.Children.Add(b);
+        }
+        flyout.ShowAt(at);
+    }
+
+    // ---------- encryption: OpenPGP keys ----------
+
+    KeyRow? ChosenKey => KeyList.SelectedItem as KeyRow;
+
+    async void LoadKeys(string? select = null)
+    {
+        var (keys, unsaved) = await Task.Run(() =>
+        {
+            var k = Pgp.Shared.Keys();
+            return (k, k.Any(x => x.IsOwn && Store.Get("pgp.backup." + x.Fingerprint) is null));
+        });
+        var rows = keys.Select(k => new KeyRow(k)).ToList();
+        var keep = select ?? ChosenKey?.K.Fingerprint;
+        KeyList.ItemsSource = rows;
+        KeyList.SelectedItem = rows.FirstOrDefault(r => r.K.Fingerprint == keep);
+        KeysEmpty.IsVisible = rows.Count == 0;
+        BackupNote.IsVisible = unsaved;
+        UpdateKeyBar();
+    }
+
+    void KeyList_SelectionChanged(object? sender, SelectionChangedEventArgs e) => UpdateKeyBar();
+
+    void UpdateKeyBar()
+    {
+        KeyBar.IsVisible = ChosenKey is not null;
+        if (ChosenKey is not { } k) return;
+        KeyBarName.Text = k.K.Name;
+        KeyBackupButton.IsVisible = k.K.IsOwn;
+    }
+
+    void SayKeys(string text, string problem = "") { KeysStatus.Text = text; KeysProblem.Text = problem; }
+
+    async void NewKey_Click(object? sender, RoutedEventArgs e)
+    {
+        var identities = s.Accounts.Where(a => a.Kind != "local").SelectMany(a => a.Identities).ToList();
+        if (identities.Count == 0) { await Dialogs.Tell(this, T("Add an account first.")); return; }
+        if (await Dialogs.NewKey(this, identities) is not { } made) return;
+        SayKeys(T("Making the key…"));
+        var key = await Pgp.Shared.Generate(made.For.Name, made.For.Email, made.Passphrase, made.Expires);
+        SayKeys(T("Key made for {0}.", made.For.Email));
+        LoadKeys(key.Fingerprint);
+    }
+
+    async void KeyImport_Click(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = T("Import…"), AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType(T("OpenPGP keys")) { Patterns = ["*.asc", "*.gpg", "*.pgp", "*.key"] }, FilePickerFileTypes.All],
+        });
+        var paths = picked.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count == 0) return;
+        var results = await Task.Run(() => paths.Select(p => Pgp.Shared.Import(File.ReadAllBytes(p))).ToList());
+        var keys = results.SelectMany(r => r.Keys).DistinctBy(k => k.Fingerprint).ToList();
+        var problem = string.Join(" ", results.Select(r => r.Problem).Where(p => p.Length > 0).Distinct());
+        SayKeys(keys.Count == 0 ? "" : T("Imported: {0}", string.Join(", ", keys.Select(k => k.Name)))
+            + (keys.Any(k => k.IsOwn) ? " " + T("Use the passphrase you set when you exported it.") : ""), problem);
+        LoadKeys(keys.FirstOrDefault()?.Fingerprint);
+    }
+
+    async void CopyFingerprint_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not KeyRow k || Clipboard is not { } clip) return;
+        await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clip, k.K.Fingerprint);
+        SayKeys(T("Fingerprint copied."));
+    }
+
+    async void KeyExport_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ChosenKey is not { } k) return;
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Files.Safe(k.Name) + "-public.asc", Title = T("Export…") });
+        if (f?.TryGetLocalPath() is not { } path) return;
+        var text = await Task.Run(() => Pgp.Shared.ExportPublic(k.K.Fingerprint));
+        await File.WriteAllTextAsync(path, text);
+        SayKeys(T("Saved."));
+    }
+
+    async void KeyBackup_Click(object? sender, RoutedEventArgs e) { if (ChosenKey is { } k) await BackUp(k); }
+
+    /// <summary>The secret key, still under its passphrase, to a file: after saying what that file is.</summary>
+    async Task<bool> BackUp(KeyRow k)
+    {
+        if (!await Dialogs.Confirm(this, T("This file is your secret key. Anyone who has it and your passphrase can read your encrypted mail. Keep it somewhere safe. Without it, or if you forget the passphrase, mail encrypted to you can't be read."), T("Continue"))) return false;
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Files.Safe(k.Name) + "-secret.asc", Title = T("Back up secret key…") });
+        if (f?.TryGetLocalPath() is not { } path) return false;
+        var fpr = k.K.Fingerprint;
+        await Task.Run(() =>
+        {
+            File.WriteAllText(path, Pgp.Shared.ExportSecret(fpr));
+            Store.Set("pgp.backup." + fpr, DateTime.Now.ToString("o"));
+        });
+        SayKeys(T("Saved."));
+        LoadKeys();
+        return true;
+    }
+
+    async void KeyDelete_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ChosenKey is not { } k) return;
+        if (k.K.IsOwn)
+        {
+            int answer = await Dialogs.Ask(this, T("Delete your own key {0}? Mail encrypted to it can't be read any more, and this can't be undone.", k.K.Name),
+                [T("Delete"), T("Back up first"), T("Cancel")], danger: true);
+            if (answer == 1) { await BackUp(k); return; }
+            if (answer != 0) return;
+        }
+        else if (!await Dialogs.Confirm(this, T("Delete the key of {0}? This can't be undone.", k.K.Name), T("Delete"), danger: true)) return;
+        var fpr = k.K.Fingerprint;
+        await Task.Run(() => Pgp.Shared.Delete(fpr));
+        SayKeys("");
+        LoadKeys();
+    }
+
+    void ForgetPassphrases_Click(object? sender, RoutedEventArgs e)
+    {
+        Pgp.Shared.Forget();
+        SayKeys(T("Passphrases forgotten."));
+    }
+
+    /// <summary>Per sending account: whether its mail carries your public key (only from addresses that have one).</summary>
+    void BuildAutocrypt()
+    {
+        AutocryptList.Children.Clear();
+        var senders = s.Accounts.Where(a => a.Kind != "local").ToList();
+        AutocryptTitle.IsVisible = AutocryptHint.IsVisible = senders.Count > 0;
+        foreach (var a in senders)
+        {
+            var box = new CheckBox { Content = a.Title, IsChecked = a.Autocrypt };
+            ToolTip.SetTip(box, a.Email);
+            box.IsCheckedChanged += (_, _) => { a.Autocrypt = box.IsChecked == true; s.Save(); };
+            AutocryptList.Children.Add(box);
+        }
+    }
+
     // ---------- appearance ----------
 
     void BuildThemePicker()
@@ -446,6 +1349,10 @@ public partial class SettingsWindow : Window
             r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
         }
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
+        s.ScreenerOn = ScreenerOn.IsChecked == true;
+        s.BlockedToSpam = BlockedToSpam.IsChecked == true;
+        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
+        foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && !IsFlag(c.Field));
         s.Save();
     }
 

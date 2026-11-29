@@ -561,7 +561,7 @@ public partial class MainWindow : Window
         TrackerNote.Text = N(trackers, "Tracking pixel blocked", "{0} tracking pixels blocked");
         TrackerNote.Visibility = trackers > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Still encrypted (no key, no passphrase): its parts are the ciphertext, nothing to open.
-        Attachments.ItemsSource = mime.Body is MimeKit.Cryptography.MultipartEncrypted ? null : mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
+        Attachments.ItemsSource = AttachmentIndex.Encrypted(mime) ? null : mime.Attachments.Where(a => !AttachmentIndex.CryptoPart(a)).Select(a => new AttachmentItem(Label(a), a)).ToList();
 
         var cal = mime.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") || (p.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
         invite = cal is null ? [] : Pim.ReadIcs(cal.Text);
