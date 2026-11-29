@@ -24,7 +24,9 @@ public partial class MainWindow : Window
     readonly List<FolderNode> roots = [];
     FolderNode? folder;
     Msg? current;
-    MimeMessage? currentMime;
+    MimeMessage? currentMime;   // as shown: decrypted when it was encrypted (Save as and Source read the stored original)
+    PgpStatus? currentPgp;
+    Action? pgpAction;          // what the OpenPGP banner's button does
     bool remoteAllowed;
     List<CalEvent> invite = [];
     int listVersion;
@@ -55,6 +57,7 @@ public partial class MainWindow : Window
         InitPim();
         InitUpdates();
         InitExtras();
+        InitTools();
         if (s.Accounts.Count == 0) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);
     }
 
@@ -85,6 +88,7 @@ public partial class MainWindow : Window
         if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
         if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
         if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
+        AddToolNodes();
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
@@ -172,13 +176,14 @@ public partial class MainWindow : Window
         foreach (var n in All(roots).Where(n => n.Id > 0)) n.Unread = counts.GetValueOrDefault(n.Id);
         foreach (var r in roots.Where(r => r.IsAccount)) r.Unread = r.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
         UpdateUnifiedCounts(counts);
+        RefreshToolCounts();
         var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
         if (tray is not null) tray.Text = total > 0 ? T("Mail Labs ({0} unread)", total) : "Mail Labs";
         Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
     }
 
     string Signature(List<Store.FolderRow> rows) =>
-        string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence();
+        string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence() + "|" + ToolSignature;
 
     void ShowStatus(string accountId, string text, bool error)
     {
@@ -196,6 +201,8 @@ public partial class MainWindow : Window
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
             AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
+            ScreenerView or SendersView or AttachmentsView => [],   // they span every folder: any change reloads them
+            <= FirstSearch => SearchOf(folder)?.Folders() ?? [],
             _ => [folder.Id],
         };
     }
@@ -221,21 +228,24 @@ public partial class MainWindow : Window
     {
         var version = ++listVersion;
         var search = Search.Text.Trim();
-        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting)
+        if (ReloadTool(version, ref search)) return;   // Senders, Attachments (MainWindow.Tools.cs)
+        List<Msg> list;
+        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView)
         {
             var id = folder.Id;
-            var v = await Task.Run(() => VirtualList(id));
-            if (version != listVersion) return;
-            ListCount.Text = v.Count > 0 ? v.Count.ToString("N0") : "";
-            SetList(v, keep ? Messages.SelectedItem as Msg : null);
-            return;
+            list = await Task.Run(() => VirtualList(id));
         }
-        var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
-        if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
-        var k = kind;
-        var quick = Quick;
-        bool conversations = Grouped;
-        var list = await Task.Run(() => conversations ? Group(Store.List(folders, search, quick, k)) : Store.List(folders, search, quick, k));
+        else
+        {
+            var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
+            if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
+            var k = kind;
+            var saved = search.Length == 0 ? SearchOf(folder) : null;   // a saved search: its own text and quick filters, plus the chips
+            var quick = Quick | (saved?.Quick ?? 0);
+            var text = saved?.Query ?? search;
+            bool conversations = Grouped;
+            list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k)) : Store.List(folders, text, quick, k));
+        }
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
         if (keep && Messages.ItemsSource is List<Msg> old)
@@ -248,12 +258,14 @@ public partial class MainWindow : Window
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
                     o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members;
+                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color;
                     o.Refresh();
                     list[i] = o;
                 }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
         SetList(list, keep ? Messages.SelectedItem as Msg : null);
+        SelectPending(list);
     }
 
     void SetList(List<Msg> list, Msg? select)
@@ -333,7 +345,9 @@ public partial class MainWindow : Window
     void Search_TextChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ListTitle.Text = Search.Text.Length > 0 ? T("Search") : folder?.Name ?? "";
+        bool inTool = folder?.Id is SendersView or AttachmentsView;   // there the box looks among senders or file names
+        ListTitle.Text = Search.Text.Length > 0 && !inTool ? T("Search") : folder?.Name ?? "";
+        SaveSearchButton.Visibility = Search.Text.Trim().Length > 0 && !inTool ? Visibility.Visible : Visibility.Collapsed;
         searchTimer.Stop();
         searchTimer.Start();
     }
@@ -392,7 +406,7 @@ public partial class MainWindow : Window
         if (currentMime is null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not found", ""); return; }
         if (uri.AbsolutePath == "/view")
         {
-            var html = Html.ReaderPage(currentMime, remoteAllowed);
+            var html = Html.ReaderPage(currentMime, remoteAllowed, notices);
             e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.Csp(remoteAllowed)}\r\nReferrer-Policy: no-referrer");
             return;
@@ -415,7 +429,7 @@ public partial class MainWindow : Window
 
     void OpenLink(string uri)
     {
-        if (current is not null && Store.Folder(current.Folder)?.Role == "spam") return;   // links in spam stay dead
+        if (linksOff || current is not null && Store.Folder(current.Folder)?.Role == "spam") return;   // links in spam (and in a likely phish) stay dead
         if (uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { OpenMailto(uri); return; }
         if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
             Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
@@ -438,8 +452,10 @@ public partial class MainWindow : Window
         SpamBanner.Visibility = inSpam ? Visibility.Visible : Visibility.Collapsed;
         SpamButton.ToolTip = inSpam ? T("Not spam (Shift+J)") : T("Spam (J)");
         ArchiveButton.IsEnabled = row is not null && Store.FolderByRole(row.Account, "archive") is not null;
-        RemoteBanner.Visibility = InviteBanner.Visibility = Visibility.Collapsed;
+        RemoteBanner.Visibility = InviteBanner.Visibility = PgpBanner.Visibility = Visibility.Collapsed;
+        currentPgp = null;
         Attachments.ItemsSource = null;
+        ShowTools(m);   // Screener bar, note (MainWindow.Tools.cs)
         var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
         if (unread.Count > 0) { Mailer.SetFlag(unread, MF.Seen, true); m.Refresh(); }
 
@@ -467,8 +483,67 @@ public partial class MainWindow : Window
             Render(m, currentMime);
             return;
         }
-        Render(m, mime);
+        // Decrypted and its signature checked off the window's thread; a passphrase, when needed, is asked on it.
+        var (shown, pgp) = await Task.Run(() => Pgp.Shared.Open(mime));
+        if (current != m) return;
+        currentPgp = pgp;
+        await CheckSafety(m, shown);
+        if (current != m) return;
+        ShowPgp(shown, pgp);
+        Render(m, shown);
     }
+
+    // ---------- OpenPGP in the reader ----------
+
+    /// <summary>
+    /// The message's OpenPGP state as a notice on the page, like the safety warnings: info when all is well, amber when
+    /// something is wrong or the signer's key is missing, with the signer's fingerprint to compare. A passphrase not
+    /// given gets the banner with Try again instead; an attached key, the banner with Import.
+    /// </summary>
+    void ShowPgp(MimeMessage shown, PgpStatus pgp)
+    {
+        pgpAction = null;
+        PgpButton.Visibility = Visibility.Visible;
+        if (pgp.Encryption is PgpEncryption.WrongPassphrase or PgpEncryption.NoPassphrase)
+        {
+            PgpBannerLook(warn: true, "\uE72E");
+            PgpText.Text = pgp.Text;
+            PgpButton.Content = T("Try again");
+            pgpAction = () => { if (current is { } again) Show(again); };
+        }
+        else
+        {
+            if (pgp.Text.Length > 0)
+            {
+                var level = pgp.Problem || pgp.Signature == PgpSignature.UnknownKey ? Safety.Level.Warning : Safety.Level.Info;
+                var fpr = pgp.SignerFingerprint.Length > 0 ? "  " + T("Fingerprint {0}", string.Join(" ", pgp.SignerFingerprint.Chunk(4).Select(c => new string(c)))) : "";
+                notices = [.. notices ?? [], (level, pgp.Text + fpr)];
+            }
+            if (Pgp.HasAttachedKey(shown))
+            {
+                PgpBannerLook(warn: false, "\uE8D7");
+                PgpText.Text = T("This message has an OpenPGP key attached.");
+                PgpButton.Content = T("Import");
+                pgpAction = async () =>
+                {
+                    var keys = await Task.Run(() => Pgp.Shared.ImportAttached(shown));
+                    PgpText.Text = keys.Count > 0 ? T("Imported: {0}", string.Join(", ", keys.Select(k => k.Name))) : T("No OpenPGP key was found in this file.");
+                    PgpButton.Visibility = Visibility.Collapsed;
+                };
+            }
+        }
+        PgpBanner.Visibility = pgpAction is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void PgpBannerLook(bool warn, string icon)
+    {
+        PgpBanner.SetResourceReference(Border.BackgroundProperty, warn ? "AmberTint" : "AccentTint");
+        PgpText.SetResourceReference(TextBlock.ForegroundProperty, warn ? "Amber" : "AccentText");
+        PgpIcon.SetResourceReference(TextBlock.ForegroundProperty, warn ? "Amber" : "AccentText");
+        PgpIcon.Text = icon;
+    }
+
+    void PgpBanner_Click(object sender, RoutedEventArgs e) => pgpAction?.Invoke();
 
     void Render(Msg m, MimeMessage mime)
     {
@@ -485,7 +560,8 @@ public partial class MainWindow : Window
         int trackers = mime.HtmlBody is { } body ? Html.Trackers(body) : 0;
         TrackerNote.Text = N(trackers, "Tracking pixel blocked", "{0} tracking pixels blocked");
         TrackerNote.Visibility = trackers > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Attachments.ItemsSource = mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
+        // Still encrypted (no key, no passphrase): its parts are the ciphertext, nothing to open.
+        Attachments.ItemsSource = mime.Body is MimeKit.Cryptography.MultipartEncrypted ? null : mime.Attachments.Select(a => new AttachmentItem(Label(a), a)).ToList();
 
         var cal = mime.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") || (p.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
         invite = cal is null ? [] : Pim.ReadIcs(cal.Text);
@@ -612,9 +688,16 @@ public partial class MainWindow : Window
         var acc = AccountFor(m);
         if (acc is null) { Settings_Click(this, new RoutedEventArgs()); return; }
         MimeMessage? mime = m is null ? null : m == current && currentMime is not null ? currentMime : await Mailer.LoadBody(m);
+        // An answer quotes what was read, so encrypted mail is decrypted first; and it starts encrypted.
+        bool encrypted = m is not null && m == current && currentPgp?.Encrypted == true;
+        if (mime is not null && m != current && mode != ComposeMode.New)
+        {
+            var (shown, pgp) = await Task.Run(() => Pgp.Shared.Open(mime));
+            (mime, encrypted) = (shown, pgp.Encrypted);
+        }
         if (m is not null && Store.Folder(m.Folder)?.Role == "drafts" && mode == ComposeMode.Reply) mode = ComposeMode.Draft;
         // Not owned (it may outlive or hide behind the main window), so it is placed over it by hand: same monitor.
-        var w = new ComposeWindow(s, acc, mode, m, mime, to) { WindowStartupLocation = WindowStartupLocation.Manual };
+        var w = new ComposeWindow(s, acc, mode, m, mime, to) { WindowStartupLocation = WindowStartupLocation.Manual, EncryptedOriginal = encrypted && mode != ComposeMode.Draft };
         var (l, t, ww, hh) = WindowState == WindowState.Maximized ? (RestoreBounds.Left, RestoreBounds.Top, RestoreBounds.Width, RestoreBounds.Height) : (Left, Top, ActualWidth, ActualHeight);
         w.Left = l + Math.Max(0, (ww - w.Width) / 2) + 24;
         w.Top = t + Math.Max(0, (hh - w.Height) / 2) + 24;
@@ -754,6 +837,8 @@ public partial class MainWindow : Window
         PinMenu.Header = sel.All(m => m.Pinned) ? T("Unpin") : T("Pin to top");
         EditScheduledMenu.Visibility = sel[0].OutboxId > 0 ? Visibility.Visible : Visibility.Collapsed;
         StopWaitingMenu.Visibility = folder?.Id == Waiting ? Visibility.Visible : Visibility.Collapsed;
+        FillQuickSteps(QuickStepsMenu, Selected);
+        UpdateToolMenu(Messages.SelectedItem as Msg, NoteMenu, MuteMenu, BlockMenu, BlockDomainMenu, Messages.SelectedItems.Count == 1);
     }
 
     void Pin_Click(object sender, RoutedEventArgs e) => TogglePin(Selected());
@@ -801,7 +886,11 @@ public partial class MainWindow : Window
     {
         var tvi = Ancestor<TreeViewItem>(e.OriginalSource as DependencyObject);
         menuFolder = tvi?.DataContext as FolderNode;
-        if (menuFolder is null || menuFolder.Id <= 0) { e.Handled = true; return; }
+        bool saved = SearchOf(menuFolder) is not null;   // a saved search: mark read, rename, delete
+        if (menuFolder is null || menuFolder.Id <= 0 && !saved) { e.Handled = true; return; }
+        RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        RenameSearchMenu.Visibility = DeleteSearchMenu.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+        EmptySeparator.Visibility = saved || menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Visibility = menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
@@ -815,7 +904,11 @@ public partial class MainWindow : Window
     async void MarkFolderRead_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null) return;
-        var list = await Task.Run(() => Store.List([menuFolder.Id], "", Store.Quick.Unread));
+        var id = menuFolder.Id;
+        var ss = SearchOf(menuFolder);
+        // A saved search: what it finds (never every folder, which an empty folder list would mean).
+        var list = await Task.Run(() => ss is null ? Store.List([id], "", Store.Quick.Unread)
+            : ss.Folders() is { Count: > 0 } fs ? Store.List(fs, ss.Query, ss.Quick | Store.Quick.Unread) : []);
         Mailer.SetFlag(list, MF.Seen, true);
         Reload(keep: true);
     }
@@ -928,6 +1021,7 @@ public partial class MainWindow : Window
                 case Key.R: Compose(ComposeMode.Reply); break;
                 case Key.L: Compose(ComposeMode.Forward); break;
                 case Key.K or Key.F or Key.E: RailMail.IsChecked = true; Search.Focus(); Search.SelectAll(); break;
+                case >= Key.D1 and <= Key.D9 when shift: RunQuickStepAt(e.Key - Key.D1); break;   // Quick Steps 1 to 9
                 case Key.D1: RailMail.IsChecked = true; break;
                 case Key.D2: RailContacts.IsChecked = true; break;
                 case Key.D3: RailCalendar.IsChecked = true; break;
@@ -1017,6 +1111,7 @@ public partial class MainWindow : Window
     {
         new SettingsWindow(s) { Owner = this }.ShowDialog();
         AfterAccountsChanged();
+        if (CalendarView.IsVisible) RefreshCalendar();   // a calendar's colour may have changed
     }
 
     void Import_Click(object sender, RoutedEventArgs e)
@@ -1029,6 +1124,7 @@ public partial class MainWindow : Window
     void AfterAccountsChanged()
     {
         s.Save();
+        FillAccountPicker();
         BuildFolders();
         Reload();
     }

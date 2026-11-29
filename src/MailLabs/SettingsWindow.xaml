@@ -3,10 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MailLabs"
         xmlns:core="clr-namespace:MailLabs;assembly=MailLabs.Core"
-        Title="{local:T 'Settings'}" Icon="maillabs.ico" Width="980" Height="720" MinWidth="820" MinHeight="560"
+        Title="{local:T 'Settings'}" Icon="maillabs.ico" Width="1120" Height="740" MinWidth="1000" MinHeight="560"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
         Background="{DynamicResource Ground}" UseLayoutRounding="True" ShowInTaskbar="False" Closing="Window_Closing">
     <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
         <Style x:Key="Side" TargetType="ListBox">
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="Transparent" />
@@ -55,12 +56,126 @@
         </Style>
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Margin" Value="0,0,0,10" /></Style>
         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Setter Property="Margin" Value="0,0,0,10" /></Style>
+
+        <!-- A condition row (filters, colour rules). The field list comes from the ItemsControl's Tag: colour rules add Tag, Unread and Starred. -->
+        <DataTemplate x:Key="CondRow" DataType="{x:Type core:Cond}">
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="8" /><ColumnDefinition Width="150" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <ComboBox ItemsSource="{Binding Tag, RelativeSource={RelativeSource AncestorType=ItemsControl}}" SelectedValue="{Binding Field}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="CondField_SelectionChanged" />
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Ops, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Op}" SelectedValuePath="Value" DisplayMemberPath="Text" />
+                <TextBox x:Name="ValueBox" Grid.Column="4" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+                <ComboBox x:Name="TagValue" Grid.Column="4" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                <Button Grid.Column="5" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveCond_Click" ToolTip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <!-- Yes/no fields need no value; a tag is picked from the list. -->
+                <DataTrigger Binding="{Binding Field}" Value="HasAttachment"><Setter TargetName="ValueBox" Property="Visibility" Value="Hidden" /></DataTrigger>
+                <DataTrigger Binding="{Binding Field}" Value="Unread"><Setter TargetName="ValueBox" Property="Visibility" Value="Hidden" /></DataTrigger>
+                <DataTrigger Binding="{Binding Field}" Value="Flagged"><Setter TargetName="ValueBox" Property="Visibility" Value="Hidden" /></DataTrigger>
+                <DataTrigger Binding="{Binding Field}" Value="Tags">
+                    <Setter TargetName="ValueBox" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="TagValue" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- An action row (filters, quick steps). -->
+        <DataTemplate x:Key="ActRow" DataType="{x:Type core:RuleAction}">
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <ComboBox ItemsSource="{Binding Acts, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Kind}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="ActKind_SelectionChanged" />
+                <ComboBox x:Name="FolderPick" Grid.Column="2" ItemsSource="{Binding FolderChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                <ComboBox x:Name="TagPick" Grid.Column="2" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveAct_Click" ToolTip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="Move"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Copy"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Tag"><Setter TargetName="TagPick" Property="Visibility" Value="Visible" /></DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A calendar or address book of a calendar account: on or off, its colour (calendars), read-only, when it last synced, what went wrong. -->
+        <DataTemplate x:Key="CollectionRow" DataType="{x:Type local:CollectionRow}">
+            <DockPanel Margin="0,0,0,10">
+                <CheckBox IsChecked="{Binding C.Enabled, Mode=OneWay}" Tag="{Binding}" Click="Collection_Click" VerticalAlignment="Top" Margin="0,0,4,0" MinWidth="0"
+                          AutomationProperties.Name="{Binding C.Name}" />
+                <Button x:Name="Dot" Width="24" Height="24" Margin="0,-2,6,0" VerticalAlignment="Top" Cursor="Hand" Tag="{Binding}" Click="CollectionColor_Click"
+                        ToolTip="{local:T 'Color'}" AutomationProperties.Name="{local:T 'Color'}" FocusVisualStyle="{StaticResource FocusRing}">
+                    <Button.Style>
+                        <!-- No colour of its own: the accent, as the calendar draws it. -->
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="{Binding Brush}" />
+                            <Style.Triggers><DataTrigger Binding="{Binding C.Color}" Value=""><Setter Property="Background" Value="{DynamicResource Accent}" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <Ellipse x:Name="Ring" Stroke="{DynamicResource Text0}" StrokeThickness="1.5" Opacity="0" />
+                                <Ellipse Margin="6" Fill="{TemplateBinding Background}" />
+                            </Grid>
+                            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.35" /></Trigger></ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                </Button>
+                <StackPanel>
+                    <WrapPanel>
+                        <TextBlock Text="{Binding C.Name}" FontWeight="SemiBold" Margin="0,0,8,0" />
+                        <Border x:Name="ReadOnly" CornerRadius="8" Background="{DynamicResource Capsule}" Padding="7,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="{local:T 'Read-only'}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Synced}" Style="{StaticResource Hint}" />
+                    <TextBlock x:Name="Problem" Text="{Binding C.Error}" FontSize="12" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" />
+                </StackPanel>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding C.ReadOnly}" Value="True"><Setter TargetName="ReadOnly" Property="Visibility" Value="Visible" /></DataTrigger>
+                <DataTrigger Binding="{Binding IsCalendar}" Value="False"><Setter TargetName="Dot" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding C.Error}" Value=""><Setter TargetName="Problem" Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- A colour to pick: a dot, ringed when chosen. -->
+        <Style x:Key="Swatch" TargetType="RadioButton">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="Ring" Stroke="{DynamicResource Text0}" StrokeThickness="2" Visibility="Hidden" />
+                            <Ellipse Margin="5" Fill="{TemplateBinding Background}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible" /><Setter TargetName="Ring" Property="Opacity" Value="0.35" /></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible" /><Setter TargetName="Ring" Property="Opacity" Value="1" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <ContentControl Style="{StaticResource Card}" Margin="12" Padding="14">
         <TabControl x:Name="Tabs" BorderThickness="0" Background="Transparent">
-            <!-- ============ Accounts ============ -->
+            <!-- ============ Accounts: mail, calendar and contacts servers, encryption keys ============ -->
             <TabItem Header="{local:T 'Accounts'}">
-                <Grid Margin="0,12,0,0">
+                <TabControl x:Name="AccountTabs" Margin="0,10,0,0" SelectionChanged="AccountTabs_SelectionChanged">
+                    <TabControl.Resources>
+                        <!-- One level down: the same segments, in smaller type. -->
+                        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                            <Setter Property="HeaderTemplate">
+                                <Setter.Value><DataTemplate><TextBlock Text="{Binding}" FontSize="12" /></DataTemplate></Setter.Value>
+                            </Setter>
+                        </Style>
+                    </TabControl.Resources>
+                <TabItem Header="{local:T 'Mail'}">
+                <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="250" />
                         <ColumnDefinition Width="20" />
@@ -137,6 +252,46 @@
                             <TextBlock Text="{local:T 'Signature (HTML allowed)'}" Style="{StaticResource Label}" />
                             <TextBox x:Name="ASignature" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" />
 
+                            <!-- Other addresses this account sends as (aliases). Its own address is always the first identity. -->
+                            <StackPanel x:Name="IdentityBox">
+                                <DockPanel Margin="0,8,0,4">
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Add identity'}" Style="{StaticResource Pill}" Padding="10,3" FontSize="12" Click="AddIdentity_Click" />
+                                    <TextBlock Text="{local:T 'Identities'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock x:Name="IdentityHint" Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{local:T 'Other addresses you send from with this account. The address above is always the first.'}" />
+                                <ItemsControl x:Name="IdentityList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type core:Identity}">
+                                            <Border CornerRadius="12" Background="{DynamicResource Well}" Padding="12,10,6,0" Margin="0,0,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                                                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{local:T 'Name'}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Text="{local:T 'Email address'}" Style="{StaticResource Label}" />
+                                                        <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{local:T 'Email address'}" LostKeyboardFocus="IdentityEmail_LostFocus" />
+                                                    </StackPanel>
+                                                    <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,18,0,0" VerticalAlignment="Top" Tag="{Binding}" Click="RemoveIdentity_Click"
+                                                            ToolTip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" />
+                                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="3">
+                                                        <TextBlock Text="{local:T 'Reply-To (optional)'}" Style="{StaticResource Label}" />
+                                                        <TextBox Text="{Binding ReplyTo, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{local:T 'Reply-To (optional)'}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3">
+                                                        <TextBlock Text="{local:T 'Signature'}" Style="{StaticResource Label}" />
+                                                        <TextBox Text="{Binding Signature, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" AutomationProperties.Name="{local:T 'Signature'}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="IdentityServerNote" Style="{StaticResource Hint}" Margin="0,0,0,10" Visibility="Collapsed" />
+                            </StackPanel>
+
                             <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
                                 <Button x:Name="SaveAccountButton" Content="{local:T 'Check and save'}" Style="{StaticResource PrimaryPill}" Click="SaveAccount_Click" />
                                 <Button x:Name="SaveNoCheck" Content="{local:T 'Save without checking'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="SaveAccountNoCheck_Click" />
@@ -145,6 +300,163 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+                </TabItem>
+
+                <!-- ============ Calendar and contacts servers (CalDAV / CardDAV) ============ -->
+                <TabItem Header="{local:T 'Calendar &amp; Contacts'}">
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="250" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="{local:T 'Add account'}" Style="{StaticResource PrimaryPill}" Click="AddDav_Click" />
+                                <Button Content="{local:T 'Remove'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="RemoveDav_Click" />
+                            </StackPanel>
+                            <ListBox x:Name="DavList" Style="{StaticResource Side}" SelectionChanged="DavList_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:DavRow}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="Line" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Text="{Binding Line}" ToolTip="{Binding Line}" />
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Error}" Value="True"><Setter TargetName="Line" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                        <TextBlock x:Name="DavEmpty" Grid.Column="2" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="360"
+                                   Text="{local:T 'Add an account to sync calendars and contacts with iCloud, Fastmail, Nextcloud or another CalDAV and CardDAV server.'}" />
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="DavForm" Margin="0,0,12,0" Visibility="Collapsed">
+                                <TextBlock Text="{local:T 'Provider'}" Style="{StaticResource Label}" />
+                                <ComboBox x:Name="DavProvider" Width="280" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectionChanged="DavProvider_SelectionChanged" />
+                                <TextBlock x:Name="DavNote" Style="{StaticResource Hint}" Margin="2,0,0,14" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{local:T 'Email or user name'}" Style="{StaticResource Label}" />
+                                        <TextBox x:Name="DavUser" TextChanged="DavUser_TextChanged" />
+                                        <TextBlock Text="{local:T 'Account name'}" Style="{StaticResource Label}" />
+                                        <TextBox x:Name="DavName" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{local:T 'Password or app password'}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" />
+                                        <PasswordBox x:Name="DavPassword" Margin="0,0,0,10" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel x:Name="DavServerFields">
+                                    <TextBlock Text="{local:T 'Server'}" Style="{StaticResource Label}" />
+                                    <TextBox x:Name="DavUrl" />
+                                    <StackPanel x:Name="DavCardFields">
+                                        <TextBlock Text="{local:T 'Contacts server'}" Style="{StaticResource Label}" />
+                                        <TextBox x:Name="DavCardUrl" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                    <Button x:Name="DavSave" Content="{local:T 'Add'}" Style="{StaticResource PrimaryPill}" Click="DavSave_Click" />
+                                    <Button x:Name="DavTest" Content="{local:T 'Test'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="DavTest_Click" />
+                                    <Button x:Name="DavSyncNow" Content="{local:T 'Sync now'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="DavSyncNow_Click" />
+                                    <TextBlock x:Name="DavStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="360" />
+                                </StackPanel>
+                                <StackPanel x:Name="DavCalendarsBox" Margin="0,8,0,0">
+                                    <TextBlock Text="{local:T 'Calendars'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                    <ItemsControl x:Name="DavCalendars" ItemTemplate="{StaticResource CollectionRow}" />
+                                </StackPanel>
+                                <StackPanel x:Name="DavBooksBox" Margin="0,8,0,0">
+                                    <TextBlock Text="{local:T 'Address books'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                    <ItemsControl x:Name="DavBooks" ItemTemplate="{StaticResource CollectionRow}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+
+                <!-- ============ Encryption: OpenPGP keys ============ -->
+                <TabItem x:Name="EncryptionTab" Header="{local:T 'Encryption'}">
+                    <DockPanel Margin="0,8,0,0">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="{local:T 'Forget passphrases'}" Style="{StaticResource Pill}" Click="ForgetPassphrases_Click"
+                                    ToolTip="{local:T 'Passphrases are remembered until Mail Labs closes. This forgets them now.'}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{local:T 'New key…'}" Style="{StaticResource PrimaryPill}" Click="NewKey_Click" />
+                                <Button Content="{local:T 'Import…'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="ImportKey_Click" />
+                                <Button Content="{local:T 'Import secret key…'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Tag="secret" Click="ImportKey_Click" />
+                            </StackPanel>
+                        </DockPanel>
+                        <!-- Autocrypt, per sending account -->
+                        <StackPanel x:Name="AutocryptBox" DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                            <TextBlock Text="{local:T 'Send my public key with my mail (Autocrypt)'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" Text="{local:T 'Mail apps that read it can then write to you encrypted. Only for addresses that have a key of yours.'}" />
+                            <ItemsControl x:Name="AutocryptList">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type core:Account}">
+                                        <CheckBox Content="{Binding Title}" IsChecked="{Binding Autocrypt}" Margin="0,0,22,6" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <!-- What can be done with the chosen key -->
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button x:Name="ExportKeyButton" Content="{local:T 'Export…'}" Style="{StaticResource Pill}" Click="ExportKey_Click" ToolTip="{local:T 'Save the public key as an .asc file'}" />
+                                <Button x:Name="BackupKeyButton" Content="{local:T 'Back up secret key…'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="BackupKey_Click" />
+                                <Button x:Name="DeleteKeyButton" Content="{local:T 'Delete'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="DeleteKey_Click" />
+                                <TextBlock x:Name="KeyStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="520" />
+                            </StackPanel>
+                            <Border x:Name="BackupNote" CornerRadius="10" Background="{DynamicResource AmberTint}" Padding="12,8" Margin="0,10,0,0" Visibility="Collapsed">
+                                <DockPanel>
+                                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{DynamicResource Amber}" Margin="0,0,8,0" />
+                                    <TextBlock Text="{local:T 'Back up your secret key: losing it means your encrypted mail can\'t be read.'}" Foreground="{DynamicResource Amber}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                        <Grid>
+                            <ListBox x:Name="KeyList" Style="{StaticResource Side}" Background="{DynamicResource Well}" Padding="4" SelectionChanged="KeyList_SelectionChanged"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:KeyRow}">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,2" TextTrimming="CharacterEllipsis" />
+                                                <ItemsControl ItemsSource="{Binding Badges}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate DataType="{x:Type local:Badge}">
+                                                            <Border x:Name="Chip" CornerRadius="8" Background="{DynamicResource Capsule}" Padding="7,0" Margin="0,0,4,2" VerticalAlignment="Center">
+                                                                <TextBlock x:Name="Word" Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                                                            </Border>
+                                                            <DataTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Warn}" Value="True">
+                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource DangerTint}" />
+                                                                    <Setter TargetName="Word" Property="Foreground" Value="{DynamicResource Danger}" />
+                                                                </DataTrigger>
+                                                            </DataTemplate.Triggers>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </WrapPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding K.FingerprintShown}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <Button Content="&#xE8C8;" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" Tag="{Binding}" Click="CopyFingerprint_Click"
+                                                        ToolTip="{local:T 'Copy fingerprint'}" AutomationProperties.Name="{local:T 'Copy fingerprint'}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Dates}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock x:Name="NoKeys" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="420" Visibility="Collapsed"
+                                       Text="{local:T 'No OpenPGP keys yet. Make one to sign your mail and read mail encrypted to you, or import the keys you have.'}" />
+                        </Grid>
+                    </DockPanel>
+                </TabItem>
+                </TabControl>
             </TabItem>
 
             <!-- ============ Filters ============ -->
@@ -184,40 +496,11 @@
                                 <RadioButton x:Name="RAll" Content="{local:T 'All of these match'}" Margin="0,0,16,0" Checked="RMatch_Checked" />
                                 <RadioButton x:Name="RAny" Content="{local:T 'Any of these matches'}" Checked="RMatch_Checked" />
                             </StackPanel>
-                            <ItemsControl x:Name="CondList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type core:Cond}">
-                                        <Grid Margin="0,0,0,2">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="8" /><ColumnDefinition Width="150" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <ComboBox ItemsSource="{Binding Fields, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Field}" SelectedValuePath="Value" DisplayMemberPath="Text" />
-                                            <ComboBox Grid.Column="2" ItemsSource="{Binding Ops, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Op}" SelectedValuePath="Value" DisplayMemberPath="Text" />
-                                            <TextBox Grid.Column="4" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
-                                            <Button Grid.Column="5" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveCond_Click" ToolTip="{local:T 'Remove'}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <ItemsControl x:Name="CondList" ItemTemplate="{StaticResource CondRow}" Tag="{Binding Fields, RelativeSource={RelativeSource AncestorType=Window}}" />
                             <Button Content="{local:T '+ Condition'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddCond_Click" />
 
                             <TextBlock Text="{local:T 'Then'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
-                            <ItemsControl x:Name="ActList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type core:RuleAction}">
-                                        <Grid Margin="0,0,0,2">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <ComboBox ItemsSource="{Binding Acts, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Kind}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="ActKind_SelectionChanged" />
-                                            <ComboBox x:Name="FolderPick" Grid.Column="2" ItemsSource="{Binding FolderChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
-                                            <ComboBox x:Name="TagPick" Grid.Column="2" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
-                                            <Button Grid.Column="3" Content="&#xE711;" Style="{StaticResource IconButton}" Margin="6,0,0,10" Tag="{Binding}" Click="RemoveAct_Click" ToolTip="{local:T 'Remove'}" />
-                                        </Grid>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Move"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Copy"><Setter TargetName="FolderPick" Property="Visibility" Value="Visible" /></DataTrigger>
-                                            <DataTrigger Binding="{Binding Kind}" Value="Tag"><Setter TargetName="TagPick" Property="Visibility" Value="Visible" /></DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <ItemsControl x:Name="ActList" ItemTemplate="{StaticResource ActRow}" />
                             <Button Content="{local:T '+ Action'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddAct_Click" />
                             <TextBlock Style="{StaticResource Hint}" Text="{local:T 'To filter mail you already have, right-click a folder and choose Run filters on this folder.'}" />
                         </StackPanel>
@@ -225,9 +508,128 @@
                 </Grid>
             </TabItem>
 
+            <!-- ============ Quick steps ============ -->
+            <TabItem Header="{local:T 'Quick steps'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New quick step'}" Style="{StaticResource PrimaryPill}" Click="AddStep_Click" />
+                            <Button Content="&#xE74A;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Move up'}" AutomationProperties.Name="{local:T 'Move up'}" Click="StepUp_Click" />
+                            <Button Content="&#xE74B;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Move down'}" AutomationProperties.Name="{local:T 'Move down'}" Click="StepDown_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveStep_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'In the message menu and the reader\'s toolbar.'}" />
+                        <ListBox x:Name="StepList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="StepList_SelectionChanged" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="StepForm" Margin="0,0,12,0" Visibility="Hidden">
+                            <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="StepName" TextChanged="StepName_TextChanged" />
+                            <TextBlock Text="{local:T 'Actions'}" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
+                            <ItemsControl x:Name="StepActs" ItemTemplate="{StaticResource ActRow}" />
+                            <Button Content="{local:T '+ Action'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddStepAct_Click" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Color rules ============ -->
+            <TabItem Header="{local:T 'Color rules'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New color rule'}" Style="{StaticResource PrimaryPill}" Click="AddColor_Click" />
+                            <Button Content="&#xE74A;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Move up'}" AutomationProperties.Name="{local:T 'Move up'}" Click="ColorUp_Click" />
+                            <Button Content="&#xE74B;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Move down'}" AutomationProperties.Name="{local:T 'Move down'}" Click="ColorDown_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveColor_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'The first rule that matches colors the row.'}" />
+                        <ListBox x:Name="ColorList" Style="{StaticResource Side}" SelectionChanged="ColorList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type core:ColorRule}">
+                                    <DockPanel>
+                                        <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" VerticalAlignment="Center" MinWidth="0" AutomationProperties.Name="{Binding Name}" />
+                                        <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="ColorForm" Margin="0,0,12,0" Visibility="Hidden">
+                            <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="ColorName" TextChanged="ColorName_TextChanged" />
+                            <TextBlock Text="{local:T 'Color'}" Style="{StaticResource Label}" />
+                            <WrapPanel x:Name="ColorPicker" Margin="-2,0,0,12" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
+                                <RadioButton x:Name="ColorAll" Content="{local:T 'All of these match'}" Margin="0,0,16,0" Checked="ColorMatch_Checked" />
+                                <RadioButton x:Name="ColorAny" Content="{local:T 'Any of these matches'}" Checked="ColorMatch_Checked" />
+                            </StackPanel>
+                            <ItemsControl x:Name="ColorConds" ItemTemplate="{StaticResource CondRow}" Tag="{Binding ColorFields, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <Button Content="{local:T '+ Condition'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,16" Click="AddColorCond_Click" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Saved searches ============ -->
+            <TabItem Header="{local:T 'Saved searches'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New saved search'}" Style="{StaticResource PrimaryPill}" Click="AddSearch_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSearch_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'Shown in the folder list, with their unread count.'}" />
+                        <ListBox x:Name="SearchList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="SearchList_SelectionChanged" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="SearchForm" Margin="0,0,12,0" Visibility="Hidden">
+                            <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="SearchName" TextChanged="SearchField_Changed" />
+                            <TextBlock Text="{local:T 'Search'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="SearchQuery" TextChanged="SearchField_Changed" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{local:T 'For'}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="SearchAccount" DisplayMemberPath="Title" SelectionChanged="SearchAccount_SelectionChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{local:T 'Folder'}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="SearchFolder" DisplayMemberPath="Text" SelectedValuePath="Value" SelectionChanged="SearchFolder_SelectionChanged" />
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <CheckBox x:Name="SearchUnread" Content="{local:T 'Unread'}" Margin="0,0,18,0" Click="SearchField_Changed" />
+                                <CheckBox x:Name="SearchStarred" Content="{local:T 'Starred'}" Margin="0,0,18,0" Click="SearchField_Changed" />
+                                <CheckBox x:Name="SearchAttach" Content="{local:T 'With attachments'}" Click="SearchField_Changed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
             <!-- ============ Spam & privacy ============ -->
             <TabItem Header="{local:T 'Privacy'}">
-                <StackPanel Margin="4,16,0,0" MaxWidth="640" HorizontalAlignment="Left">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="4,16,12,12" MaxWidth="640" HorizontalAlignment="Left">
                     <CheckBox x:Name="SpamOn" Content="{local:T 'Move spam to the Spam folder automatically'}" Margin="0,0,0,8" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14" Text="{local:T 'Mark messages with Spam (J) or Not spam (Shift+J) and the filter learns from them.'}" />
                     <TextBlock Text="{local:T 'Threshold'}" Style="{StaticResource Label}" />
@@ -243,12 +645,27 @@
                         <Button DockPanel.Dock="Right" Content="{local:T 'Remove'}" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Click="RemoveTrusted_Click" />
                         <ListBox x:Name="TrustedList" Height="160" Style="{StaticResource Side}" Background="{DynamicResource Well}" />
                     </DockPanel>
+
+                    <TextBlock Text="{local:T 'Blocked senders'}" Style="{StaticResource SectionTitle}" Margin="0,24,0,6" />
+                    <CheckBox x:Name="BlockedToSpam" Content="{local:T 'Move blocked mail to Spam instead of Trash'}" Margin="0,0,0,10" />
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBox x:Name="BlockedEntry" Tag="blocked" KeyDown="Entry_KeyDown" AutomationProperties.Name="{local:T 'Address or @domain'}" />
+                        <TextBlock Text="{local:T 'Address or @domain'}" Margin="11,0,0,10" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Text.IsEmpty, ElementName=BlockedEntry, Converter={StaticResource BoolVis}}" />
+                        <Button Grid.Column="1" Content="{local:T 'Add'}" Style="{StaticResource Pill}" Margin="8,0,0,10" VerticalAlignment="Top" Tag="blocked" Click="AddEntry_Click" />
+                        <ListBox x:Name="BlockedList" Grid.Row="1" Height="140" Style="{StaticResource Side}" Background="{DynamicResource Well}" SelectionMode="Extended" />
+                        <Button Grid.Row="1" Grid.Column="1" Content="{local:T 'Remove'}" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Tag="blocked" Click="RemoveEntry_Click" />
+                    </Grid>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ============ General ============ -->
             <TabItem Header="{local:T 'General'}">
-                <StackPanel Margin="4,16,0,0" MaxWidth="640" HorizontalAlignment="Left">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="4,16,12,12" MaxWidth="640" HorizontalAlignment="Left">
                     <TextBlock Text="{local:T 'Language'}" Style="{StaticResource Label}" />
                     <ComboBox x:Name="LanguageBox" Width="220" HorizontalAlignment="Left" Margin="0,0,0,18" DisplayMemberPath="Text" SelectedValuePath="Value" SelectionChanged="LanguageBox_SelectionChanged" />
                     <CheckBox x:Name="CloseToTray" Content="{local:T 'Keep running in the notification area after the window closes'}" Margin="0,0,0,14" />
@@ -257,6 +674,20 @@
                     <ComboBox x:Name="UndoSeconds" Width="160" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
                     <TextBlock Text="{local:T 'Check other folders every (minutes)'}" Style="{StaticResource Label}" />
                     <TextBox x:Name="SyncMinutes" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Text="{local:T 'Screener'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
+                    <CheckBox x:Name="ScreenerOn" Content="{local:T 'Screen new senders'}" Margin="0,0,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" Text="{local:T 'New mail from people you haven\'t heard from waits in Screener until you allow them.'}" />
+                    <TextBlock Text="{local:T 'Allowed senders'}" Style="{StaticResource Label}" />
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBox x:Name="AllowedEntry" Tag="allowed" KeyDown="Entry_KeyDown" AutomationProperties.Name="{local:T 'Address or @domain'}" />
+                        <TextBlock Text="{local:T 'Address or @domain'}" Margin="11,0,0,10" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Text.IsEmpty, ElementName=AllowedEntry, Converter={StaticResource BoolVis}}" />
+                        <Button Grid.Column="1" Content="{local:T 'Add'}" Style="{StaticResource Pill}" Margin="8,0,0,10" VerticalAlignment="Top" Tag="allowed" Click="AddEntry_Click" />
+                        <ListBox x:Name="AllowedList" Grid.Row="1" Height="120" Style="{StaticResource Side}" Background="{DynamicResource Well}" SelectionMode="Extended" />
+                        <Button Grid.Row="1" Grid.Column="1" Content="{local:T 'Remove'}" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Tag="allowed" Click="RemoveEntry_Click" />
+                    </Grid>
                     <TextBlock Text="{local:T 'Default mail app'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{local:T 'Opens Windows Default apps with Mail Labs ready to choose.'}" />
                     <Button Content="{local:T 'Make Mail Labs the default mail app'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="DefaultApp_Click" />
@@ -270,6 +701,7 @@
                         <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="420" />
                     </StackPanel>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- ============ Quick text ============ -->
@@ -294,6 +726,61 @@
                         <TextBlock Text="{local:T 'Text'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="QText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220" VerticalScrollBarVisibility="Auto" TextChanged="QuickText_Changed" />
                     </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Templates: whole messages ============ -->
+            <TabItem Header="{local:T 'Templates'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New template'}" Style="{StaticResource PrimaryPill}" Click="AddTemplate_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveTemplate_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'Inserted from the compose window\'s toolbar.'}" />
+                        <ListBox x:Name="TemplateList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="TemplateList_SelectionChanged" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="TemplateForm" Margin="0,0,12,0" Visibility="Hidden">
+                            <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="TplName" TextChanged="Template_Changed" />
+                            <TextBlock Text="{local:T 'Subject'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="TplSubject" TextChanged="Template_Changed" GotKeyboardFocus="TemplateBox_GotFocus" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel><TextBlock Text="{local:T 'To'}" Style="{StaticResource Label}" /><TextBox x:Name="TplTo" TextChanged="Template_Changed" /></StackPanel>
+                                <StackPanel Grid.Column="2"><TextBlock Text="{local:T 'Cc'}" Style="{StaticResource Label}" /><TextBox x:Name="TplCc" TextChanged="Template_Changed" /></StackPanel>
+                                <StackPanel Grid.Column="4"><TextBlock Text="{local:T 'Bcc'}" Style="{StaticResource Label}" /><TextBox x:Name="TplBcc" TextChanged="Template_Changed" /></StackPanel>
+                            </Grid>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="{local:T 'Insert placeholder'}" Style="{StaticResource Pill}" Padding="10,2" FontSize="12" Margin="0,0,0,4" Click="Placeholder_Click" />
+                                <TextBlock Text="{local:T 'Text (HTML allowed)'}" Style="{StaticResource Label}" VerticalAlignment="Bottom" />
+                            </DockPanel>
+                            <TextBox x:Name="TplBody" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" VerticalScrollBarVisibility="Auto" TextChanged="Template_Changed" GotKeyboardFocus="TemplateBox_GotFocus" />
+                            <TextBlock Text="{local:T 'Attachments'}" Style="{StaticResource Label}" />
+                            <ItemsControl x:Name="TplFiles">
+                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6" ToolTip="{Binding Value}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
+                                                <Button Content="&#xE711;" Style="{StaticResource IconButton}" Width="22" Height="22" Margin="4,0,0,0" Tag="{Binding Value}" Click="RemoveTplFile_Click"
+                                                        ToolTip="{local:T 'Remove'}" AutomationProperties.Name="{local:T 'Remove'}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="{local:T 'Attach files'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="AddTplFile_Click" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </TabItem>
 

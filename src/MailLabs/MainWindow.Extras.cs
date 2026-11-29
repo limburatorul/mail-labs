@@ -118,6 +118,7 @@ public partial class MainWindow
             x.m!.Preview = (x.w.Due <= DateTime.Now ? T("No reply yet") : T("Waiting until {0}", x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture))) + " · " + x.m.Preview;
             return x.m;
         })],
+        ScreenerView => Screener.List(),
         _ => [],
     };
 

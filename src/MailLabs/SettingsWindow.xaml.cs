@@ -13,6 +13,7 @@ public partial class SettingsWindow : Window
     readonly Settings s;
     Account? account;
     bool isNew;
+    List<Identity> aliases = [];   // the account's other addresses, edited here until it is saved
     Rule? rule;
     bool loadingRule;
 
@@ -33,13 +34,18 @@ public partial class SettingsWindow : Window
     ];
     public List<Choice> FolderChoices { get; } = [];
     public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(T(t.Name), t.Key))];
+    /// <summary>Colour rules look at list rows, which also know their tags, unread and starred.</summary>
+    public List<Choice> ColorFields { get; }
 
     public SettingsWindow(Settings settings, Rule? newRule = null, string? tab = null)
     {
         s = settings;
         foreach (var f in Store.Folders().OrderBy(f => f.Account).ThenBy(f => f.Path))
             if (s.Accounts.FirstOrDefault(a => a.Id == f.Account) is { } a) FolderChoices.Add(new Choice($"{a.Title} › {f.Path}", $"{a.Id}|{f.Path}"));
+        ColorFields = [.. Fields, new(T("Tag"), Field.Tags), new(T("Unread"), Field.Unread), new(T("Starred"), Field.Flagged)];
         InitializeComponent();
+        InitTools();
+        InitDav();
         foreach (var box in new[] { AInSec, AOutSec }) box.ItemsSource = new[] { new Choice("SSL/TLS", Sec.Ssl), new Choice("STARTTLS", Sec.StartTls), new Choice(T("None"), Sec.None) };
         AInSec.DisplayMemberPath = AOutSec.DisplayMemberPath = "Text";
         AInSec.SelectedValuePath = AOutSec.SelectedValuePath = "Value";
@@ -91,8 +97,40 @@ public partial class SettingsWindow : Window
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); AInSec.SelectedValue = a.InSec; AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); AOutSec.SelectedValue = a.OutSec; AOutUser.Text = a.OutUser;
         ALeave.IsChecked = a.LeaveOnServer; ASignature.Text = a.Signature;
+        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, ReplyTo = x.ReplyTo, Signature = x.Signature })];
+        ShowIdentities();
         AccountStatus.Text = DetectStatus.Text = "";
     }
+
+    // ---------- identities: the account's other From addresses ----------
+
+    void ShowIdentities()
+    {
+        IdentityList.ItemsSource = aliases.ToList();
+        NoteServer();
+    }
+
+    /// <summary>Under the identities: the server has to accept them as From.</summary>
+    void NoteServer()
+    {
+        var shown = aliases.Select(x => x.Email.Trim()).Where(x => x.Contains('@')).ToList();
+        IdentityServerNote.Text = shown.Count == 0 ? "" : T("Your mail server must allow sending from {0}.", string.Join(", ", shown));
+        IdentityServerNote.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void AddIdentity_Click(object sender, RoutedEventArgs e)
+    {
+        aliases.Add(new Identity { Name = ADisplay.Text.Trim(), Signature = ASignature.Text });
+        ShowIdentities();
+    }
+
+    void RemoveIdentity_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Identity x) aliases.Remove(x);
+        ShowIdentities();
+    }
+
+    void IdentityEmail_LostFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e) => NoteServer();
 
     void AddAccount_Click(object sender, RoutedEventArgs e)
     {
@@ -106,7 +144,7 @@ public partial class SettingsWindow : Window
         var kind = (AKind.SelectedItem as ComboBoxItem)?.Tag as string;
         ALeave.Visibility = kind == "pop3" ? Visibility.Visible : Visibility.Collapsed;
         ServerFields.Visibility = kind == "local" ? Visibility.Collapsed : Visibility.Visible;
-        SaveNoCheck.Visibility = ServerFields.Visibility;
+        SaveNoCheck.Visibility = IdentityBox.Visibility = ServerFields.Visibility;   // local folders send nothing
         SaveAccountButton.Content = kind == "local" ? T("Save") : T("Check and save");
         if (kind == "pop3" && AInPort.Text is "993" or "143") AInPort.Text = "995";
         if (kind == "imap" && AInPort.Text is "995" or "110") AInPort.Text = "993";
@@ -136,12 +174,21 @@ public partial class SettingsWindow : Window
             if (AInHost.Text.Trim().Length == 0 || AOutHost.Text.Trim().Length == 0) { AccountStatus.Text = T("Fill in both servers, or use Find server settings."); return null; }
             if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = T("Ports are numbers from 1 to 65535."); return null; }
         }
+        // Identities: an empty row is dropped; an address or Reply-To that doesn't parse stops the save.
+        var ids = aliases.Where(x => (x.Name + x.Email + x.ReplyTo).Trim().Length > 0)
+            .Select(x => new Identity { Name = x.Name.Trim(), Email = x.Email.Trim(), ReplyTo = x.ReplyTo.Trim(), Signature = x.Signature }).ToList();
+        foreach (var x in ids)
+        {
+            if (!x.Email.Contains('@') || !MimeKit.MailboxAddress.TryParse(x.Email, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", x.Email); return null; }
+            if (x.ReplyTo.Length > 0 && !MimeKit.InternetAddressList.TryParse(x.ReplyTo, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", x.ReplyTo); return null; }
+        }
         var a = new Account
         {
             Id = account.Id, Kind = kind, Email = email, DisplayName = ADisplay.Text.Trim(), Name = AName.Text.Trim(),
             InHost = AInHost.Text.Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = (Sec)(AInSec.SelectedValue ?? Sec.Ssl), User = AUser.Text.Trim().Length > 0 ? AUser.Text.Trim() : email,
             OutHost = AOutHost.Text.Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = (Sec)(AOutSec.SelectedValue ?? Sec.Ssl), OutUser = AOutUser.Text.Trim(),
             LeaveOnServer = ALeave.IsChecked == true, Signature = ASignature.Text,
+            Aliases = kind == "local" ? account.Aliases : ids, Autocrypt = account.Autocrypt,
         };
         a.Password = APassword.Password;
         return a;
@@ -256,14 +303,28 @@ public partial class SettingsWindow : Window
     }
 
     void AddCond_Click(object sender, RoutedEventArgs e) { rule?.Conds.Add(new Cond()); CondList.Items.Refresh(); }
-    void RemoveCond_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.Tag is Cond c) rule?.Conds.Remove(c); CondList.Items.Refresh(); }
+    // The condition and action rows are shared with colour rules and quick steps: remove from whichever holds it.
+    void RemoveCond_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is Cond c) { rule?.Conds.Remove(c); color?.Conds.Remove(c); }
+        CondList.Items.Refresh(); ColorConds.Items.Refresh();
+    }
     void AddAct_Click(object sender, RoutedEventArgs e) { rule?.Actions.Add(new RuleAction()); ActList.Items.Refresh(); }
-    void RemoveAct_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.Tag is RuleAction a) rule?.Actions.Remove(a); ActList.Items.Refresh(); }
+    void RemoveAct_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is RuleAction a) { rule?.Actions.Remove(a); step?.Actions.Remove(a); }
+        ActList.Items.Refresh(); StepActs.Items.Refresh();
+    }
 
-    // RuleAction doesn't announce changes: redraw the row so the folder or tag picker for the new kind appears.
+    // RuleAction and Cond don't announce changes: redraw the rows so the picker for the new kind or field appears.
     void ActKind_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => ActList.Items.Refresh());
+        if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => { ActList.Items.Refresh(); StepActs.Items.Refresh(); });
+    }
+
+    void CondField_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => { CondList.Items.Refresh(); ColorConds.Items.Refresh(); });
     }
 
     // ---------- spam, privacy, general ----------
@@ -395,6 +456,11 @@ public partial class SettingsWindow : Window
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
+        s.ScreenerOn = ScreenerOn.IsChecked == true;
+        s.BlockedToSpam = BlockedToSpam.IsChecked == true;
+        foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment or Field.Unread or Field.Flagged));
+        foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0);
+        s.MessageTemplates.RemoveAll(t => t.Subject.Trim().Length == 0 && t.Body.Trim().Length == 0 && t.To.Length == 0 && t.Attachments.Count == 0);
         if (UndoSeconds.SelectedValue is int u) s.UndoSeconds = u;
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;

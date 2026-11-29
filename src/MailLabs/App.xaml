@@ -70,6 +70,7 @@
             <SolidColorBrush x:Key="DangerTint" Color="#1AD70015" />
             <SolidColorBrush x:Key="Success" Color="#1A7F37" />
             <SolidColorBrush x:Key="Amber" Color="#A05A00" />
+            <SolidColorBrush x:Key="AmberTint" Color="#1FE0A000" />
             <SolidColorBrush x:Key="Muted" Color="#5C000000" />
             <SolidColorBrush x:Key="Glass" Color="#B3FFFFFF" />
             <SolidColorBrush x:Key="GlassStrong" Color="#FBF6F7FA" />
@@ -334,6 +335,34 @@
                                     <Setter Property="Foreground" Value="White" />
                                     <Setter Property="FontWeight" Value="SemiBold" />
                                 </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- On/off capsule: the quick filters, Sign and Encrypt in compose. -->
+            <Style x:Key="Chip" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{DynamicResource Text1}" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="Margin" Value="0,0,6,0" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
+                                    <Setter Property="Foreground" Value="White" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>

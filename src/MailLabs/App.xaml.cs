@@ -58,13 +58,18 @@ public partial class App : Application
             var f = System.IO.Path.Combine(Settings.Folder, "mailto.txt");
             if (System.IO.File.Exists(f)) { window.OpenMailto(System.IO.File.ReadAllText(f)); System.IO.File.Delete(f); }
         }), null, Timeout.Infinite, false);
+        // Asked by the reader (opening encrypted mail) and by the outbox (signing): always on this thread, over whatever window is in front.
+        Pgp.Shared.AskPassphrase = (key, wrong) => Dispatcher.InvokeAsync(() =>
+            Dialogs.Passphrase(Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? (window.IsVisible ? window : null), key, wrong)).Task;
         window.Show();
         Mailer.Start(settings);
+        DavSync.Start(settings);
         if (mailto is not null) window.OpenMailto(mailto);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        DavSync.Stop();
         showWait?.Unregister(null);
         show?.Dispose();
         mutex?.Dispose();

@@ -36,6 +36,8 @@
                             <MenuItem Header="{local:T 'In 1 day'}" IsCheckable="True" Click="Watch_Click" Tag="1" />
                             <MenuItem Header="{local:T 'In 3 days'}" IsCheckable="True" Click="Watch_Click" Tag="3" />
                             <MenuItem Header="{local:T 'In a week'}" IsCheckable="True" Click="Watch_Click" Tag="7" />
+                            <Separator x:Name="AttachKeySeparator" Visibility="Collapsed" />
+                            <MenuItem x:Name="AttachKeyMenu" Header="{local:T 'Attach my public key'}" IsCheckable="True" Visibility="Collapsed" />
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
@@ -51,9 +53,10 @@
             </DockPanel>
 
             <StackPanel DockPanel.Dock="Top" Margin="18,14,18,0">
-                <DockPanel Margin="0,0,0,8">
+                <!-- Which identity it goes from: shown when there is more than one to choose. -->
+                <DockPanel x:Name="FromRow" Margin="0,0,0,8">
                     <TextBlock Text="{local:T 'From'}" Style="{StaticResource Field}" />
-                    <ComboBox x:Name="From" DisplayMemberPath="Email" SelectionChanged="From_SelectionChanged" />
+                    <ComboBox x:Name="From" SelectionChanged="From_SelectionChanged" AutomationProperties.Name="{local:T 'From'}" />
                 </DockPanel>
                 <DockPanel Margin="0,0,0,8">
                     <TextBlock Text="{local:T 'To'}" Style="{StaticResource Field}" />
@@ -70,6 +73,16 @@
                 <DockPanel x:Name="BccRow" Margin="0,0,0,8" Visibility="Collapsed">
                     <TextBlock Text="{local:T 'Bcc'}" Style="{StaticResource Field}" />
                     <TextBox x:Name="Bcc" TextChanged="Address_TextChanged" PreviewKeyDown="Address_PreviewKeyDown" LostKeyboardFocus="Address_LostFocus" />
+                </DockPanel>
+                <!-- About the recipients, before sending: someone outside the company, an address that imitates a known one. -->
+                <DockPanel x:Name="RecipientNote" Margin="64,-2,0,8" Visibility="Collapsed">
+                    <TextBlock x:Name="RecipientIcon" Text="&#xE946;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="0,0,6,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="RecipientText" Style="{StaticResource Hint}" />
+                </DockPanel>
+                <!-- Encrypt is on and someone has no OpenPGP key: they couldn't read it. -->
+                <DockPanel x:Name="KeyNote" Margin="64,-2,0,8" Visibility="Collapsed">
+                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Amber}" Margin="0,0,6,0" VerticalAlignment="Top" />
+                    <TextBlock x:Name="KeyNoteText" Style="{StaticResource Hint}" Foreground="{DynamicResource Amber}" />
                 </DockPanel>
                 <DockPanel Margin="0,0,0,10">
                     <TextBlock Text="{local:T 'Subject'}" Style="{StaticResource Field}" />
@@ -103,8 +116,23 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <!-- Formatting -->
-                <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+                <!-- Formatting; on the right, OpenPGP (when you have a key) -->
+                <DockPanel Margin="-4,0,0,6">
+                <StackPanel x:Name="PgpChips" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                    <ToggleButton x:Name="SignToggle" Style="{StaticResource Chip}" Click="Sign_Click" ToolTipService.ShowOnDisabled="True" ToolTip="{local:T 'Sign: people with your public key can check it is from you and unchanged'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEB95;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="{local:T 'Sign'}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="EncryptToggle" Style="{StaticResource Chip}" Margin="0" Click="Encrypt_Click" ToolTipService.ShowOnDisabled="True" ToolTip="{local:T 'Encrypt: only the recipients can read it'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="{local:T 'Encrypt'}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
                     <Button Content="&#xE8DD;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Bold (Ctrl+B)'}" Tag="bold" Click="Format_Click" />
                     <Button Content="&#xE8DB;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Italic (Ctrl+I)'}" Tag="italic" Click="Format_Click" />
                     <Button Content="&#xE8DC;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Underline (Ctrl+U)'}" Tag="underline" Click="Format_Click" />
@@ -120,10 +148,14 @@
                     <Button Content="&#xE8E6;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Smaller text'}" Tag="smaller" Click="Format_Click" />
                     <Button Content="&#xE9E9;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Clear formatting'}" Tag="removeFormat" Click="Format_Click" />
                     <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
-                    <Button x:Name="TemplatesButton" Content="&#xE8A5;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Insert quick text'}" Click="Templates_Click">
+                    <Button x:Name="TemplatesButton" Content="&#xE8A5;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Insert quick text'}" AutomationProperties.Name="{local:T 'Insert quick text'}" Click="Templates_Click">
                         <Button.ContextMenu><ContextMenu x:Name="TemplatesMenu" /></Button.ContextMenu>
                     </Button>
+                    <Button x:Name="MessageTemplatesButton" Content="&#xF0E3;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Templates'}" AutomationProperties.Name="{local:T 'Templates'}" Click="MessageTemplates_Click">
+                        <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                    </Button>
                 </StackPanel>
+                </DockPanel>
             </StackPanel>
             <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">
                 <wv2:WebView2 x:Name="Editor" DefaultBackgroundColor="White" />

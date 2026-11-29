@@ -18,6 +18,35 @@ public sealed class TagBrush : System.Windows.Data.IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>A colour rule's "#RRGGBB" as a brush, one per colour, so every row of the list shares it; null for none.</summary>
+public sealed class ColorBrush : System.Windows.Data.IValueConverter
+{
+    public static readonly ColorBrush Instance = new();
+    static readonly Dictionary<string, System.Windows.Media.Brush> made = [];
+    public static System.Windows.Media.Brush? Of(string? hex)
+    {
+        if (string.IsNullOrEmpty(hex)) return null;
+        if (made.TryGetValue(hex, out var b)) return b;
+        try { b = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex)); }
+        catch (FormatException) { return null; }   // a colour typed by hand into settings.json
+        b.Freeze();
+        return made[hex] = b;
+    }
+    public object? Convert(object? value, Type t, object p, CultureInfo c) => Of(value as string);
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>A folder row's icon, with the window's own views (Screener, Senders, Attachments, saved searches) added to the core's.</summary>
+public sealed class FolderIcon : System.Windows.Data.IValueConverter
+{
+    public static readonly FolderIcon Instance = new();
+    public object Convert(object value, Type t, object p, CultureInfo c) => value is not FolderNode n ? "" : n.Role switch
+    {
+        "screener" => "", "senders" => "", "attachments" => "", "search" => "", "header" => "", _ => n.Icon,
+    };
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>Visible when the value is there (the conversation count badge).</summary>
 public sealed class NotNull : System.Windows.Data.IValueConverter
 {

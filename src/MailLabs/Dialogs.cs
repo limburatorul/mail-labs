@@ -39,22 +39,41 @@ public static class Dialogs
     /// </summary>
     public static int Ask(Window owner, string text, string[] buttons, bool danger = false)
     {
+        var (w, body) = Card(owner);
+        int result = -1;
+        var message = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
+        message.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
+        body.Children.Add(message);
+        body.Children.Add(CardButtons(buttons, danger, i => { result = i; w.Close(); }));
+        w.ShowDialog();
+        return result;
+    }
+
+    /// <summary>The card Ask and Passphrase stand on, over its owner (over the screen when there is none). Esc closes it.</summary>
+    static (Window Window, StackPanel Body) Card(Window? owner)
+    {
         var w = new Window
         {
             Owner = owner, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false,
+            WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner, Topmost = owner is null,
             FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13.5,
         };
-        int result = -1;
         var card = new Grid { Margin = new Thickness(40, 24, 40, 56), MaxWidth = 440, MinWidth = 320 };   // room around it for the shadow
         var glass = new Border { CornerRadius = new CornerRadius(18), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Ambient2") };
         glass.SetResourceReference(Border.BackgroundProperty, "GlassStrong");
         var ring = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Contact2") };
         ring.SetResourceReference(Border.BorderBrushProperty, "ShadowRing");
         var body = new StackPanel { Margin = new Thickness(24, 22, 20, 18) };
-        var message = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
-        message.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
-        body.Children.Add(message);
+        card.Children.Add(glass); card.Children.Add(ring); card.Children.Add(body);
+        w.Content = card;
+        w.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
+        return (w, body);
+    }
+
+    /// <summary>A card's answers: the first is the one the question leads to (blue, or red when <paramref name="danger"/>) and takes Enter.</summary>
+    static StackPanel CardButtons(string[] buttons, bool danger, Action<int> pressed)
+    {
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
         // Shown right to left so the leading answer sits at the right edge, where the eye ends.
         for (int i = buttons.Length - 1; i >= 0; i--)
@@ -63,13 +82,77 @@ public static class Dialogs
             var b = new Button { Content = buttons[i], Margin = new Thickness(8, 0, 0, 0), MinWidth = 76 };
             b.Style = (Style)Application.Current.FindResource(i == 0 ? (danger ? "DangerFill" : "PrimaryPill") : "Pill");
             if (i == 0) b.IsDefault = true;
-            b.Click += (_, _) => { result = index; w.Close(); };
+            b.Click += (_, _) => pressed(index);
             row.Children.Add(b);
         }
-        body.Children.Add(row);
-        card.Children.Add(glass); card.Children.Add(ring); card.Children.Add(body);
-        w.Content = card;
-        w.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
+        return row;
+    }
+
+    /// <summary>
+    /// What <see cref="Pgp.AskPassphrase"/> shows: the key it is for, a password box, and after a wrong one a line saying
+    /// so. Null when cancelled. A passphrase that works is remembered until Mail Labs closes (the core keeps it in memory).
+    /// </summary>
+    public static string? Passphrase(Window? owner, string key, bool wrong)
+    {
+        var (w, body) = Card(owner);
+        // "Name <address> (last 16 hex of the fingerprint)", as the core gives it
+        int cut = key.LastIndexOf(" (", StringComparison.Ordinal);
+        var who = cut > 0 ? key[..cut] : key;
+        var id = cut > 0 ? key[(cut + 2)..].TrimEnd(')') : "";
+        var title = new TextBlock { Text = T("Passphrase for {0}", who), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, LineHeight = 20 };
+        title.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
+        body.Children.Add(title);
+        if (id.Length > 0)
+        {
+            var small = new TextBlock { Text = string.Join(" ", id.Chunk(4).Select(c => new string(c))), FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
+            small.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+            body.Children.Add(small);
+        }
+        var box = new PasswordBox { Margin = new Thickness(0, 14, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(box, T("Passphrase"));
+        body.Children.Add(box);
+        var note = new TextBlock { Text = wrong ? T("Wrong passphrase, try again.") : T("Remembered until Mail Labs closes."), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 6, 0, 0) };
+        note.SetResourceReference(TextBlock.ForegroundProperty, wrong ? "Danger" : "Text2");
+        body.Children.Add(note);
+        string? result = null;
+        body.Children.Add(CardButtons([T("OK"), T("Cancel")], false, i => { if (i == 0) result = box.Password; w.Close(); }));
+        w.Loaded += (_, _) => box.Focus();
+        w.ShowDialog();
+        return result;
+    }
+
+    /// <summary>A new OpenPGP key: for which identity, its passphrase (typed twice) and when it expires. Null when cancelled.</summary>
+    public static (Identity Who, string Passphrase, DateTime? Expires)? NewKey(Window owner, IReadOnlyList<Identity> identities)
+    {
+        var p = new StackPanel();
+        var who = new ComboBox { ItemsSource = identities, SelectedIndex = 0, Margin = new Thickness(0, 0, 0, 12) };
+        var pass = new PasswordBox();
+        var again = new PasswordBox();
+        var expires = new ComboBox
+        {
+            ItemsSource = new[] { new Choice(T("Never"), 0), new Choice(N(1, "{0} year", "{0} years"), 1), new Choice(N(2, "{0} year", "{0} years"), 2), new Choice(N(3, "{0} year", "{0} years"), 3) },
+            DisplayMemberPath = "Text", SelectedValuePath = "Value", SelectedIndex = 0, Width = 160, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
+        p.Children.Add(Label(T("For"))); p.Children.Add(who);
+        p.Children.Add(Label(T("Passphrase"))); p.Children.Add(pass);
+        var al = Label(T("Repeat passphrase")); al.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(al); p.Children.Add(again);
+        var el = Label(T("Expires")); el.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(el); p.Children.Add(expires);
+        p.Children.Add(error);
+        var ok = Pill(T("Make key"), true); ok.IsDefault = true;
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        p.Children.Add(Buttons(cancel, ok));
+        var w = Frame(owner, T("New key"), 420, p);
+        (Identity, string, DateTime?)? result = null;
+        ok.Click += (_, _) =>
+        {
+            if (pass.Password.Length == 0) { error.Text = T("Choose a passphrase."); pass.Focus(); return; }
+            if (pass.Password != again.Password) { error.Text = T("The passphrases don't match."); again.Focus(); return; }
+            var years = (int)expires.SelectedValue;
+            result = ((Identity)who.SelectedItem, pass.Password, years == 0 ? null : DateTime.UtcNow.AddYears(years));
+            w.Close();
+        };
+        w.Loaded += (_, _) => pass.Focus();
         w.ShowDialog();
         return result;
     }
@@ -104,6 +187,25 @@ public static class Dialogs
         var w = Frame(owner, title, 900, box);
         w.ResizeMode = ResizeMode.CanResize;
         w.ShowDialog();
+    }
+
+    /// <summary>A private note on a message. Null when cancelled; "" when Delete note was pressed or the text emptied.</summary>
+    public static string? EditNote(Window owner, string text)
+    {
+        var p = new StackPanel();
+        var box = new TextBox { Text = text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        p.Children.Add(Label(T("Note"))); p.Children.Add(box);
+        var ok = Pill(T("Save"), true);
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        var del = new Button { Content = T("Delete note"), Style = (Style)Application.Current.FindResource("DangerPill"), Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed };
+        p.Children.Add(Buttons(del, cancel, ok));
+        var w = Frame(owner, T("Note"), 440, p);
+        string? result = null;
+        del.Click += (_, _) => { result = ""; w.Close(); };
+        ok.Click += (_, _) => { result = box.Text.Trim(); w.Close(); };
+        w.Loaded += (_, _) => { box.Focus(); box.CaretIndex = box.Text.Length; };
+        w.ShowDialog();
+        return result;
     }
 
     /// <summary>A day and a time (send later, snooze until). Null when cancelled.</summary>
@@ -179,7 +281,11 @@ public static class Dialogs
     /// <summary>Edits an event. True: saved. False: cancelled. Null: Delete pressed.</summary>
     public static bool? EditEvent(Window owner, CalEvent ev)
     {
-        var p = new StackPanel();
+        // A read-only calendar (a subscription, a shared one) opens the event to look at only.
+        bool canEdit = DavSync.CanEdit(ev.Calendar);
+        var outer = new StackPanel();
+        var p = new StackPanel { IsEnabled = canEdit };
+        outer.Children.Add(p);
         var title = new TextBox { Text = ev.Title };
         var date = new DatePicker { SelectedDate = ev.Start.Date };
         var endDate = new DatePicker { SelectedDate = (ev.AllDay ? ev.End.AddDays(-1) : ev.End).Date };
@@ -203,23 +309,42 @@ public static class Dialogs
         allDay.Checked += (_, _) => start.IsEnabled = end.IsEnabled = false;
         allDay.Unchecked += (_, _) => start.IsEnabled = end.IsEnabled = true;
         start.IsEnabled = end.IsEnabled = !ev.AllDay;
+        var (repeatPanel, repeat, startChanged) = RepeatEditor(ev, () => date.SelectedDate ?? ev.Start.Date);
+        date.SelectedDateChanged += (_, _) => startChanged();
+        p.Children.Add(repeatPanel);
+        // Which calendar: only asked when there is more than this computer's.
+        var calendars = DavSync.Calendars();
+        if (!calendars.Any(c => c.Id == ev.Calendar))   // read-only, or switched off meanwhile: shown, not offered
+            calendars.Add(DavSync.Collections().FirstOrDefault(c => c.Id == ev.Calendar) ?? DavSync.Local(false));
+        var calendar = new ComboBox { HorizontalContentAlignment = HorizontalAlignment.Left, ItemsSource = calendars.Select(CalendarItem).ToList(), SelectedIndex = calendars.FindIndex(c => c.Id == ev.Calendar) };
+        if (calendars.Count > 1)
+        {
+            var cl = Label(T("Calendar")); cl.Margin = new Thickness(2, 0, 0, 4);
+            p.Children.Add(cl); p.Children.Add(calendar);
+            calendar.Margin = new Thickness(0, 0, 0, 12);
+        }
         p.Children.Add(Label(T("Where"))); p.Children.Add(where);
         var nl = Label(T("Notes")); nl.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(nl); p.Children.Add(notes);
         var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
         p.Children.Add(error);
-        var ok = Pill(T("Save"), true); ok.IsDefault = true;
-        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
-        var del = new Button { Content = T("Delete"), Style = (Style)Application.Current.FindResource("DangerPill"), Visibility = ev.Id > 0 ? Visibility.Visible : Visibility.Collapsed };
-        p.Children.Add(Buttons(del, cancel, ok));
-        var w = Frame(owner, ev.Id > 0 ? T("Event") : T("New event"), 460, p);
+        if (!canEdit) outer.Children.Insert(0, new TextBlock { Text = T("This calendar is read-only."), Style = (Style)Application.Current.FindResource("Hint"), Margin = new Thickness(2, 0, 0, 12) });
+        var ok = Pill(T("Save"), true); ok.IsDefault = canEdit;
+        var cancel = Pill(canEdit ? T("Cancel") : T("Close")); cancel.IsCancel = true;
+        var del = new Button { Content = T("Delete"), Style = (Style)Application.Current.FindResource("DangerPill"), Visibility = ev.Id > 0 && canEdit ? Visibility.Visible : Visibility.Collapsed };
+        if (!canEdit) ok.Visibility = Visibility.Collapsed;
+        outer.Children.Add(Buttons(del, cancel, ok));
+        var w = Frame(owner, ev.Id > 0 ? T("Event") : T("New event"), 500, outer);
         bool? result = false;
         del.Click += (_, _) => { result = null; w.Close(); };
         ok.Click += (_, _) =>
         {
             if (title.Text.Trim().Length == 0) { error.Text = T("Give it a title."); return; }
+            if (repeat.Kind is not (RepeatKind.None or RepeatKind.Custom) && (repeat.Interval < 1 || repeat.Count is < 1))
+            { error.Text = T("Use a number from 1 to 999."); return; }
             var d = date.SelectedDate ?? DateTime.Today;
             var d2 = endDate.SelectedDate ?? d;
             ev.Title = title.Text.Trim(); ev.Location = where.Text.Trim(); ev.Notes = notes.Text; ev.AllDay = allDay.IsChecked == true;
+            if (calendar.SelectedItem is ComboBoxItem { Tag: string cal }) ev.Calendar = cal;
             if (ev.AllDay) { ev.Start = d; ev.End = (d2 < d ? d : d2).AddDays(1); }
             else
             {
@@ -230,11 +355,167 @@ public static class Dialogs
                 ev.End = d2 + t2.TimeOfDay;
                 if (ev.End <= ev.Start) ev.End = ev.Start.AddHours(1);
             }
+            ev.Rule = repeat.ToRule(ev.Start, ev.AllDay);
             result = true;
             w.Close();
         };
-        w.Loaded += (_, _) => title.Focus();
+        w.Loaded += (_, _) => { if (canEdit) title.Focus(); };
         w.ShowDialog();
         return result;
+    }
+
+    /// <summary>A calendar in a picker: its colour as a dot (the accent for this computer's), then its name.</summary>
+    public static ComboBoxItem CalendarItem(DavCollection c)
+    {
+        var dot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Margin = new Thickness(0, 0, 8, 0), Fill = ColorBrush.Of(c.Color) };
+        if (dot.Fill is null) dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Accent");
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+        row.Children.Add(dot);
+        row.Children.Add(new TextBlock { Text = c.Name, VerticalAlignment = VerticalAlignment.Center });
+        var item = new ComboBoxItem { Content = row, Tag = c.Id };
+        System.Windows.Automation.AutomationProperties.SetName(item, c.Name);
+        return item;
+    }
+
+    /// <summary>
+    /// The event's repeat: never, every N days / weeks (on some days) / months (on the same day or weekday) / years, ending
+    /// never, on a date or after N times, with the rule said in words below. A rule from another app this can't show is
+    /// "Custom" and stays as it was unless something else is picked. startChanged: the start date moved.
+    /// </summary>
+    static (UIElement Panel, Repeat Repeat, Action StartChanged) RepeatEditor(CalEvent ev, Func<DateTime> startDate)
+    {
+        var r = Repeat.From(ev.Rule, ev.Start);
+        var culture = CultureInfo.CurrentCulture;
+        var names = culture.DateTimeFormat;
+        var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var kinds = new List<Choice> { new(T("Never"), RepeatKind.None), new(T("Every day"), RepeatKind.Daily), new(T("Every week"), RepeatKind.Weekly), new(T("Every month"), RepeatKind.Monthly), new(T("Every year"), RepeatKind.Yearly) };
+        if (r.Kind == RepeatKind.Custom) kinds.Add(new(T("Custom"), RepeatKind.Custom));
+        var kind = new ComboBox { ItemsSource = kinds, DisplayMemberPath = "Text", SelectedValuePath = "Value", SelectedValue = r.Kind, Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(Label(T("Repeat"))); panel.Children.Add(kind);
+
+        var details = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        panel.Children.Add(details);
+        // Every [N] week(s)
+        var every = new TextBox { Text = r.Interval.ToString(culture), Width = 56 };
+        System.Windows.Automation.AutomationProperties.SetName(every, T("Every"));
+        var unit = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var everyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        everyRow.Children.Add(new TextBlock { Text = T("Every"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 8, 0) });
+        everyRow.Children.Add(every); everyRow.Children.Add(unit);
+        details.Children.Add(everyRow);
+        // Weekly: Monday first
+        var days = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        var dayStyle = (Style)Application.Current.FindResource("DayToggle");
+        foreach (var d in Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7)))
+        {
+            var t = new System.Windows.Controls.Primitives.ToggleButton { Content = names.ShortestDayNames[(int)d], Tag = d, Style = dayStyle, IsChecked = r.Days.Contains(d), ToolTip = names.DayNames[(int)d] };
+            System.Windows.Automation.AutomationProperties.SetName(t, names.DayNames[(int)d]);
+            days.Children.Add(t);
+        }
+        details.Children.Add(days);
+        // Monthly: on day 13, on the second Tuesday, on the last Friday
+        var group = "month" + Guid.NewGuid().ToString("N");
+        var onDay = new RadioButton { GroupName = group, Margin = new Thickness(0, 0, 0, 6) };
+        var onWeekday = new RadioButton { GroupName = group, Margin = new Thickness(0, 0, 0, 6) };
+        var onLast = new RadioButton { GroupName = group, Margin = new Thickness(0, 0, 0, 6) };
+        var monthly = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+        monthly.Children.Add(onDay); monthly.Children.Add(onWeekday); monthly.Children.Add(onLast);
+        details.Children.Add(monthly);
+        // Ends: never, on a date, after N times
+        var endsKind = new ComboBox
+        {
+            ItemsSource = new[] { new Choice(T("Never"), 0), new Choice(T("On"), 1), new Choice(T("After"), 2) }, DisplayMemberPath = "Text", SelectedValuePath = "Value",
+            SelectedValue = r.Count is not null ? 2 : r.Until is not null ? 1 : 0, Width = 120,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(endsKind, T("Ends"));
+        var until = new DatePicker { SelectedDate = r.Until ?? ev.Start.Date.AddMonths(3), Margin = new Thickness(8, 0, 0, 0) };
+        var count = new TextBox { Text = (r.Count ?? 10).ToString(culture), Width = 56, Margin = new Thickness(8, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(count, T("times"));
+        var times = new TextBlock { Text = T("times"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        var endsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        endsRow.Children.Add(endsKind); endsRow.Children.Add(until); endsRow.Children.Add(count); endsRow.Children.Add(times);
+        var endsLabel = Label(T("Ends"));
+        details.Children.Add(endsLabel); details.Children.Add(endsRow);
+        var summary = new TextBlock { Style = (Style)Application.Current.FindResource("Hint"), Margin = new Thickness(2, 0, 0, 0) };
+        panel.Children.Add(summary);
+
+        bool reading = false;
+        DateTime shownStart = startDate();
+        void Read()
+        {
+            if (reading) return;
+            var start = startDate();
+            r.Kind = kind.SelectedValue is RepeatKind k ? k : RepeatKind.None;
+            r.Interval = int.TryParse(every.Text, NumberStyles.Integer, culture, out var n) && n is >= 1 and <= 999 ? n : 0;
+            r.Days = days.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Where(t => t.IsChecked == true).Select(t => (DayOfWeek)t.Tag).ToList();
+            r.OnWeekday = onWeekday.IsChecked == true || onLast.IsChecked == true;
+            r.Last = onLast.IsChecked == true || onWeekday.IsChecked == true && Repeat.Week(start) == -1;
+            var ends = endsKind.SelectedValue is int e ? e : 0;
+            r.Until = ends == 1 ? until.SelectedDate ?? start : null;
+            r.Count = ends == 2 ? int.TryParse(count.Text, NumberStyles.Integer, culture, out var c) && c is >= 1 and <= 999 ? c : 0 : null;
+            Show();
+        }
+        void Show()
+        {
+            var start = startDate();
+            bool simple = r.Kind is not (RepeatKind.None or RepeatKind.Custom);
+            details.Visibility = simple ? Visibility.Visible : Visibility.Collapsed;
+            unit.Text = r.Kind switch { RepeatKind.Daily => T("day(s)"), RepeatKind.Weekly => T("week(s)"), RepeatKind.Monthly => T("month(s)"), _ => T("year(s)") };
+            days.Visibility = r.Kind == RepeatKind.Weekly ? Visibility.Visible : Visibility.Collapsed;
+            monthly.Visibility = r.Kind == RepeatKind.Monthly ? Visibility.Visible : Visibility.Collapsed;
+            int week = Repeat.Week(start);
+            string Ordinal(int w) => w switch { 1 => T("first"), 2 => T("second"), 3 => T("third"), 4 => T("fourth"), _ => T("last") };
+            onDay.Content = T("On day {0}", start.Day);
+            onWeekday.Content = T("On the {0} {1}", Ordinal(week), names.DayNames[(int)start.DayOfWeek]);
+            onLast.Content = T("On the {0} {1}", Ordinal(-1), names.DayNames[(int)start.DayOfWeek]);
+            // "the last Friday" is offered too when the fourth one is also the month's last
+            onLast.Visibility = week == 4 && start.AddDays(7).Month != start.Month ? Visibility.Visible : Visibility.Collapsed;
+            var ends = endsKind.SelectedValue is int e ? e : 0;
+            until.Visibility = ends == 1 ? Visibility.Visible : Visibility.Collapsed;
+            count.Visibility = times.Visibility = ends == 2 ? Visibility.Visible : Visibility.Collapsed;
+            summary.Text = r.Kind == RepeatKind.None || r.Interval < 1 || r.Count is < 1 ? "" : T("Repeats: {0}", r.Describe(start));
+            summary.Visibility = summary.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void Load()
+        {
+            reading = true;
+            if (r.Kind == RepeatKind.Monthly)
+            {
+                onLast.IsChecked = r.OnWeekday && r.Last && Repeat.Week(startDate()) != -1;
+                onWeekday.IsChecked = r.OnWeekday && !onLast.IsChecked.GetValueOrDefault();
+                onDay.IsChecked = !r.OnWeekday;
+            }
+            else onDay.IsChecked = true;
+            if (r.Days.Count == 0) foreach (var t in days.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) t.IsChecked = (DayOfWeek)t.Tag == startDate().DayOfWeek;
+            reading = false;
+            Read();
+        }
+        Load();
+        kind.SelectionChanged += (_, _) => Read();
+        every.TextChanged += (_, _) => Read();
+        count.TextChanged += (_, _) => Read();
+        endsKind.SelectionChanged += (_, _) => Read();
+        until.SelectedDateChanged += (_, _) => Read();
+        foreach (var t in days.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) { t.Checked += (_, _) => Read(); t.Unchecked += (_, _) => Read(); }
+        foreach (var b in new[] { onDay, onWeekday, onLast }) b.Checked += (_, _) => Read();
+        void StartChanged()
+        {
+            // A weekly rule follows its start: the old start's weekday becomes the new one's.
+            var now = startDate();
+            if (r.Kind == RepeatKind.Weekly && now.DayOfWeek != shownStart.DayOfWeek)
+            {
+                reading = true;
+                foreach (var t in days.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
+                {
+                    if ((DayOfWeek)t.Tag == shownStart.DayOfWeek) t.IsChecked = false;
+                    if ((DayOfWeek)t.Tag == now.DayOfWeek) t.IsChecked = true;
+                }
+                reading = false;
+            }
+            if (onLast.IsChecked == true && !(Repeat.Week(now) == 4 && now.AddDays(7).Month != now.Month)) onWeekday.IsChecked = true;
+            shownStart = now;
+            Read();
+        }
+        return (panel, r, StartChanged);
     }
 }

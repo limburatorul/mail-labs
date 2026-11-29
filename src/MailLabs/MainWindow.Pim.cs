@@ -17,6 +17,7 @@ public partial class MainWindow
     DateTime day = DateTime.Today;
     readonly HashSet<string> reminded = [];
     readonly DispatcherTimer reminders = new() { Interval = TimeSpan.FromMinutes(1) };
+    string lastCalendar = "local", lastBook = "local";   // where the next new event and contact go
 
     void InitPim()
     {
@@ -30,20 +31,46 @@ public partial class MainWindow
             });
         reminders.Tick += (_, _) => Remind();
         reminders.Start();
+        // Calendar and contacts sync changed something (on its own thread).
+        DavSync.Changed += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (CalendarView.IsVisible) RefreshCalendar();
+            if (ContactsView.IsVisible) RefreshContacts();
+        });
     }
 
     // ---------- contacts ----------
 
     async void RefreshContacts()
     {
+        FillBookFilter();
         var filter = ContactSearch.Text.Trim();
-        var list = await Task.Run(() => Store.Contacts(filter));
+        var book = (ContactBooks.SelectedItem as ComboBoxItem)?.Tag as string;   // null: every book
+        var list = await Task.Run(() => Store.Contacts(filter, book));
         var selected = (ContactList.SelectedItem as Contact)?.Id;
         ContactList.ItemsSource = list;
         if (selected is not null) ContactList.SelectedItem = list.FirstOrDefault(c => c.Id == selected);
     }
 
     void ContactSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshContacts();
+
+    void ContactBooks_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (e.RemovedItems.Count > 0) RefreshContacts(); }
+
+    /// <summary>With CardDAV address books, the list can show one of them; filled again only when the books change.</summary>
+    void FillBookFilter()
+    {
+        var books = DavSync.Collections().Where(c => c.Kind == "contacts" && c.Enabled).Prepend(DavSync.Local(true)).ToList();
+        var ids = string.Join("|", books.Select(b => b.Id + b.Name));
+        if ((string?)ContactBooks.Tag == ids) return;
+        var keep = (ContactBooks.SelectedItem as ComboBoxItem)?.Tag as string;
+        var items = books.Select(b => new ComboBoxItem { Content = b.Name, Tag = b.Id }).Prepend(new ComboBoxItem { Content = T("All address books") }).ToList();
+        ContactBooks.SelectionChanged -= ContactBooks_SelectionChanged;
+        ContactBooks.ItemsSource = items;
+        ContactBooks.SelectedItem = items.FirstOrDefault(i => (string?)i.Tag == keep) ?? items[0];
+        ContactBooks.SelectionChanged += ContactBooks_SelectionChanged;
+        ContactBooks.Tag = ids;
+        ContactBooks.Visibility = books.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     void ContactList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -59,12 +86,23 @@ public partial class MainWindow
         ContactEmpty.Visibility = Visibility.Collapsed;
         ContactForm.Visibility = Visibility.Visible;
         CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+        // Which address book: offered when there is more than this computer's. A read-only one opens to look at only.
+        var books = DavSync.AddressBooks();
+        if (!books.Any(b => b.Id == c.Book)) books.Add(DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) ?? DavSync.Local(true));
+        CBook.ItemsSource = books.Select(b => new ComboBoxItem { Content = b.Name, Tag = b.Id }).ToList();
+        CBook.SelectedIndex = books.FindIndex(b => b.Id == c.Book);
+        ContactBookRow.Visibility = books.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        bool canEdit = DavSync.CanEdit(c.Book);
+        ContactFields.IsEnabled = canEdit;
+        ContactReadOnly.Visibility = canEdit ? Visibility.Collapsed : Visibility.Visible;
+        ContactSaveButton.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
+        ContactDeleteButton.Visibility = canEdit && c.Id > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void ContactNew_Click(object sender, RoutedEventArgs e)
     {
         ContactList.SelectedItem = null;
-        ShowContact(new Contact());
+        ShowContact(new Contact { Book = DavSync.AddressBooks().Any(b => b.Id == lastBook) ? lastBook : "local" });
         CName.Focus();
     }
 
@@ -72,12 +110,16 @@ public partial class MainWindow
     {
         if (editing is null) return;
         var email = CEmail.Text.Trim();
-        if (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@'))
+        var book = (CBook.SelectedItem as ComboBoxItem)?.Tag as string ?? editing.Book;
+        // A server's address book may hold people with only a phone number; on this computer a contact is an address.
+        if ((email.Length > 0 || book == "local") && (!MimeKit.MailboxAddress.TryParse(email, out _) || !email.Contains('@')))
         {
             Dialogs.Tell(this, T("That email address doesn't look right."));
             return;
         }
+        if (email.Length == 0 && CName.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Give it a name.")); return; }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
+        editing.Book = lastBook = book;
         try { Store.SaveContact(editing); }
         catch (Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, T("Another contact already has this address.")); return; }
         RefreshContacts();
@@ -123,7 +165,7 @@ public partial class MainWindow
         MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
         int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
         var start = month.AddDays(-offset);
-        var events = await Task.Run(() => Store.Events(start, start.AddDays(42)));
+        var events = await Task.Run(() => Store.Occurrences(start, start.AddDays(42)));   // each occurrence of a repeating event, with its calendar's colour
         MonthGrid.Children.Clear();
         for (int i = 0; i < 42; i++)
         {
@@ -145,11 +187,18 @@ public partial class MainWindow
             cell.Children.Add(num);
             var todays = events.Where(ev => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d)).ToList();
             foreach (var ev in todays.Take(3))
+            {
+                // A calendar with a colour of its own shows it as a bar at the pill's left edge; a repeat as a small icon.
+                var label = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") };
+                if (ev.IsOccurrence) label.Inlines.Add(new System.Windows.Documents.Run("\uE8EE ") { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 9 });
+                label.Inlines.Add((ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title);
+                var bar = ColorBrush.Of(ev.Color);
                 cell.Children.Add(new Border
                 {
                     CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(0, 0, 0, 2),
-                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") },
+                    BorderBrush = bar, BorderThickness = new Thickness(bar is null ? 0 : 3, 0, 0, 0), Child = label,
                 });
+            }
             if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = T("+{0} more", todays.Count - 3), FontSize = 11, Foreground = (Brush)FindResource("Text2") });
             // One continuous grid with hairlines, not a field of separate cards.
             var border = new Border
@@ -182,18 +231,37 @@ public partial class MainWindow
     void NewEventOn(DateTime d)
     {
         var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
-        var ev = new CalEvent { Start = start, End = start.AddHours(1) };
-        if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); RefreshCalendar(); }
+        var ev = new CalEvent { Start = start, End = start.AddHours(1), Calendar = DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local" };
+        if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); lastCalendar = ev.Calendar; RefreshCalendar(); }
     }
 
     void EventOpen_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not CalEvent ev) return;
+        var (rule, calendar) = (ev.Rule, ev.Calendar);
         var result = Dialogs.EditEvent(this, ev);
-        if (result is true) Store.SaveEvent(ev);
-        else if (result is null) Store.DeleteEvent(ev.Id);   // null: Delete was pressed
-        else return;
-        RefreshCalendar();
+        if (result is false) return;
+        if (!ev.IsOccurrence)
+        {
+            if (result is true) Store.SaveEvent(ev);
+            else Store.DeleteEvent(ev.Id);   // null: Delete was pressed
+        }
+        // One occurrence of a series: this one, or all of them. A new repeat or another calendar can only be the series'.
+        else if (result is null)
+        {
+            var answer = Dialogs.Ask(this, T("Delete only this event, or the whole series?"), [T("This event"), T("All events"), T("Cancel")]);
+            if (answer == 0) Store.DeleteOccurrence(ev);
+            else if (answer == 1) Store.DeleteEvent(ev.Id);
+        }
+        else if (ev.Rule != rule || ev.Calendar != calendar) Store.SaveSeries(ev);
+        else
+        {
+            var answer = Dialogs.Ask(this, T("Change only this event, or the whole series?"), [T("This event"), T("All events"), T("Cancel")]);
+            if (answer == 0) Store.SaveOccurrence(ev);
+            else if (answer == 1) Store.SaveSeries(ev);
+        }
+        lastCalendar = ev.Calendar;
+        RefreshCalendar();   // also puts back what a cancelled answer left changed in memory
     }
 
     void IcsImport_Click(object sender, RoutedEventArgs e)
@@ -217,7 +285,7 @@ public partial class MainWindow
     {
         var now = DateTime.Now;
         RemindTasks(now);
-        foreach (var ev in Store.Events(now, now.AddMinutes(16)))
+        foreach (var ev in Store.Occurrences(now, now.AddMinutes(16)))
         {
             if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
             if (ev.AllDay && ev.Start.Date != now.Date) continue;

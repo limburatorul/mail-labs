@@ -48,33 +48,6 @@
             </Setter>
         </Style>
 
-        <!-- On/off capsule for the quick filters. -->
-        <Style x:Key="Chip" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="{DynamicResource Text1}" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Padding" Value="11,0" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Accent}" />
-                                <Setter Property="Foreground" Value="White" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- A view mode, not a filter: stays a quiet capsule, the icon turns accent when on. -->
         <Style x:Key="ModeChip" TargetType="ToggleButton" BasedOn="{StaticResource Chip}">
             <Setter Property="Template">
@@ -159,6 +132,7 @@
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <EventSetter Event="Drop" Handler="Folder_Drop" />
             <EventSetter Event="DragOver" Handler="Folder_DragOver" />
+            <EventSetter Event="MouseLeftButtonUp" Handler="FolderHeader_MouseUp" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TreeViewItem">
@@ -179,11 +153,149 @@
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentTint}" />
                                 <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
                             </Trigger>
+                            <DataTrigger Binding="{Binding Role}" Value="header">
+                                <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                                <Setter TargetName="Bd" Property="Cursor" Value="Hand" />
+                                <Setter TargetName="Bd" Property="Margin" Value="0,8,0,1" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <!-- A section header (Saved searches): opens and closes, never selected. -->
+                <DataTrigger Binding="{Binding Role}" Value="header"><Setter Property="Focusable" Value="False" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A whole row that can be clicked (a conversation, a file in the contact card): rounded, darkens on hover. -->
+        <Style x:Key="RowButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" Background="Transparent" Padding="8,5"><ContentPresenter /></Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Pills on the white reader card: filled with the well, as the chips are, so they read as buttons. -->
+        <Style x:Key="WellPill" TargetType="Button" BasedOn="{StaticResource Pill}">
+            <Setter Property="Background" Value="{DynamicResource Well}" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverFill}" /></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="WellDangerPill" TargetType="Button" BasedOn="{StaticResource WellPill}">
+            <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource DangerTint}" /></Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="StateChip" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource Well}" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+
+        <!-- Someone you exchange mail with: the contact card from the reader, and the Senders view's pane (with its bulk actions). -->
+        <DataTemplate x:Key="PersonTemplate" DataType="{x:Type local:PersonView}">
+            <StackPanel>
+                <DockPanel>
+                    <Border Style="{StaticResource Avatar}" Width="46" Height="46" CornerRadius="23" Margin="0,0,14,0">
+                        <TextBlock Text="{Binding Initials}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentText}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource SectionTitle}" FontSize="17" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Address}" FontSize="12.5" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                    </StackPanel>
+                </DockPanel>
+                <WrapPanel Margin="0,12,0,0">
+                    <Border Style="{StaticResource StateChip}" Visibility="{Binding IsContact, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="{local:T 'Contact'}" FontSize="11.5" Foreground="{DynamicResource Text1}" />
+                    </Border>
+                    <Border Style="{StaticResource StateChip}" Visibility="{Binding P.Allowed, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="{local:T 'Allowed'}" FontSize="11.5" Foreground="{DynamicResource Success}" />
+                    </Border>
+                    <Border Style="{StaticResource StateChip}" Background="{DynamicResource DangerTint}" Visibility="{Binding P.Blocked, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="{local:T 'Blocked'}" FontSize="11.5" Foreground="{DynamicResource Danger}" />
+                    </Border>
+                    <Border Style="{StaticResource StateChip}" Background="{DynamicResource AccentTint}" Visibility="{Binding IsHeld, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="{Binding HeldText}" FontSize="11.5" Foreground="{DynamicResource AccentText}" />
+                    </Border>
+                    <Border Style="{StaticResource StateChip}" Visibility="{Binding IsNewsletter, Converter={StaticResource BoolVis}}">
+                        <TextBlock Text="{local:T 'Newsletter'}" FontSize="11.5" Foreground="{DynamicResource Text1}" />
+                    </Border>
+                </WrapPanel>
+                <TextBlock Text="{Binding Since}" Style="{StaticResource Hint}" />
+                <TextBlock Text="{Binding Counts}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                <WrapPanel Margin="0,14,0,0">
+                    <Button Content="{local:T 'Write email'}" Style="{StaticResource PrimaryPill}" Padding="12,4" Margin="0,0,6,6" Click="Person_Write" />
+                    <Button Content="{local:T 'Add to contacts'}" Style="{StaticResource WellPill}" Click="Person_AddContact"
+                            Visibility="{Binding CanAdd, Converter={StaticResource BoolVis}}" />
+                    <Button Content="{local:T 'Allow'}" Style="{StaticResource WellPill}" Click="Person_Allow"
+                            Visibility="{Binding CanAllow, Converter={StaticResource BoolVis}}" />
+                    <Button Content="{Binding AllMailText}" Style="{StaticResource WellPill}" Click="Person_AllMail" />
+                    <Button Content="{local:T 'Unblock'}" Style="{StaticResource WellPill}" Click="Person_Unblock"
+                            Visibility="{Binding P.Blocked, Converter={StaticResource BoolVis}}" />
+                    <Button Content="{local:T 'Block sender'}" Style="{StaticResource WellDangerPill}" Click="Person_Block"
+                            Visibility="{Binding CanBlock, Converter={StaticResource BoolVis}}" />
+                </WrapPanel>
+                <!-- Only in the Senders view: all of their mail at once. -->
+                <StackPanel Visibility="{Binding HasStat, Converter={StaticResource BoolVis}}">
+                    <Border Height="1" Background="{DynamicResource Hairline}" Margin="0,8,0,12" />
+                    <TextBlock Text="{Binding AllCount}" Style="{StaticResource Label}" Margin="2,0,0,8" />
+                    <WrapPanel>
+                        <Button Content="{local:T 'Archive all'}" Style="{StaticResource WellPill}" Click="Person_ArchiveAll" />
+                        <Button Content="{local:T 'Mark all read'}" Style="{StaticResource WellPill}" Click="Person_ReadAll" />
+                        <Button Content="{local:T 'Unsubscribe'}" Style="{StaticResource WellPill}" Click="Person_Unsubscribe"
+                                Visibility="{Binding IsNewsletter, Converter={StaticResource BoolVis}}" />
+                        <Button Content="{local:T 'Delete all'}" Style="{StaticResource WellDangerPill}" Click="Person_DeleteAll" />
+                    </WrapPanel>
+                </StackPanel>
+                <TextBlock Text="{local:T 'Recent conversations'}" Style="{StaticResource SectionTitle}" FontSize="13.5" Margin="0,16,0,6"
+                           Visibility="{Binding HasRecent, Converter={StaticResource BoolVis}}" />
+                <ItemsControl ItemsSource="{Binding P.Recent}" Margin="-8,0" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type core:Msg}">
+                            <Button Style="{StaticResource RowButton}" Click="Person_Open" Tag="{Binding}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="10,0,0,0" />
+                                    <TextBlock Text="{Binding ShownSubject}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{local:T 'Shared files'}" Style="{StaticResource SectionTitle}" FontSize="13.5" Margin="0,14,0,6"
+                           Visibility="{Binding HasFiles, Converter={StaticResource BoolVis}}" />
+                <ItemsControl ItemsSource="{Binding Files}" Margin="-8,0" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:AttachRow}">
+                            <Button Style="{StaticResource RowButton}" Click="Person_File" Tag="{Binding}" ToolTip="{Binding A.Subject}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource Text1}" Margin="0,0,8,0" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="10,0,0,0" />
+                                    <TextBlock Text="{Binding A.Name}" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -240,10 +352,12 @@
                         <TreeView.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
-                                <MenuItem Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
-                                <MenuItem Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
-                                <Separator />
+                                <MenuItem x:Name="RunFiltersMenu" Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
+                                <MenuItem x:Name="ImportMenu" Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
+                                <MenuItem x:Name="RenameSearchMenu" Header="{local:T 'Rename…'}" Click="RenameSearch_Click" />
+                                <Separator x:Name="EmptySeparator" />
                                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
+                                <MenuItem x:Name="DeleteSearchMenu" Header="{local:T 'Delete'}" Click="DeleteSearch_Click" />
                             </ContextMenu>
                         </TreeView.ContextMenu>
                         <TreeView.ItemTemplate>
@@ -258,13 +372,20 @@
                                         <RowDefinition />
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
+                                    <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
                                     <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
                                     <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
                                 </Grid>
                                 <HierarchicalDataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsAccount}" Value="True"><Setter TargetName="Nm" Property="FontWeight" Value="SemiBold" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Role}" Value="header">
+                                        <Setter TargetName="Nm" Property="Grid.Column" Value="0" />
+                                        <Setter TargetName="Nm" Property="Grid.ColumnSpan" Value="2" />
+                                        <Setter TargetName="Nm" Property="FontSize" Value="12" />
+                                        <Setter TargetName="Nm" Property="FontWeight" Value="SemiBold" />
+                                        <Setter TargetName="Nm" Property="Foreground" Value="{DynamicResource Text2}" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Status}" Value=""><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                     <DataTrigger Binding="{Binding StatusError}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
                                 </HierarchicalDataTemplate.Triggers>
@@ -279,14 +400,16 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,10,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
+                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,36,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
                         <TextBlock x:Name="SearchHint" Text="{local:T 'Search mail'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <Button x:Name="SaveSearchButton" Content="&#xE74E;" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,5,0" Visibility="Collapsed"
+                                ToolTip="{local:T 'Save search…'}" AutomationProperties.Name="{local:T 'Save search…'}" Click="SaveSearch_Click" />
                     </Grid>
                     <DockPanel DockPanel.Dock="Top" Margin="6,0,4,8" LastChildFill="False">
                         <TextBlock x:Name="ListTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
                         <TextBlock x:Name="ListCount" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,2,0,0" />
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <StackPanel x:Name="ListTools" DockPanel.Dock="Right" Orientation="Horizontal">
                             <ToggleButton x:Name="GroupToggle" Content="&#xE8BD;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeChip}" Click="Group_Click" IsChecked="True"
                                           ToolTip="{local:T 'Group by conversation in this folder'}" />
                             <ToggleButton x:Name="QuickUnread" Content="{local:T 'Unread'}" Style="{StaticResource Chip}" Click="Quick_Click" />
@@ -303,6 +426,34 @@
                             <RadioButton x:Name="KindNotes" Content="{local:T 'Notifications'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
                         </UniformGrid>
                     </Border>
+                    <!-- Senders: the order, as a segmented control. -->
+                    <Border x:Name="SenderSortBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" Visibility="Collapsed">
+                        <UniformGrid Rows="1">
+                            <RadioButton Content="{local:T 'Messages'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" IsChecked="True" Tag="Count" Checked="SenderSort_Checked" />
+                            <RadioButton Content="{local:T 'Unread'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Unread" Checked="SenderSort_Checked" />
+                            <RadioButton Content="{local:T 'Size'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Size" Checked="SenderSort_Checked" />
+                            <RadioButton Content="{local:T 'Newest'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Newest" Checked="SenderSort_Checked" />
+                            <RadioButton Content="{local:T 'Name'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Name" Checked="SenderSort_Checked" />
+                        </UniformGrid>
+                    </Border>
+                    <!-- Attachments: the type, who sent it, which account. The search box above looks in file names. -->
+                    <StackPanel x:Name="AttachBar" DockPanel.Dock="Top" Margin="4,0,4,8" Visibility="Collapsed">
+                        <WrapPanel>
+                            <RadioButton Content="{local:T 'All'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" IsChecked="True" Tag="0" Checked="AttachFilter_Changed" />
+                            <RadioButton Content="{local:T 'Pictures'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" Tag="1" Checked="AttachFilter_Changed" />
+                            <RadioButton Content="{local:T 'PDFs'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" Tag="2" Checked="AttachFilter_Changed" />
+                            <RadioButton Content="{local:T 'Documents'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" Tag="3" Checked="AttachFilter_Changed" />
+                            <RadioButton Content="{local:T 'Archives'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" Tag="4" Checked="AttachFilter_Changed" />
+                            <RadioButton Content="{local:T 'Other'}" GroupName="AttachKind" Style="{StaticResource Chip}" Padding="9,0" Margin="0,0,5,6" Tag="5" Checked="AttachFilter_Changed" />
+                        </WrapPanel>
+                        <Grid Margin="0,2,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition Width="150" /></Grid.ColumnDefinitions>
+                            <TextBox x:Name="AttachFrom" TextChanged="AttachFilter_Changed" ToolTip="{local:T 'From'}" AutomationProperties.Name="{local:T 'From'}" />
+                            <TextBlock Text="{local:T 'From'}" Margin="11,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Visibility="{Binding Text.IsEmpty, ElementName=AttachFrom, Converter={StaticResource BoolVis}}" />
+                            <ComboBox x:Name="AttachAccount" Grid.Column="2" DisplayMemberPath="Text" SelectedValuePath="Value" SelectionChanged="AttachFilter_Changed" AutomationProperties.Name="{local:T 'Account'}" />
+                        </Grid>
+                    </StackPanel>
                     <Grid>
                         <ListBox x:Name="Messages" BorderThickness="0" Background="Transparent" SelectionMode="Extended"
                                  ItemContainerStyle="{StaticResource MsgItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -324,11 +475,16 @@
                                     <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGestureText="P" Click="Pin_Click" />
                                     <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
                                     <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
+                                    <MenuItem x:Name="QuickStepsMenu" Header="{local:T 'Quick steps'}" />
+                                    <MenuItem x:Name="NoteMenu" Header="{local:T 'Add note…'}" Click="Note_Click" />
+                                    <MenuItem x:Name="MuteMenu" Header="{local:T 'Mute conversation'}" Click="Mute_Click" />
                                     <Separator />
                                     <MenuItem Header="{local:T 'Archive'}" InputGestureText="A" Click="Archive_Click" />
                                     <MenuItem Header="{local:T 'Spam'}" InputGestureText="J" Click="Spam_Click" />
                                     <MenuItem Header="{local:T 'Not spam'}" InputGestureText="Shift+J" Click="NotSpam_Click" />
                                     <MenuItem Header="{local:T 'Delete'}" InputGestureText="Del" Click="Delete_Click" />
+                                    <MenuItem x:Name="BlockMenu" Header="{local:T 'Block sender'}" Click="BlockSender_Click" />
+                                    <MenuItem x:Name="BlockDomainMenu" Click="BlockDomain_Click" />
                                     <Separator />
                                     <MenuItem Header="{local:T 'Create task…'}" Click="TaskFromMessage_Click" />
                                     <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
@@ -348,6 +504,9 @@
                                             <RowDefinition />
                                             <RowDefinition />
                                         </Grid.RowDefinitions>
+                                        <!-- Colour rule: a thin bar on the row's left edge (the colour is the user's own, as for tags). -->
+                                        <Border Grid.RowSpan="3" Width="3" CornerRadius="1.5" Margin="-9,1,0,1" HorizontalAlignment="Left"
+                                                Background="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                  Visibility="{Binding Unread, Converter={StaticResource BoolVis}}" />
                                         <DockPanel Grid.Column="1">
@@ -360,6 +519,10 @@
                                         <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShownSubject}" Style="{StaticResource Weighted}" Margin="0,1,0,0" />
                                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <TextBlock Text="&#xE7ED;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="{local:T 'Muted'}"
+                                                       Visibility="{Binding Muted, Converter={StaticResource BoolVis}}" />
+                                            <TextBlock Text="&#xE70B;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Amber}" Margin="6,0,0,0" ToolTip="{local:T 'Note'}"
+                                                       Visibility="{Binding HasNote, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE97A;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="{local:T 'Replied'}"
                                                        Visibility="{Binding Answered, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="6,0,0,0"
@@ -401,6 +564,59 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                        <!-- Senders view: who left how much mail here. -->
+                        <ListBox x:Name="SenderList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource MsgItem}" Visibility="Collapsed"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                 VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="SenderList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:SenderRow}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
+                                        <TextBlock TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Name, Mode=OneWay}" FontSize="13.5" FontWeight="SemiBold" /> <Run Text="{Binding OtherAddress, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                   ToolTip="{local:T 'Unread'}" />
+                                        <TextBlock Grid.Row="1" Text="{Binding Line}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="8,2,0,0">
+                                            <Border CornerRadius="7" Background="{DynamicResource Well}" Padding="6,0" Visibility="{Binding S.Newsletter, Converter={StaticResource BoolVis}}">
+                                                <TextBlock Text="{local:T 'Newsletter'}" FontSize="11" Foreground="{DynamicResource Text1}" />
+                                            </Border>
+                                            <Border CornerRadius="7" Background="{DynamicResource DangerTint}" Padding="6,0" Margin="4,0,0,0" Visibility="{Binding S.Blocked, Converter={StaticResource BoolVis}}">
+                                                <TextBlock Text="{local:T 'Blocked'}" FontSize="11" Foreground="{DynamicResource Danger}" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <!-- Attachments view: every file in the cached mail. -->
+                        <ListBox x:Name="AttachList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource MsgItem}" Visibility="Collapsed"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                 VirtualizingPanel.ScrollUnit="Pixel" SelectionChanged="AttachList_SelectionChanged" MouseDoubleClick="AttachList_MouseDoubleClick" KeyDown="AttachList_KeyDown">
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{local:T 'Open'}" InputGestureText="Enter" Click="AttachRowOpen_Click" />
+                                    <MenuItem Header="{local:T 'Save as…'}" Click="AttachRowSave_Click" />
+                                    <MenuItem Header="{local:T 'Show message'}" Click="AttachRowShow_Click" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type local:AttachRow}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="9" Background="{DynamicResource Well}" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="16" HorizontalAlignment="Center" Foreground="{DynamicResource Text1}" />
+                                        </Border>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,1,0,0" VerticalAlignment="Top" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding A.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Line}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                         <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                         <!-- Undo send: a floating glass capsule, like Cron Labs' save capsule, in the theme's colours.
                              The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
@@ -427,6 +643,10 @@
                         <TextBlock Text="&#xE715;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
                         <TextBlock x:Name="ReaderEmptyText" Text="{local:T 'Select a message'}" Style="{StaticResource Hint}" Margin="0,12,0,0" HorizontalAlignment="Center" />
                     </StackPanel>
+                    <!-- Senders view: the chosen sender, what can be done with all of their mail. -->
+                    <ScrollViewer x:Name="PersonHost" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                        <ContentControl x:Name="PersonPane" ContentTemplate="{StaticResource PersonTemplate}" Margin="28,24" MaxWidth="560" HorizontalAlignment="Left" Focusable="False" />
+                    </ScrollViewer>
                     <DockPanel x:Name="Reader" Visibility="Collapsed">
                         <!-- Header -->
                         <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
@@ -440,14 +660,22 @@
                                     <Button x:Name="SpamButton" Content="&#xE7BA;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
                                     <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
                                     <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
-                                    <Button Content="&#xE712;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'More'}" Click="More_Click">
+                                    <Button Content="&#xE945;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickStepsButton_Click">
+                                        <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                                    </Button>
+                                    <Button Content="&#xE712;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'More'}" AutomationProperties.Name="{local:T 'More'}" Click="More_Click">
                                         <Button.ContextMenu>
-                                            <ContextMenu>
+                                            <ContextMenu Opened="ReaderMore_Opened">
                                                 <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
+                                                <MenuItem x:Name="ReaderNoteMenu" Header="{local:T 'Add note…'}" Click="Note_Click" />
+                                                <MenuItem x:Name="ReaderMuteMenu" Header="{local:T 'Mute conversation'}" Click="Mute_Click" />
                                                 <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
                                                 <MenuItem Header="{local:T 'View source'}" Click="Source_Click" />
                                                 <MenuItem Header="{local:T 'Print…'}" Click="Print_Click" />
                                                 <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
+                                                <Separator />
+                                                <MenuItem x:Name="ReaderBlockMenu" Header="{local:T 'Block sender'}" Click="BlockSender_Click" />
+                                                <MenuItem x:Name="ReaderBlockDomainMenu" Click="BlockDomain_Click" />
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
@@ -456,16 +684,26 @@
                                          FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Text0}" Margin="0,2,12,0" />
                             </DockPanel>
                             <DockPanel Margin="0,12,0,0">
-                                <Border Style="{StaticResource Avatar}" Width="38" Height="38" CornerRadius="19">
+                                <!-- The avatar (and the name) open the contact card. -->
+                                <Button x:Name="SenderButton" VerticalAlignment="Top" Cursor="Hand" Click="Sender_Click" FocusVisualStyle="{StaticResource FocusRing}"
+                                        ToolTip="{local:T 'Contact details'}" AutomationProperties.Name="{local:T 'Contact details'}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" Style="{StaticResource Avatar}" Width="38" Height="38" CornerRadius="19" BorderThickness="1" BorderBrush="Transparent"><ContentPresenter /></Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource HoverRing}" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
                                     <TextBlock x:Name="RInitials" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
-                                </Border>
+                                </Button>
                                 <StackPanel DockPanel.Dock="Right" Margin="8,2,0,0">
                                     <TextBlock x:Name="RDate" Style="{StaticResource Hint}" HorizontalAlignment="Right" />
                                     <Button x:Name="UnsubButton" Content="{local:T 'Unsubscribe'}" Style="{StaticResource Pill}" Padding="10,2" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Right"
                                             Visibility="Collapsed" Click="Unsubscribe_Click" ToolTip="{local:T 'Ask this sender to stop'}" />
                                 </StackPanel>
                                 <StackPanel Margin="12,0,0,0">
-                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                    <TextBlock TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" Cursor="Hand" MouseLeftButtonUp="Sender_Click">
                                         <Run x:Name="RFromName" FontWeight="SemiBold" /> <Run x:Name="RFromAddr" Foreground="{DynamicResource Text2}" FontSize="12" />
                                     </TextBlock>
                                     <TextBlock x:Name="RTo" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,2,0,0" />
@@ -477,6 +715,13 @@
                                     </StackPanel>
                                 </StackPanel>
                             </DockPanel>
+                            <Popup x:Name="ContactPopup" PlacementTarget="{Binding ElementName=SenderButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True">
+                                <Border Background="{DynamicResource GlassStrong}" CornerRadius="14" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Width="380">
+                                    <ScrollViewer MaxHeight="540" VerticalScrollBarVisibility="Auto">
+                                        <ContentControl x:Name="ContactCard" ContentTemplate="{StaticResource PersonTemplate}" Margin="18,16" Focusable="False" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
                             <!-- The conversation: one quiet bar; opened, a short list that scrolls, so the message keeps its room. -->
                             <Border x:Name="ConversationBox" CornerRadius="10" Background="{DynamicResource Well}" Margin="0,12,0,0" Visibility="Collapsed">
                                 <StackPanel>
@@ -522,6 +767,16 @@
                                 </StackPanel>
                             </Border>
                             <!-- Banners -->
+                            <Border x:Name="ScreenerBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Content="{local:T 'Allow'}" Style="{StaticResource Pill}" Padding="10,3" Click="ScreenerAllow_Click" />
+                                        <Button Content="{local:T 'Block'}" Style="{StaticResource DangerPill}" Padding="10,3" Margin="6,0,0,0" Click="ScreenerBlock_Click" />
+                                    </StackPanel>
+                                    <TextBlock Text="&#xEA18;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
+                                    <TextBlock Text="{local:T 'Waiting for your decision'}" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Border>
                             <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -537,6 +792,20 @@
                                     <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
                                 </DockPanel>
                             </Border>
+                            <Border x:Name="LinksBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Show anyway'}" Style="{StaticResource Pill}" Padding="10,3" Click="LinksOn_Click" />
+                                    <TextBlock Text="{local:T 'Links in this message are turned off.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                                </DockPanel>
+                            </Border>
+                            <!-- OpenPGP: the passphrase wasn't given (Try again), or a key came attached (Import). The state itself is a notice on the page. -->
+                            <Border x:Name="PgpBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                                <DockPanel>
+                                    <Button x:Name="PgpButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" Click="PgpBanner_Click" />
+                                    <TextBlock x:Name="PgpIcon" Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
+                                    <TextBlock x:Name="PgpText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Border>
                             <Border x:Name="InviteBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Padding="10,3" Click="AddInvite_Click" />
@@ -544,6 +813,22 @@
                                     <TextBlock x:Name="InviteText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </Border>
+                            <!-- The private note on this message: a yellow slip; click to change it. -->
+                            <Button x:Name="NoteBox" Margin="0,8,0,0" Cursor="Hand" Visibility="Collapsed" Click="Note_Click" HorizontalContentAlignment="Stretch" FocusVisualStyle="{StaticResource FocusRing}"
+                                    ToolTip="{local:T 'Edit note…'}" AutomationProperties.Name="{local:T 'Edit note…'}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" CornerRadius="10" Background="{DynamicResource AmberTint}" BorderThickness="1" BorderBrush="Transparent" Padding="12,8"><ContentPresenter /></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource HoverRing}" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE70B;" Style="{StaticResource Icon}" Foreground="{DynamicResource Amber}" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                    <TextBlock x:Name="NoteText" TextWrapping="Wrap" MaxHeight="96" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text0}" />
+                                </DockPanel>
+                            </Button>
                             <ItemsControl x:Name="Attachments" Margin="0,8,0,0">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
@@ -592,6 +877,9 @@
                         </StackPanel>
                     </DockPanel>
                     <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" ToolTip="{local:T 'Search contacts'}" />
+                    <!-- With calendar accounts: which address book the list shows. -->
+                    <ComboBox x:Name="ContactBooks" DockPanel.Dock="Top" Margin="4,0,4,8" Visibility="Collapsed" SelectionChanged="ContactBooks_SelectionChanged"
+                              AutomationProperties.Name="{local:T 'Address book'}" />
                     <ListBox x:Name="ContactList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource MsgItem}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="ContactList_SelectionChanged">
                         <ListBox.ItemTemplate>
@@ -614,6 +902,11 @@
                 <Grid>
                     <TextBlock x:Name="ContactEmpty" Text="{local:T 'Select or add a contact'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <StackPanel x:Name="ContactForm" MaxWidth="520" HorizontalAlignment="Left" Visibility="Collapsed" Width="520">
+                        <StackPanel x:Name="ContactFields">
+                        <StackPanel x:Name="ContactBookRow" Visibility="Collapsed">
+                            <TextBlock Text="{local:T 'Address book'}" Style="{StaticResource Label}" />
+                            <ComboBox x:Name="CBook" Margin="0,0,0,14" Width="280" HorizontalAlignment="Left" AutomationProperties.Name="{local:T 'Address book'}" />
+                        </StackPanel>
                         <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CName" Margin="0,0,0,14" />
                         <TextBlock Text="{local:T 'Email'}" Style="{StaticResource Label}" />
@@ -622,10 +915,12 @@
                         <TextBox x:Name="CPhone" Margin="0,0,0,14" />
                         <TextBlock Text="{local:T 'Notes'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
+                        </StackPanel>
+                        <TextBlock x:Name="ContactReadOnly" Text="{local:T 'This address book is read-only.'}" Style="{StaticResource Hint}" Margin="2,-6,0,14" Visibility="Collapsed" />
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="{local:T 'Save'}" Style="{StaticResource PrimaryPill}" Click="ContactSave_Click" />
-                            <Button Content="{local:T 'Write email'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="ContactWrite_Click" />
-                            <Button Content="{local:T 'Delete'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="ContactDelete_Click" />
+                            <Button x:Name="ContactSaveButton" Content="{local:T 'Save'}" Style="{StaticResource PrimaryPill}" Margin="0,0,8,0" Click="ContactSave_Click" />
+                            <Button Content="{local:T 'Write email'}" Style="{StaticResource Pill}" Click="ContactWrite_Click" />
+                            <Button x:Name="ContactDeleteButton" Content="{local:T 'Delete'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="ContactDelete_Click" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -725,11 +1020,21 @@
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentText}" />
-                                        <TextBlock FontSize="12" Foreground="{DynamicResource Text1}"><Run Text="{Binding Time, Mode=OneWay}" /> <Run Text="{Binding Location, Mode=OneWay}" /></TextBlock>
-                                    </StackPanel>
+                                    <DockPanel>
+                                        <Border x:Name="Bar" Width="3" CornerRadius="1.5" Margin="-4,1,9,1" Background="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentText}" />
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource Text1}"><Run Text="{Binding Time, Mode=OneWay}" /> <Run Text="{Binding Location, Mode=OneWay}" /></TextBlock>
+                                            <TextBlock x:Name="Repeats" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="&#xE8EE;" FontFamily="{StaticResource IconFont}" FontSize="10" /> <Run Text="{Binding RepeatText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Color}" Value=""><Setter TargetName="Bar" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Repeats}" Value="False"><Setter TargetName="Repeats" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
