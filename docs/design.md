@@ -128,8 +128,21 @@ in device pixels, rebuilt on every size and DPI change; the region's edge is not
 shows is the toolkit's. The signature editor in Settings uses radius 6 inside its framed box. The compose editor does not
 touch a rounded corner (the bottom bar is below it).
 
-Linux (Avalonia `NativeWebView`, also a native child window): do the same. Either keep the web view inset from the
+Linux (Avalonia `NativeWebView`, also a native child window): the reader uses the inset below (MainWindow.axaml, WebHost). Either keep the web view inset from the
 rounded corners (bottom margin = card radius, 16) over a white Border with `CornerRadius="0,0,16,16"` so the card's own
 smooth corner shows below the page, or shape the native window (X11 SHAPE extension, `XShapeCombineRectangles` with the
 corner pixels removed; on Wayland/GTK an input/opaque region is not enough, so prefer the inset). Check all four corners of
 the reader card, at 100 % and at a fractional scale, light and dark, and that the page still scrolls to its last line.
+
+## Linux (Avalonia) notes
+
+- Tokens and shadows: `AppTheme.cs`, the same values as `Theme.cs`; each elevation is one `BoxShadows` resource
+  (`Elevation1/2/3`, `Lift`): the 1 px ring as a spread shadow, then contact, then ambient. Styles: `App.axaml`
+  (`Border.card`, `.popup`, `.dialog`, `.notice`, `.well`; `Button.pill`, `.icon`; `ToggleButton.chip`; `RadioButton.segment`).
+- Popups and menus draw their shadow inside their own window (a margin around the surface), so `PopupRoot` asks for a
+  transparent window; a desktop without a compositor shows that margin black.
+- Scroll bars: our own `ScrollBar` theme. Fluent's scroll viewer spans the content under the bar from its template; a
+  plain style loses to a template value, so the style that gives the content its own column has a `:not()` to make it a
+  style trigger. Lists, trees and scroll viewers don't clip, so the lane can reach into the card's padding.
+- A `{DynamicResource}` on an element of a data template loses to a style: give such an element a class instead.
+- Motion: `Motion.Fast/Base` read GNOME's or Cinnamon's `enable-animations` once (gsettings); zero when off.

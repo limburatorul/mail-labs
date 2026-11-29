@@ -12,9 +12,9 @@
     <Style Selector="TreeView.folders TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
   </Window.Styles>
 
-  <Grid ColumnDefinitions="64,*">
+  <Grid ColumnDefinitions="68,*">
     <!-- Rail -->
-    <DockPanel Margin="10,14,0,14">
+    <DockPanel Margin="12,12,0,12">
       <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Content="{x:Static local:Icons.Settings}" ToolTip.Tip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
       <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Margin="0,0,0,4" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import from Thunderbird, mbox or .eml'}" Click="Import_Click" />
       <StackPanel>
@@ -26,7 +26,7 @@
     </DockPanel>
 
     <!-- ================= Mail ================= -->
-    <Grid x:Name="MailView" Grid.Column="1" Margin="8,14,14,14" ColumnDefinitions="250,10,400,10,*">
+    <Grid x:Name="MailView" Grid.Column="1" Margin="0,12,12,12" ColumnDefinitions="250,12,400,12,*">
       <Border Classes="card" Padding="10">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="2,2,2,10">
@@ -41,9 +41,9 @@
               </StackPanel>
             </Button>
           </DockPanel>
-          <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource AccentTint}" Padding="12,10" Margin="2,8,2,0" IsVisible="False">
+          <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" Classes="notice" Padding="12,10" Margin="2,8,2,0" IsVisible="False">
             <StackPanel Spacing="4">
-              <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Foreground="{DynamicResource AccentText}" FontWeight="SemiBold" />
+              <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Foreground="{DynamicResource Text0}" FontWeight="SemiBold" />
               <TextBlock x:Name="UpdateNotes" Classes="hint" MaxHeight="48" />
               <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,4,0,0">
                 <Button Classes="pill primary" Padding="12,4" Content="{local:T 'Download'}" Click="UpdateDownload_Click" />
@@ -101,7 +101,7 @@
               <TextBlock x:Name="ListCount" Classes="hint" VerticalAlignment="Center" />
             </StackPanel>
           </DockPanel>
-          <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" IsVisible="False">
+          <Border x:Name="KindBar" DockPanel.Dock="Top" Classes="well" Margin="4,0,4,8" IsVisible="False">
             <UniformGrid Rows="1">
               <RadioButton x:Name="KindAll" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'All'}" IsChecked="True" IsCheckedChanged="Kind_Changed" />
               <RadioButton x:Name="KindPeople" Classes="segment" GroupName="Kind" Padding="8,4" Content="{local:T 'People'}" IsCheckedChanged="Kind_Changed" />
@@ -144,25 +144,27 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:Msg">
                   <Grid ColumnDefinitions="14,*,Auto" RowDefinitions="Auto,Auto,Auto">
-                    <!-- A colour rule's mark: a short bar at the row's edge. -->
-                    <Border Grid.RowSpan="3" Width="3" CornerRadius="1.5" Margin="-9,1,0,1" HorizontalAlignment="Left"
-                            Background="{Binding Color, Converter={x:Static local:Conv.RuleColor}}" IsVisible="{Binding Color, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding Unread}" />
                     <DockPanel Grid.Column="1">
-                      <Border DockPanel.Dock="Right" CornerRadius="7" Background="{DynamicResource Well}" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                      <Border DockPanel.Dock="Right" CornerRadius="8" Background="{DynamicResource Well}" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
                               IsVisible="{Binding Members, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource Text1}" />
                       </Border>
-                      <TextBlock Text="{Binding Sender}" Classes="weighted" FontSize="13.5" FontWeight="{Binding Unread, Converter={x:Static local:Conv.Bold}}" />
+                      <TextBlock Text="{Binding Sender}" Classes="weighted" FontSize="13.5" FontWeight="SemiBold" />
                     </DockPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <!-- A colour rule: a small dot by the time, as Apple Mail shows a flag's colour (the colour is the user's own). -->
+                      <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:Conv.RuleColor}}"
+                               IsVisible="{Binding Color, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                    </StackPanel>
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShownSubject}" Classes="weighted" Margin="0,1,0,0" FontWeight="{Binding Unread, Converter={x:Static local:Conv.Bold}}" />
                     <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Mute}" Foreground="{DynamicResource Text2}" IsVisible="{Binding Muted}" ToolTip.Tip="{local:T 'Muted'}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Note}" Foreground="{DynamicResource Amber}" IsVisible="{Binding HasNote}" ToolTip.Tip="{local:T 'Note'}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Reply}" Foreground="{DynamicResource Text2}" IsVisible="{Binding Answered}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" Foreground="{DynamicResource Text2}" IsVisible="{Binding Clip}" />
-                      <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Star}" Foreground="#E08A00" IsVisible="{Binding Flagged}" />
+                      <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Star}" Foreground="{DynamicResource Star}" IsVisible="{Binding Flagged}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Pin}" Foreground="{DynamicResource AccentText}" IsVisible="{Binding Pinned}" />
                     </StackPanel>
                     <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
@@ -170,7 +172,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
-                            <Border CornerRadius="6" Background="{Binding Converter={x:Static local:TagBrush.Instance}}" Padding="6,0" Margin="0,0,4,0">
+                            <Border CornerRadius="5" Background="{Binding Converter={x:Static local:TagBrush.Instance}}" Padding="6,0,6,1" Margin="0,0,6,0" VerticalAlignment="Center">
                               <TextBlock Text="{Binding Converter={x:Static local:TagName.Instance}}" FontSize="11" Foreground="White" />
                             </Border>
                           </DataTemplate>
@@ -194,10 +196,13 @@
               </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
-            <!-- Undo send: a floating glass capsule in the theme's colours. -->
-            <Border x:Name="UndoBar" Classes="capsule" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="22,8,8,8" IsVisible="False">
+            <!-- Undo send: a floating capsule on the popup surface; it rises 16 px and fades in. -->
+            <Border x:Name="UndoBar" Classes="popup" CornerRadius="24" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="22,8,8,8" IsVisible="False">
               <Border.Transitions>
-                <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" /></Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity" Duration="{x:Static local:Motion.Fast}" />
+                  <TransformOperationsTransition Property="RenderTransform" Duration="{x:Static local:Motion.Base}" Easing="CubicEaseOut" />
+                </Transitions>
               </Border.Transitions>
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
@@ -210,7 +215,7 @@
       <GridSplitter x:Name="ListSplitter" Grid.Column="3" Background="Transparent" ResizeDirection="Columns" DragCompleted="Splitter_DragCompleted" />
 
       <!-- Reader -->
-      <Border x:Name="ReaderPane" Grid.Column="4" Classes="card" Padding="0" Background="{DynamicResource ReaderCard}" ClipToBounds="True">
+      <Border x:Name="ReaderPane" Grid.Column="4" Classes="card" Padding="0" Background="{DynamicResource ReaderCard}">
         <Grid>
           <StackPanel x:Name="ReaderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
             <TextBlock Classes="icon" Text="{x:Static local:Icons.Mail}" FontSize="40" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" />
@@ -231,7 +236,7 @@
                   <Button x:Name="NoteButton" Classes="icon" Content="{x:Static local:Icons.Note}" ToolTip.Tip="{local:T 'Note'}" AutomationProperties.Name="{local:T 'Note'}" Click="ReaderNote_Click" />
                   <Button x:Name="MoreButton" Classes="icon" Content="{x:Static local:Icons.More}" ToolTip.Tip="{local:T 'More'}">
                     <Button.Flyout>
-                      <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="ReaderMore_Opening">
+                      <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="12" Opening="ReaderMore_Opening">
                         <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
                         <MenuItem x:Name="ReaderMuteMenu" Header="{local:T 'Mute conversation'}" Click="ReaderMute_Click" />
                         <MenuItem x:Name="ReaderStepsMenu" Header="{local:T 'Quick steps'}" />
@@ -299,65 +304,69 @@
                 </StackPanel>
               </Border>
               <!-- The user's own note on the message. -->
-              <Border x:Name="NoteBox" CornerRadius="10" Background="{DynamicResource AmberTint}" Padding="12,8,6,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="NoteBox" Classes="notice warning" Padding="12,8,6,8" IsVisible="False">
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Classes="icon" Width="28" Height="28" FontSize="14" VerticalAlignment="Top" Content="{x:Static local:Icons.Compose}"
                           ToolTip.Tip="{local:T 'Edit note…'}" AutomationProperties.Name="{local:T 'Edit note…'}" Click="ReaderNote_Click" />
-                  <TextBlock DockPanel.Dock="Left" Classes="icon" FontSize="14" Text="{x:Static local:Icons.Note}" Foreground="{DynamicResource Amber}" VerticalAlignment="Top" Margin="0,2,10,0" />
+                  <TextBlock DockPanel.Dock="Left" Classes="noticeIcon" Text="{x:Static local:Icons.Note}" VerticalAlignment="Top" Margin="0,2,10,0" />
                   <SelectableTextBlock x:Name="NoteText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Text0}" MaxHeight="120" />
                 </DockPanel>
               </Border>
-              <Border x:Name="HeldBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <!-- Notices: a tinted surface with an icon; the level is the tint and the icon's colour, never a stripe. -->
+              <Border x:Name="HeldBanner" Classes="notice" IsVisible="False">
                 <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                    <Button Classes="pill primary" Padding="12,3" Content="{local:T 'Allow'}" Click="HeldAllow_Click" />
-                    <Button Classes="pill danger" Padding="12,3" Content="{local:T 'Block'}" Click="HeldBlock_Click" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="pill" Content="{local:T 'Allow'}" Click="HeldAllow_Click" />
+                    <Button Classes="pill danger" Content="{local:T 'Block'}" Click="HeldBlock_Click" />
                   </StackPanel>
-                  <TextBlock Classes="icon" Text="{x:Static local:Icons.Screener}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                  <TextBlock Text="{local:T 'Waiting for your decision'}" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Screener}" />
+                  <TextBlock Classes="noticeText" Text="{local:T 'Waiting for your decision'}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Border>
-              <Border x:Name="LinksBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="LinksBanner" Classes="notice danger" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Show anyway'}" Click="LinksOn_Click" />
-                  <TextBlock Text="{local:T 'Links in this message are turned off.'}" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Show anyway'}" Click="LinksOn_Click" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Link}" />
+                  <TextBlock Classes="noticeText" Text="{local:T 'Links in this message are turned off.'}" />
                 </DockPanel>
               </Border>
-              <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="RemoteBanner" Classes="notice warning" IsVisible="False">
                 <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                    <Button Classes="pill" Padding="10,3" Content="{local:T 'Load images'}" Click="LoadRemote_Click" />
-                    <Button x:Name="TrustButton" Classes="pill" Padding="10,3" Click="TrustSender_Click" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="pill" Content="{local:T 'Load images'}" Click="LoadRemote_Click" />
+                    <Button x:Name="TrustButton" Classes="pill" Click="TrustSender_Click" />
                   </StackPanel>
-                  <TextBlock Text="{local:T 'Images from the web are blocked.'}" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Image}" />
+                  <TextBlock Classes="noticeText" Text="{local:T 'Images from the web are blocked.'}" />
                 </DockPanel>
               </Border>
-              <Border x:Name="SpamBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="SpamBanner" Classes="notice danger" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Not spam'}" Click="NotSpam_Click" />
-                  <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Not spam'}" Click="NotSpam_Click" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Spam}" />
+                  <TextBlock Classes="noticeText" Text="{local:T 'Spam. Links and images are turned off.'}" />
                 </DockPanel>
               </Border>
-              <Border x:Name="InviteBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="InviteBanner" Classes="notice" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Add to calendar'}" Click="AddInvite_Click" />
-                  <TextBlock Classes="icon" Text="{x:Static local:Icons.Calendar}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                  <TextBlock x:Name="InviteText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add to calendar'}" Click="AddInvite_Click" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Calendar}" />
+                  <TextBlock x:Name="InviteText" Classes="noticeText" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Border>
               <!-- OpenPGP: the passphrase wasn't given (the status itself is a notice in the page), a key came attached. -->
-              <Border x:Name="PgpRetryBanner" CornerRadius="10" Background="{DynamicResource AmberTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="PgpRetryBanner" Classes="notice warning" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Try again'}" Click="PgpRetry_Click" />
-                  <TextBlock Classes="icon" Text="{x:Static local:Icons.Lock}" Foreground="{DynamicResource Amber}" Margin="0,0,8,0" />
-                  <TextBlock x:Name="PgpRetryText" Classes="hint" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
+                  <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Try again'}" Click="PgpRetry_Click" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Lock}" />
+                  <TextBlock x:Name="PgpRetryText" Classes="noticeText" />
                 </DockPanel>
               </Border>
-              <Border x:Name="KeyBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+              <Border x:Name="KeyBanner" Classes="notice" IsVisible="False">
                 <DockPanel>
-                  <Button x:Name="KeyImportButton" DockPanel.Dock="Right" Classes="pill" Padding="10,3" Content="{local:T 'Import'}" Click="KeyImport_Click" />
-                  <TextBlock Classes="icon" Text="{x:Static local:Icons.Key}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                  <TextBlock x:Name="KeyBannerText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <Button x:Name="KeyImportButton" DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Import'}" Click="KeyImport_Click" />
+                  <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Key}" />
+                  <TextBlock x:Name="KeyBannerText" Classes="noticeText" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Border>
               <ItemsControl x:Name="Attachments" Margin="0,8,0,0">
@@ -382,11 +391,16 @@
               </ItemsControl>
               <Border Height="1" Background="{DynamicResource Hairline}" Margin="-22,6,-16,0" />
             </StackPanel>
-            <ContentControl x:Name="WebHost" />
+            <!-- The page is a native window over the card (WebKitGTK), which the card's rounded clip cannot cut: it stops a
+                 radius short of the bottom, over a white backing whose own rounded corners are what shows there. -->
+            <Grid>
+              <Border CornerRadius="0,0,16,16" Background="White" />
+              <ContentControl x:Name="WebHost" Margin="0,0,0,16" />
+            </Grid>
           </DockPanel>
           <!-- The sender, from the avatar: who they are to you, and what you can do about them. -->
-          <Popup x:Name="ProfilePopup" PlacementTarget="{Binding #ProfileButton}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" VerticalOffset="6">
-            <Border Classes="capsule" CornerRadius="16" Width="380" Padding="18,16,18,12">
+          <Popup x:Name="ProfilePopup" PlacementTarget="{Binding #ProfileButton}" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True" VerticalOffset="2">
+            <Border Classes="popup" Width="412" Padding="20,18,20,12">
               <ScrollViewer MaxHeight="560">
                 <StackPanel>
                   <DockPanel>
@@ -461,12 +475,12 @@
             <DockPanel DockPanel.Dock="Top" Margin="6,2,4,12">
               <ComboBox x:Name="SendersAccount" DockPanel.Dock="Right" MinWidth="180" SelectionChanged="SendersFilter_Changed" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{local:T 'Senders'}" Classes="title" FontSize="18" VerticalAlignment="Center" />
+                <TextBlock Text="{local:T 'Senders'}" Classes="largeTitle" VerticalAlignment="Center" />
                 <TextBlock x:Name="SendersCount" Classes="hint" VerticalAlignment="Center" />
               </StackPanel>
             </DockPanel>
             <!-- What can be done to everything from the chosen sender. -->
-            <Border x:Name="SenderBar" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource Well}" Padding="12,8" Margin="0,10,0,0" IsVisible="False">
+            <Border x:Name="SenderBar" DockPanel.Dock="Bottom" CornerRadius="10" Background="{DynamicResource Well}" Padding="12,8" Margin="0,10,0,0" IsVisible="False">
               <DockPanel>
                 <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
                   <Button Classes="pill" Padding="12,4" Margin="6,2,0,2" Content="{local:T 'Mark all read'}" Click="SenderRead_Click" />
@@ -530,12 +544,12 @@
             <DockPanel DockPanel.Dock="Top" Margin="6,2,4,10">
               <ComboBox x:Name="FilesAccount" DockPanel.Dock="Right" MinWidth="180" SelectionChanged="FilesFilter_Changed" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{local:T 'Attachments'}" Classes="title" FontSize="18" VerticalAlignment="Center" />
+                <TextBlock Text="{local:T 'Attachments'}" Classes="largeTitle" VerticalAlignment="Center" />
                 <TextBlock x:Name="FilesCount" Classes="hint" VerticalAlignment="Center" />
               </StackPanel>
             </DockPanel>
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,10,220" Margin="4,0,4,10">
-              <Border CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,10,0">
+              <Border Classes="well" Margin="0,0,10,0">
                 <StackPanel Orientation="Horizontal">
                   <RadioButton x:Name="KindAnyFile" Classes="segment" GroupName="FileKind" Padding="12,4" Content="{local:T 'All'}" IsChecked="True" IsCheckedChanged="FileKind_Changed" />
                   <RadioButton x:Name="KindImage" Classes="segment" GroupName="FileKind" Padding="12,4" Content="{local:T 'Pictures'}" IsCheckedChanged="FileKind_Changed" />
@@ -551,7 +565,7 @@
               </Grid>
               <TextBox x:Name="FilesSender" Grid.Column="3" PlaceholderText="{local:T 'From'}" TextChanged="FilesText_Changed" />
             </Grid>
-            <Border x:Name="FileBar" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource Well}" Padding="12,8" Margin="0,10,0,0" IsVisible="False">
+            <Border x:Name="FileBar" DockPanel.Dock="Bottom" CornerRadius="10" Background="{DynamicResource Well}" Padding="12,8" Margin="0,10,0,0" IsVisible="False">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                   <Button Classes="pill" Padding="12,4" Content="{local:T 'Show message'}" Click="FileShow_Click" />
@@ -601,7 +615,7 @@
     </Grid>
 
     <!-- ================= Contacts ================= -->
-    <Grid x:Name="ContactsView" Grid.Column="1" Margin="8,14,14,14" ColumnDefinitions="360,10,*" IsVisible="False">
+    <Grid x:Name="ContactsView" Grid.Column="1" Margin="0,12,12,12" ColumnDefinitions="360,12,*" IsVisible="False">
       <Border Classes="card" Padding="10">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="4,2,4,10">
@@ -610,9 +624,13 @@
               <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="{local:T 'Export all as vCard (.vcf)'}" Click="ContactsExport_Click" />
               <Button Classes="icon" Content="{x:Static local:Icons.Add}" ToolTip.Tip="{local:T 'New contact'}" Click="ContactNew_Click" />
             </StackPanel>
-            <TextBlock Text="{local:T 'Contacts'}" Classes="title" FontSize="18" VerticalAlignment="Center" />
+            <TextBlock Text="{local:T 'Contacts'}" Classes="largeTitle" VerticalAlignment="Center" />
           </DockPanel>
-          <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" PlaceholderText="{local:T 'Search contacts'}" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" />
+          <Grid DockPanel.Dock="Top" Margin="4,0,4,8">
+            <TextBox x:Name="ContactSearch" PlaceholderText="{local:T 'Search contacts'}" Padding="34,6,10,6" TextChanged="ContactSearch_TextChanged"
+                     AutomationProperties.Name="{local:T 'Search contacts'}" />
+            <TextBlock Classes="icon" Text="{x:Static local:Icons.Search}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
+          </Grid>
           <ListBox x:Name="ContactList" Classes="rows" SelectionChanged="ContactList_SelectionChanged">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:Contact">
@@ -658,12 +676,12 @@
     </Grid>
 
     <!-- ================= Tasks ================= -->
-    <Grid x:Name="TasksView" Grid.Column="1" Margin="8,14,14,14" IsVisible="False">
+    <Grid x:Name="TasksView" Grid.Column="1" Margin="0,12,12,12" IsVisible="False">
       <Border Classes="card" Padding="22" MaxWidth="760">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
             <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="{local:T 'Show completed'}" VerticalAlignment="Center" IsCheckedChanged="ShowDone_Changed" />
-            <TextBlock Text="{local:T 'Tasks'}" Classes="title" FontSize="20" />
+            <TextBlock Text="{local:T 'Tasks'}" Classes="largeTitle" />
           </DockPanel>
           <TextBox x:Name="NewTask" DockPanel.Dock="Top" PlaceholderText="{local:T 'Add a task and press Enter'}" Margin="0,0,0,12" KeyDown="NewTask_KeyDown" />
           <Grid>
@@ -693,7 +711,7 @@
     </Grid>
 
     <!-- ================= Calendar ================= -->
-    <Grid x:Name="CalendarView" Grid.Column="1" Margin="8,14,14,14" ColumnDefinitions="*,10,320" IsVisible="False">
+    <Grid x:Name="CalendarView" Grid.Column="1" Margin="0,12,12,12" ColumnDefinitions="*,12,320" IsVisible="False">
       <Border Classes="card" Padding="14">
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
@@ -705,7 +723,7 @@
               <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
               <Button Classes="pill primary" Content="{local:T 'New event'}" Click="EventNew_Click" />
             </StackPanel>
-            <TextBlock x:Name="MonthTitle" Classes="title" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />
+            <TextBlock x:Name="MonthTitle" Classes="largeTitle" VerticalAlignment="Center" Margin="10,0,0,0" />
           </DockPanel>
           <UniformGrid x:Name="WeekDays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4" />
           <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />
@@ -718,12 +736,12 @@
           <ItemsControl x:Name="DayEvents">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="local:CalEvent">
-                <!-- The calendar's colour: a bar at the start and a tint behind (the accent for this computer's calendar). -->
-                <Button Classes="pill" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="{Binding Color, Converter={x:Static local:Conv.EventTintOf}}" BorderThickness="0" CornerRadius="10" Padding="0" Margin="0,0,0,6" Click="EventOpen_Click">
+                <!-- The calendar's colour as a dot before the title (the accent for this computer's), never a stripe. -->
+                <Button Classes="pill tinted" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" CornerRadius="10" Padding="12,8" Margin="0,0,0,6" Click="EventOpen_Click">
                   <DockPanel>
-                    <Border DockPanel.Dock="Left" Width="3" CornerRadius="1.5" Margin="6,8,0,8" Background="{Binding Color, Converter={x:Static local:Conv.EventBarOf}}" />
-                    <StackPanel Margin="9,8,12,8">
-                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{Binding Color, Converter={x:Static local:Conv.EventTextOf}}" />
+                    <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,8,0" VerticalAlignment="Top" Fill="{Binding Color, Converter={x:Static local:Conv.CalendarColor}}" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentText}" />
                       <TextBlock FontSize="12" Foreground="{DynamicResource Text1}"><Run Text="{Binding Time, Mode=OneWay}" /> <Run Text="{Binding Location, Mode=OneWay}" /></TextBlock>
                       <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,0,0" IsVisible="{Binding Repeats}">
                         <TextBlock Classes="icon" FontSize="11" Text="{x:Static local:Icons.Repeat}" Foreground="{DynamicResource Text2}" />

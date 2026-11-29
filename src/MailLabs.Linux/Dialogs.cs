@@ -33,7 +33,7 @@ static class Dialogs
     static Window Frame(string title, double width, Control content) => new()
     {
         Title = title, Width = width, SizeToContent = SizeToContent.Height, CanResize = false, ShowInTaskbar = false,
-        WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new Border { Padding = new Thickness(20), Child = content },
+        WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new Border { Classes = { "card" }, Margin = new Thickness(12), Padding = new Thickness(20), Child = content },
     };
 
     /// <summary>A question as a rounded card with a soft shadow. The first button is the answer it leads to (accent, or red when danger). -1 for Esc.</summary>
@@ -57,7 +57,7 @@ static class Dialogs
             row.Children.Add(b);
         }
         body.Children.Add(row);
-        var card = new Border { Child = body, Margin = new Thickness(30, 20, 30, 44), MinWidth = 320, Classes = { "capsule" }, CornerRadius = new CornerRadius(18) };
+        var card = new Border { Child = body, MinWidth = 320, Classes = { "dialog" } };   // elevation 3, with room around it for the shadow
         w.Content = card;
         w.KeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); };
         await w.ShowDialog(owner);
@@ -92,7 +92,7 @@ static class Dialogs
         string? result = null;
         ok.Click += (_, _) => { if ((box.Text ?? "").Length == 0) { box.Focus(); return; } result = box.Text; w.Close(); };
         cancel.Click += (_, _) => w.Close();
-        w.Content = new Border { Child = body, Margin = new Thickness(30, 20, 30, 44), Classes = { "capsule" }, CornerRadius = new CornerRadius(18) };
+        w.Content = new Border { Child = body, Classes = { "dialog" } };
         w.KeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); };
         w.Opened += (_, _) => box.Focus();
         await w.ShowDialog(owner);

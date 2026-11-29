@@ -36,9 +36,9 @@ public sealed class ImportWindow : Window
         if (tbProfile is not null) found.AddRange(Import.Thunderbird(tbProfile));
         foreach (var f in found) if (s.Accounts.Any(a => Same(a, f.Account))) f.Selected = false;
 
-        var root = new DockPanel { Margin = new Thickness(22) };
+        var root = new DockPanel();
         var head = new StackPanel();
-        head.Children.Add(new TextBlock { Text = T("Import"), Classes = { "title" }, FontSize = 20 });
+        head.Children.Add(new TextBlock { Text = T("Import"), Classes = { "largeTitle" } });
         head.Children.Add(new TextBlock
         {
             Text = found.Count == 0 ? T("No Thunderbird accounts on this computer.") : T("Found on this computer. IMAP mail downloads again from the server; passwords are asked once."),
@@ -89,8 +89,10 @@ public sealed class ImportWindow : Window
             cb.IsCheckedChanged += (_, _) => f.Selected = cb.IsChecked == true;
             list.Children.Add(cb);
         }
-        root.Children.Add(new Border { Classes = { "card" }, CornerRadius = new CornerRadius(14), Padding = new Thickness(14), Child = new ScrollViewer { Content = list } });
-        Content = root;
+        var well = new Border { CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 12, 6, 4), Child = new ScrollViewer { Content = list } };
+        well.Bind(Border.BackgroundProperty, well.GetResourceObservable("Well"));
+        root.Children.Add(well);
+        Content = new Border { Classes = { "card" }, Margin = new Thickness(12), Padding = new Thickness(20), Child = root };
     }
 
     static bool Same(Account a, Account b) =>

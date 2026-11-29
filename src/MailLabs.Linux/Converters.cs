@@ -38,12 +38,8 @@ static class Conv
     /// <summary>A colour rule's "#RRGGBB" (data, not theme), or nothing.</summary>
     public static readonly IValueConverter RuleColor = new FuncValueConverter<string?, IBrush?>(c => c is not null && Color.TryParse(c, out var col) ? new SolidColorBrush(col) : null);
 
-    // An event in the calendar's colour (data): a tint of it behind, a bar of it at the start. Without one, the accent.
-    public static IBrush? EventTint(string color) => Color.TryParse(color, out var c) ? new SolidColorBrush(Color.FromArgb((byte)(AppTheme.Current.Dark ? 0x40 : 0x29), c.R, c.G, c.B)) : Res("AccentTint");
-    public static IBrush? EventText(string color) => Res(Color.TryParse(color, out _) ? "Text0" : "AccentText");
-    public static readonly IValueConverter EventTintOf = new FuncValueConverter<string?, IBrush?>(c => EventTint(c ?? ""));
-    public static readonly IValueConverter EventTextOf = new FuncValueConverter<string?, IBrush?>(c => EventText(c ?? ""));
-    public static readonly IValueConverter EventBarOf = new FuncValueConverter<string?, IBrush?>(c => Dialogs.CalendarBrush(c ?? ""));
+    /// <summary>An event's calendar colour (data), shown as a dot; the accent for a calendar without one.</summary>
+    public static readonly IValueConverter CalendarColor = new FuncValueConverter<string?, IBrush?>(c => Dialogs.CalendarBrush(c ?? ""));
 
     public static readonly IValueConverter StatusBrush =new FuncValueConverter<bool, IBrush?>(error => Res(error ? "Danger" : "Text2"));
     public static readonly IValueConverter OverdueBack = new FuncValueConverter<bool, IBrush?>(o => Res(o ? "DangerTint" : "Well"));

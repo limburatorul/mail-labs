@@ -13,9 +13,9 @@
     <Style Selector="RadioButton.segment[GroupName=Tabs]"><Setter Property="Padding" Value="10,6" /></Style>
     <Style Selector="Button.fmt"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /><Setter Property="FontSize" Value="15" /></Style>
   </Window.Styles>
-  <Border Classes="card" Margin="12" Padding="14">
+  <Border Classes="card" Margin="12" Padding="16">
     <DockPanel>
-      <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
+      <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Classes="well" Margin="0,0,0,8">
         <WrapPanel>   <!-- a language too long for one row (Russian) takes a second one instead of losing its last tab -->
           <RadioButton x:Name="TabAccounts" Classes="segment" GroupName="Tabs" Content="{local:T 'Accounts'}" IsChecked="True" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabDav" Classes="segment" GroupName="Tabs" Content="{local:T 'Calendar &amp; Contacts'}" IsCheckedChanged="Tab_Changed" />
@@ -170,7 +170,7 @@
 
         <!-- ============ Filters, Quick steps, Color rules, Saved searches ============ -->
         <DockPanel x:Name="PageFilters" IsVisible="False">
-        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Classes="well" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="SubFilters" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Filters'}" IsChecked="True" IsCheckedChanged="SubTab_Changed" />
             <RadioButton x:Name="SubSteps" Classes="segment" GroupName="FilterTabs" Padding="12,4" Content="{local:T 'Quick steps'}" IsCheckedChanged="SubTab_Changed" />
@@ -422,7 +422,7 @@
               </Grid>
             </Border>
             <!-- What can be done with the chosen key. -->
-            <Border x:Name="KeyBar" CornerRadius="12" Background="{DynamicResource Well}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
+            <Border x:Name="KeyBar" CornerRadius="10" Background="{DynamicResource Well}" Padding="12,8" Margin="0,8,0,0" IsVisible="False">
               <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                   <Button Classes="pill" Padding="12,4" Content="{local:T 'Export…'}" Click="KeyExport_Click" ToolTip.Tip="{local:T 'Save the public key as an .asc file'}" />
@@ -480,7 +480,7 @@
 
         <!-- ============ Templates: whole messages, Quick text, and Signatures ============ -->
         <DockPanel x:Name="PageQuick" IsVisible="False">
-        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Classes="well" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="SubTemplates" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Templates'}" IsChecked="True" IsCheckedChanged="SubTab_Changed" />
             <RadioButton x:Name="SubQuickText" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Quick text'}" IsCheckedChanged="SubTab_Changed" />
@@ -519,7 +519,7 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                    <Border CornerRadius="14" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" />
                         <TextBlock Text="{Binding Converter={x:Static local:Conv.FileName}}" VerticalAlignment="Center" ToolTip.Tip="{Binding}" />

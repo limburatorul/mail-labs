@@ -61,9 +61,14 @@ public partial class MainWindow
         undoMessage = (a, m, original, flag);
         UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? T("Scheduled for {0}", DayAndTime(at)) : T("Sending…");
         UndoButton.IsVisible = true;
-        UndoBar.Opacity = 0;
-        UndoBar.IsVisible = true;
-        UndoBar.Opacity = 1;
+        if (!UndoBar.IsVisible)
+        {
+            UndoBar.Opacity = 0;
+            UndoBar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateY(16px)");
+            UndoBar.IsVisible = true;
+            UndoBar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("none");
+        }
+        UndoBar.Opacity = 1;   // also stops a fade-out that is still running
         UpdateUndo();
     }
 
@@ -421,13 +426,13 @@ public partial class MainWindow
             });
             var todays = events.Where(ev => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d)).ToList();
             foreach (var ev in todays.Take(3))
-                cell.Children.Add(new Border
-                {
-                    // the calendar's colour as a bar at the start (the accent for this computer's), the pill tinted with it
-                    CornerRadius = new CornerRadius(5), Background = Conv.EventTint(ev.Color), BorderBrush = Dialogs.CalendarBrush(ev.Color), BorderThickness = new Thickness(3, 0, 0, 0),
-                    Padding = new Thickness(5, 1), Margin = new Thickness(0, 0, 0, 2),
-                    Child = new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Conv.EventText(ev.Color) },
-                });
+            {
+                // the calendar's colour as a dot before the title (the accent for this computer's, so titles line up), never a stripe
+                var line = new DockPanel();
+                line.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 6, Height = 6, Fill = Dialogs.CalendarBrush(ev.Color), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock { Text = (ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("AccentText") });
+                cell.Children.Add(new Border { CornerRadius = new CornerRadius(5), Background = Res("AccentTint"), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(0, 0, 0, 2), Child = line });
+            }
             if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = T("+{0} more", todays.Count - 3), FontSize = 11, Foreground = Res("Text2") });
             var dayCopy = d;
             var border = new Border

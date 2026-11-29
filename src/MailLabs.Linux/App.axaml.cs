@@ -8,6 +8,16 @@ using static MailLabs.Strings;
 
 namespace MailLabs;
 
+/// <summary>
+/// Transition lengths (docs/design.md): short, eased out; zero when the desktop turns animations off. Read once, as
+/// <c>{x:Static local:Motion.Fast}</c> in XAML and from code, so every animation follows the same setting.
+/// </summary>
+public static class Motion
+{
+    public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(Desktop.Animations ? 120 : 0);
+    public static readonly TimeSpan Base = TimeSpan.FromMilliseconds(Desktop.Animations ? 200 : 0);
+}
+
 public partial class App : Application
 {
     public static Settings S { get; set; } = new();

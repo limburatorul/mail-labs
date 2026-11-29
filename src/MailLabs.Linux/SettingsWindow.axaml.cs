@@ -264,7 +264,7 @@ public partial class SettingsWindow : Window
             var row = new DockPanel();
             row.Children.Add(remove);
             row.Children.Add(fields);
-            var card = new Border { Child = row, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 8, 6, 2), Margin = new Thickness(0, 0, 0, 10) };
+            var card = new Border { Child = row, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 6, 2), Margin = new Thickness(0, 0, 0, 10) };
             card.Bind(Border.BackgroundProperty, card.GetResourceObservable("Well"));
             AliasList.Children.Add(card);
         }

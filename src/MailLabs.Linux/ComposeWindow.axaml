@@ -10,13 +10,13 @@
     <Style Selector="TextBlock.note"><Setter Property="Foreground" Value="{DynamicResource Text2}" /></Style>
     <Style Selector="TextBlock.note.warn"><Setter Property="Foreground" Value="{DynamicResource Amber}" /></Style>
   </Window.Styles>
-  <Border Classes="card" Margin="12" Padding="0" ClipToBounds="True">
+  <Border Classes="card" Margin="12" Padding="0">
     <DockPanel>
       <DockPanel DockPanel.Dock="Bottom" Margin="16,10,16,14">
         <Button x:Name="SendMenuButton" DockPanel.Dock="Right" Classes="pill primary" Padding="9,7" Margin="2,0,0,0" ToolTip.Tip="{local:T 'Send later, remind me'}">
           <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.ChevronDown}" Foreground="White" />
           <Button.Flyout>
-            <MenuFlyout Placement="TopEdgeAlignedRight">
+            <MenuFlyout Placement="TopEdgeAlignedRight" VerticalOffset="20" HorizontalOffset="12">
               <MenuItem x:Name="LaterHour" Header="{local:T 'Send in 1 hour'}" Click="Later_Click" />
               <MenuItem x:Name="LaterMorning" Header="{local:T 'Send tomorrow morning'}" Click="Later_Click" />
               <MenuItem x:Name="LaterMonday" Header="{local:T 'Send Monday morning'}" Click="Later_Click" />
@@ -78,7 +78,7 @@
           <TextBox x:Name="Subject" TextChanged="Subject_TextChanged" />
         </DockPanel>
         <Popup x:Name="Suggest" Placement="BottomEdgeAlignedLeft" IsLightDismissEnabled="True">
-          <Border Classes="capsule" CornerRadius="10" Padding="4" MinWidth="320">
+          <Border Classes="popup" Padding="4" MinWidth="352">
             <ListBox x:Name="SuggestList" Classes="rows compact" MaxHeight="240" Tapped="SuggestList_Tapped">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:Contact">
@@ -95,7 +95,7 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="local:FileItem">
-              <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+              <Border CornerRadius="14" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" />
                   <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
