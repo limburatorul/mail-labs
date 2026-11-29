@@ -430,8 +430,8 @@ public static class Dialogs
         System.Windows.Automation.AutomationProperties.SetName(endsKind, T("Ends"));
         var until = new DatePicker { SelectedDate = r.Until ?? ev.Start.Date.AddMonths(3), Margin = new Thickness(8, 0, 0, 0) };
         var count = new TextBox { Text = (r.Count ?? 10).ToString(culture), Width = 56, Margin = new Thickness(8, 0, 0, 0) };
-        System.Windows.Automation.AutomationProperties.SetName(count, T("times"));
-        var times = new TextBlock { Text = T("times"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(count, T("Ends"));
+        var times = new TextBlock { Text = N(r.Count ?? 10, "time", "times"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         var endsRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         endsRow.Children.Add(endsKind); endsRow.Children.Add(until); endsRow.Children.Add(count); endsRow.Children.Add(times);
         var endsLabel = Label(T("Ends"));
@@ -453,6 +453,7 @@ public static class Dialogs
             var ends = endsKind.SelectedValue is int e ? e : 0;
             r.Until = ends == 1 ? until.SelectedDate ?? start : null;
             r.Count = ends == 2 ? int.TryParse(count.Text, NumberStyles.Integer, culture, out var c) && c is >= 1 and <= 999 ? c : 0 : null;
+            times.Text = N(r.Count is > 0 ? r.Count.Value : 10, "time", "times");
             Show();
         }
         void Show()

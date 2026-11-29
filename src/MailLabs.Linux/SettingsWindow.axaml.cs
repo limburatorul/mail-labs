@@ -1022,7 +1022,7 @@ public partial class SettingsWindow : Window
         BuildCollections();
         if (error is not null) { ShowDavStatus(error, true); return null; }
         int cals = DavSync.Collections(a.Id).Count(c => c.Kind == "calendar"), books = DavSync.Collections(a.Id).Count(c => c.Kind == "contacts");
-        ShowDavStatus(T("Found {0} calendars and address books.", cals + books), false);
+        ShowDavStatus(N(cals + books, "Found {0} calendar or address book.", "Found {0} calendars and address books."), false);
         return a;
     }
 
