@@ -325,8 +325,13 @@ static class AutomationCheck
             Mailer.Process(acc, msg, mime, feed);
             return msg;
         }
+        Mailer.SinceLastCheck(acc.Id);   // start counting from here
         Arrive(Mail("early@bird.example", "Before Cron Labs"));
         check(!File.Exists(feedFile), "family: without Cron Labs' card nothing about mail is written");
+        // --do check counts what arrived since the previous check, also mail the open connection (IDLE) had already
+        // brought in before the check ran; a second check right after reports none.
+        check(Mailer.SinceLastCheck(acc.Id) == 1 && Mailer.SinceLastCheck(acc.Id) == 0,
+              "check: new mail since the previous check is counted even when IDLE fetched it first");
         File.WriteAllText(Path.Combine(root, "apps", "cronlabs.json"), """{ "schema": 1, "id": "cronlabs" }""");
         s.Rules.Add(new Rule { Name = "Receipts", Conds = [new Cond { Field = Field.Subject, Op = Op.Contains, Value = "receipt" }], Actions = [new RuleAction { Kind = Act.Flag }] });
         s.Rules.Add(new Rule { Name = "Junk it", Conds = [new Cond { Field = Field.Subject, Op = Op.Contains, Value = "lottery" }], Actions = [new RuleAction { Kind = Act.Delete }] });
@@ -361,6 +366,10 @@ static class AutomationCheck
         check(Math.Abs((DateTimeOffset.Parse(fe.GetProperty("time").GetString()!) - DateTimeOffset.UtcNow).TotalMinutes) < 5, "family: time is when the message arrived on this computer, not its Date header");
         check(entries[2].GetProperty("folder").GetString() == "Projects" && Strs(entries[2], "filters") is ["To Projects"] && entries[2].GetProperty("preview").GetString()!.Length == 200 && entries[2].GetProperty("id").GetInt64() == moved.Id,
             "family: a message a filter moved is listed in its new folder; the preview is 200 characters at most");
+        Screener.Approve("stranger@nowhere.example");   // let in now: it is new to the user, and to Cron Labs
+        var afterAllow = JsonDocument.Parse(File.ReadAllText(feedFile)).RootElement.GetProperty("messages").EnumerateArray().ToList();
+        check(afterAllow.Count == entries.Count + 1 && afterAllow[^1].GetProperty("subject").GetString() == "Hello from a stranger",
+              "family: mail the Screener held reaches the new-mail file when its sender is allowed");
         s.Rules.Clear();
         for (int i = 0; i < 205; i++) Arrive(Mail("bulk@news.example", "Bulk " + i));
         var capped = JsonDocument.Parse(File.ReadAllText(feedFile)).RootElement.GetProperty("messages");

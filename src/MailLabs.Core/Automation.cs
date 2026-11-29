@@ -108,7 +108,8 @@ public static partial class Automation
                           --subject, --body <text> or --body-file <path> (UTF-8; - reads standard input), --html,
                           --attach <path> (repeatable), --template "<name>", --signature "<name>" or
                           --no-signature, --sign, --encrypt
-        check             Checks the accounts for new mail now and waits for it.  --account
+        check             Checks the accounts for new mail now and waits for it; counts what arrived since the
+                          previous check (or since Mail Labs started).  --account
         list              Lists the messages: id, date, from, subject, separated by tabs; 1 when none.
                           selection, --json (dates in UTC)
         save-attachments  Saves the attached files into a folder; never overwrites.

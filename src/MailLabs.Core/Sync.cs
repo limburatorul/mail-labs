@@ -60,18 +60,29 @@ public static class Mailer
     public static void StopAll() { foreach (var id in syncs.Keys.ToList()) Stop(id); }
 
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> arrivals = new();
+    // What the last Check told its caller, per account: new mail is counted from there.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> reported = new();
 
     /// <summary>
-    /// Checks the accounts now (one, or all that have a server) and waits for it: how many new messages came, and
-    /// what went wrong, per account that couldn't be checked.
+    /// Checks the accounts now (one, or all that have a server) and waits for it: how many new messages arrived since the
+    /// previous Check of that account (or since Mail Labs started), whether this check fetched them or the open connection
+    /// (IDLE) already had; and what went wrong, per account that couldn't be checked.
     /// </summary>
     public static async Task<(int New, int Accounts, List<string> Problems)> Check(string? accountId, CancellationToken ct)
     {
         var which = syncs.Values.Where(s => accountId is null || s.Account.Id == accountId).ToList();
-        int before = which.Sum(s => arrivals.GetValueOrDefault(s.Account.Id));
         var results = await Task.WhenAll(which.Select(s => s.Check())).WaitAsync(ct);
         var problems = which.Zip(results).Where(x => x.Second is not null).Select(x => $"{x.First.Account.Title}: {x.Second}").ToList();
-        return (which.Sum(s => arrivals.GetValueOrDefault(s.Account.Id)) - before, which.Count, problems);
+        return (which.Sum(s => SinceLastCheck(s.Account.Id)), which.Count, problems);
+    }
+
+    /// <summary>Arrivals on an account since the previous call for it; the count then starts again from here.</summary>
+    internal static int SinceLastCheck(string accountId)
+    {
+        int now = arrivals.GetValueOrDefault(accountId);
+        int before = reported.GetValueOrDefault(accountId);
+        reported[accountId] = now;
+        return Math.Max(0, now - before);
     }
 
     public static Account? AccountOf(long folderId) => Store.Folder(folderId) is { } f ? S.Accounts.FirstOrDefault(a => a.Id == f.Account) : null;
@@ -339,7 +350,7 @@ public static class Mailer
     /// <summary>Spam filter, then the user's filters. Returns true when the message stayed where it arrived.</summary>
     internal static bool Process(Account a, Msg msg, MimeMessage mime, bool feed = true)
     {
-        arrivals.AddOrUpdate(a.Id, 1, (_, n) => n + 1);
+        arrivals.AddOrUpdate(a.Id, 1, (_, n) => n + 1);   // counted for --do check, also when IDLE brought it
         if (MailTools.Blocked(a, msg)) return false;   // blocked senders go to Trash or Spam (Tools.cs)
         if (S.SpamFilter && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
         {

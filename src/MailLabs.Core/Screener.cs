@@ -62,5 +62,9 @@ public static class Screener
             foreach (var x in rows) Store.Exec(c, "DELETE FROM held WHERE id=$1", x.Id);
         foreach (var f in rows.Select(x => x.Folder).Distinct()) Store.Touch(f);
         Store.Touch(0);
+        // Mail let in now is new to the user, and to Cron Labs' "new mail" trigger: an invoice from a new supplier
+        // reaches it once the sender is allowed. Its filters ran when it arrived, so none are named.
+        foreach (var x in rows)
+            if (Mailer.AccountOf(x.Folder) is { } a && Store.Message(x.Id) is { } m) Family.NewMail(a, m, []);
     }
 }
