@@ -154,6 +154,9 @@
                     <Button x:Name="MessageTemplatesButton" Content="&#xF0E3;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Templates'}" AutomationProperties.Name="{local:T 'Templates'}" Click="MessageTemplates_Click">
                         <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
                     </Button>
+                    <Button x:Name="SignatureButton" Content="&#xEE56;" Style="{StaticResource Fmt}" ToolTip="{local:T 'Signature'}" AutomationProperties.Name="{local:T 'Signature'}" Click="Signature_Click">
+                        <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
+                    </Button>
                 </StackPanel>
                 </DockPanel>
             </StackPanel>

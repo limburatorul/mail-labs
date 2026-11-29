@@ -64,6 +64,7 @@ public static class Family
         ["filters"] = Names(s.Rules.ToArray().Select(x => x.Name)),
         ["savedSearches"] = Names(s.SavedSearches.ToArray().Select(x => x.Name)),
         ["templates"] = Names(s.MessageTemplates.ToArray().Select(x => x.Name)),
+        ["signatures"] = Names(s.Signatures.ToArray().Select(x => x.Name)),
     };
 
     static JsonArray Names(IEnumerable<string> names) => new([.. names.Where(n => n.Length > 0).Select(n => (JsonNode)n)]);

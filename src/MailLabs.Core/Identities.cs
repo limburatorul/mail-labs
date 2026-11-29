@@ -5,15 +5,19 @@ namespace MailLabs;
 
 /// <summary>
 /// An address an account sends as. Every account has its own address as the first identity (built from DisplayName,
-/// Email and Signature, never stored twice); aliases come after it, kept in <see cref="Account.Aliases"/>.
+/// Email and the default signatures, never stored twice); aliases come after it, kept in <see cref="Account.Aliases"/>.
 /// The account's SMTP server sends for all of them, so it must allow those From addresses.
 /// </summary>
 public sealed class Identity
 {
     public string Name { get; set; } = "";
     public string Email { get; set; } = "";
-    /// <summary>HTML, like <see cref="Account.Signature"/>.</summary>
+    /// <summary>From before the signature library (<see cref="Sig.Migrate"/>): kept for an older Mail Labs, no longer edited.</summary>
     public string Signature { get; set; } = "";
+    /// <summary>The library signature (its Id) a new message from this address starts with; "" for none.</summary>
+    public string SignatureNew { get; set; } = "";
+    /// <summary>The same for replies and forwards.</summary>
+    public string SignatureReply { get; set; } = "";
     /// <summary>Empty: answers come back to <see cref="Email"/>.</summary>
     public string ReplyTo { get; set; } = "";
 
@@ -59,7 +63,7 @@ public sealed partial class Account
     {
         get
         {
-            var all = new List<Identity> { new() { Name = DisplayName, Email = Email, Signature = Signature, Account = this, IsDefault = true } };
+            var all = new List<Identity> { new() { Name = DisplayName, Email = Email, Signature = Signature, SignatureNew = SignatureNew, SignatureReply = SignatureReply, Account = this, IsDefault = true } };
             foreach (var x in Aliases) { x.Account = this; all.Add(x); }
             return all;
         }

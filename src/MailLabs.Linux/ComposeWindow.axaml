@@ -141,6 +141,7 @@
           <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
           <Button x:Name="TemplatesButton" Classes="icon fmt" Content="{x:Static local:Icons.QuickText}" ToolTip.Tip="{local:T 'Insert quick text'}" Click="Templates_Click" />
           <Button x:Name="MessageTemplatesButton" Classes="icon fmt" Content="{x:Static local:Icons.Template}" ToolTip.Tip="{local:T 'Templates'}" AutomationProperties.Name="{local:T 'Templates'}" Click="MessageTemplates_Click" />
+          <Button x:Name="SignatureButton" Classes="icon fmt" Content="{x:Static local:Icons.Signature}" ToolTip.Tip="{local:T 'Signature'}" AutomationProperties.Name="{local:T 'Signature'}" Click="Signature_Click" />
         </StackPanel>
         </DockPanel>
       </StackPanel>

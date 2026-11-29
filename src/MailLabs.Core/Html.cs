@@ -11,7 +11,9 @@ public static partial class Html
 {
     [GeneratedRegex(@"<(script|style|head|title)\b.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)] private static partial Regex Blocks();
     [GeneratedRegex(@"<br\s*/?>|</(p|div|tr|li|h\d|blockquote)>", RegexOptions.IgnoreCase)] private static partial Regex Breaks();
+    [GeneratedRegex(@"</t[dh]>", RegexOptions.IgnoreCase)] private static partial Regex Cells();
     [GeneratedRegex(@"<[^>]+>")] private static partial Regex Tags();
+    [GeneratedRegex(@"src=""data:(image/[\w.+-]+);base64,([A-Za-z0-9+/=]+)""")] private static partial Regex DataImage();
     [GeneratedRegex(@"[ \t ]+")] private static partial Regex Spaces();
     [GeneratedRegex(@"\n\s*\n\s*\n+")] private static partial Regex ManyLines();
     [GeneratedRegex(@"\s+")] private static partial Regex AnySpace();
@@ -36,6 +38,7 @@ public static partial class Html
     public static string ToText(string html)
     {
         var s = Blocks().Replace(html, "");
+        s = Cells().Replace(s, " ");   // a table's columns don't run together
         s = Breaks().Replace(s, "\n");
         s = WebUtility.HtmlDecode(Tags().Replace(s, ""));
         s = Spaces().Replace(s, " ");
@@ -149,13 +152,30 @@ public static partial class Html
     /// <summary>A message's body as HTML that is safe to paste into the compose editor: no document tags, styles, scripts or handlers.</summary>
     public static string Quotable(MimeMessage m)
     {
-        if (m.HtmlBody is { } h)
-        {
-            var s = Blocks().Replace(h, "");
-            s = Unsafe().Replace(s, "");
-            return Handlers().Replace(s, "");
-        }
+        if (m.HtmlBody is { } h) return Safe(h);
         return "<div style=\"white-space:pre-wrap\">" + Linkify(Encode(m.TextBody ?? "")) + "</div>";
+    }
+
+    /// <summary>HTML from somewhere else as something the compose editor can hold: no document tags, styles, scripts or handlers.</summary>
+    public static string Safe(string html) => Handlers().Replace(Unsafe().Replace(Blocks().Replace(html, ""), ""), "");
+
+    /// <summary>
+    /// What the editor holds as a message body: its pictures (pasted, inserted, the signature's logo), kept as data:
+    /// URIs while writing, travel as inline parts (cid:), which every mail app shows; data: URIs many don't. The plain
+    /// text copy is made from the same HTML.
+    /// </summary>
+    public static void SetBody(BodyBuilder bb, string html, string font = "'Segoe UI',sans-serif")
+    {
+        int n = 0;
+        html = DataImage().Replace(html, match =>
+        {
+            var type = ContentType.Parse(match.Groups[1].Value);
+            var res = bb.LinkedResources.Add($"image{++n}.{type.MediaSubtype}", Convert.FromBase64String(match.Groups[2].Value), type);
+            res.ContentId = MimeKit.Utils.MimeUtils.GenerateMessageId();
+            return $"src=\"cid:{res.ContentId}\"";
+        });
+        bb.HtmlBody = $"<!doctype html><html><head><meta charset=\"utf-8\"></head><body style=\"font-family:{font};font-size:14px\">" + html + "</body></html>";
+        bb.TextBody = ToText(html);
     }
 
     /// <summary>The compose editor: an editable page; the window drives formatting through ExecuteScriptAsync.</summary>

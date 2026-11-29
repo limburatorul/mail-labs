@@ -177,6 +177,7 @@ static class AutomationCheck
         var work = new Account { Id = "AU2", Kind = "imap", Name = "Work", Email = "ana@work.example", DisplayName = "Ana Pop", Signature = "<b>Ana</b>", OutHost = "127.0.0.1", OutPort = 9 };
         work.Aliases.Add(new Identity { Name = "Sales", Email = "sales@work.example", ReplyTo = "office@work.example" });
         s.Accounts.Add(work);   // after Mailer.Start: it is never connected
+        Sig.Adopt(s, work);     // its signature from before the library, as the first start moves it
         s.MessageTemplates.Add(new MessageTemplate { Name = "Offer", Subject = "Offer for {name}", To = "Dan Pop <dan@client.example>", Body = "<p>Hello {first name}, from {my name}</p>" });
         var attach = Path.Combine(tmp, "note.txt");
         File.WriteAllText(attach, "hi");
@@ -196,6 +197,7 @@ static class AutomationCheck
             "cli: send with nobody to send to, a bad address, a missing file, an unknown template or identity is exit 2");
         var unsent = Do("send", "--to", "x@y.example", "--subject", "x", "--body", "x", "--timeout", "20");
         check(unsent.Code == 2 && unsent.Err.StartsWith("Not sent: ") && Store.Outbox().Count == 0, "cli: a server that can't be reached is exit 2 with the reason, and nothing is left queued");
+        SignaturesCheck.Cli(check, s, work, tmp, a => Do(a) is var r ? (r.Code, r.Out, r.Err) : default);
         s.Accounts.Remove(work);
 
         // ---- the pipe: one request, one answer ----
@@ -276,8 +278,8 @@ static class AutomationCheck
         var info = JsonDocument.Parse(Family.Info(s).ToJsonString()).RootElement;
         string[] Strs(JsonElement e, string key) => [.. e.GetProperty(key).EnumerateArray().Select(x => x.GetString()!)];
         check(info.GetProperty("accounts")[0] is var ia && ia.GetProperty("id").GetString() == "AU1" && ia.GetProperty("name").GetString() == "Studio" && ia.GetProperty("email").GetString() == "ana@northfield.example"
-            && Strs(info, "quickSteps") is ["Bin it"] && Strs(info, "filters") is ["Receipts"] && Strs(info, "savedSearches") is ["Unread invoices"] && Strs(info, "templates") is ["Offer"]
-            && !info.ToString().Contains("ecret") && !info.ToString().Contains("assword"), "family: the info file has names only: accounts, Quick Steps, filters, saved searches, templates");
+            && Strs(info, "quickSteps") is ["Bin it"] && Strs(info, "filters") is ["Receipts"] && Strs(info, "savedSearches") is ["Unread invoices"] && Strs(info, "templates") is ["Offer"] && Strs(info, "signatures") is ["Work"]
+            && !info.ToString().Contains("ecret") && !info.ToString().Contains("assword") && !info.ToString().Contains("<b>Ana</b>"), "family: the info file has names only: accounts, Quick Steps, filters, saved searches, templates, signatures");
 
         // ---- new mail, for Cron Labs ----
         var root = Path.Combine(tmp, "ProtagonistLabs");

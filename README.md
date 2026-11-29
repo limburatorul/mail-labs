@@ -10,7 +10,7 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - Actions (read, star, move, delete, spam, tags) apply to the list at once and go to the server in the background; if the server refuses, they are undone.
 - Full-text search across every folder, accents ignored (`sedinta` finds "Ședință"), with `from:` `to:` `subject:` `body:`. Quick filters: unread, starred, with attachments.
 - Reader: HTML mail with scripts off and remote images blocked until you allow them (per message, or always for a sender). Links show where they go and open in the browser; links in Spam don't open. Conversation strip, attachments (open/save, marked as downloaded from the internet), calendar invitations ("Add to calendar"), view source, print, save as .eml.
-- Compose: rich text (bold, lists, quote, links, pictures), reply/reply all/forward with the original quoted, attachments by button or drag & drop, address completion from contacts and from people you write to, drafts, signatures.
+- Compose: rich text (bold, lists, quote, links, pictures), reply/reply all/forward with the original quoted, attachments by button or drag & drop, address completion from contacts and from people you write to, drafts.
 - Folders: drag messages onto them, Move to / Tag menus, Archive, Empty Trash/Spam, mark all read.
 - Thunderbird-style keyboard: Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+L, Del, M, S, J / Shift+J, A, Enter, Ctrl+K, F5.
 - Notification-area icon with new-mail notifications; can be the default mail app (mailto: links).
@@ -20,7 +20,8 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - Send later from the arrow next to Send (in an hour, tomorrow morning, Monday morning, any time). Scheduled mail is listed under Scheduled, where it can be opened, changed or cancelled. It goes out while Mail Labs runs (it stays in the notification area); anything due while it was closed goes at the next start.
 - Remind me if nobody replies (1 day, 3 days, a week): a notification when no answer came, and an Awaiting reply list.
 - Templates: whole messages (subject, recipients, text, attachments) with placeholders such as {first name} and {date}; Quick text for short snippets.
-- Identities: several From addresses per account, each with its own name, signature and Reply-To; replies pick the address the mail was sent to.
+- Signatures as in Outlook: a library of named signatures written as they will look (formatting, links, a logo that travels inside the message), and for each address one for new messages and one for replies and forwards. In a message the Signature button swaps it in place; changing From brings that address's own. Outlook's signatures import on Windows, Thunderbird's with its accounts.
+- Identities: several From addresses per account, each with its own name, signatures and Reply-To; replies pick the address the mail was sent to.
 - A check before sending: a recipient you've never written to whose domain looks like one you know (gmial.com) is pointed out.
 
 **Inbox tools**
@@ -53,8 +54,8 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 - Adaptive spam filter (Bayesian, Robinson–Fisher, like Thunderbird's): learns from Spam / Not spam.
 
 **Import**
-- Thunderbird: accounts (IMAP, POP, Local Folders), local mail (mbox, with read/replied/starred marks), filters (`msgFilterRules.dat`), address books, local calendar, spam training (`training.dat`).
-- Outlook (classic): POP/IMAP accounts from the registry, with their passwords when Windows can decrypt them.
+- Thunderbird: accounts (IMAP, POP, Local Folders) with their identities and signatures, local mail (mbox, with read/replied/starred marks), filters (`msgFilterRules.dat`), address books, local calendar, spam training (`training.dat`).
+- Outlook (classic): POP/IMAP accounts from the registry, with their passwords when Windows can decrypt them; its signatures, pictures included (Settings, Signatures, Import from Outlook).
 - eM Client: best effort (see below).
 - Any app: `.mbox` and `.eml` files; `.vcf` contacts; `.ics` calendars (also by drag & drop).
 
@@ -97,7 +98,7 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 
 | Command | Does | Options | Prints / exit |
 |---|---|---|---|
-| `send` | Sends a message as Send does: signature, a copy in Sent, no Undo delay. Waits until the server took it. | `--account`, `--from <identity address>`, `--to` `--cc` `--bcc` (repeatable or comma-separated), `--subject`, `--body <text>` or `--body-file <path>` (UTF-8; `-` reads standard input), `--html`, `--attach <path>` (repeatable), `--template "<name>"`, `--sign`, `--encrypt`, `--no-signature` | `Sent to …`; 2 with the reason when it wasn't. Nothing is queued for a retry. With `--sign`/`--encrypt` a missing key or a passphrase not typed in this run is exit 2: it is never sent unprotected instead. |
+| `send` | Sends a message as Send does: the address's signature for new messages, a copy in Sent, no Undo delay. Waits until the server took it. | `--account`, `--from <identity address>`, `--to` `--cc` `--bcc` (repeatable or comma-separated), `--subject`, `--body <text>` or `--body-file <path>` (UTF-8; `-` reads standard input), `--html`, `--attach <path>` (repeatable), `--template "<name>"`, `--signature "<name>"` (another one from the library), `--no-signature`, `--sign`, `--encrypt` | `Sent to …`; 2 with the reason when it wasn't. Nothing is queued for a retry. With `--sign`/`--encrypt` a missing key or a passphrase not typed in this run is exit 2: it is never sent unprotected instead. |
 | `check` | Checks the accounts for new mail now and waits for it. | `--account` | `N new messages`; 1 when some accounts couldn't be checked, 2 when none could |
 | `list` | Lists the messages. | selection, `--json` | `id<TAB>date<TAB>from<TAB>subject` per line, the date in local time (`yyyy-MM-dd HH:mm`); `--json`: id, date (UTC, `2026-11-29T10:00:05Z`), account, folder, from, fromName, to, subject, unread, attachments (files that can be saved: a signature isn't one); 1 when none |
 | `save-attachments` | Saves the attached files into a folder (downloading the message if needed). | selection, `--to <folder>`, `--types pdf,xlsx`, `--name "{date}-{from}-{name}"` (also `{subject}`), `--mark-read` | one saved path per line; never overwrites (adds ` (2)`); 1 when nothing matched |
@@ -123,7 +124,7 @@ On Windows, Mail Labs leaves its card and two small files next to the other Prot
 | File | What is in it |
 |---|---|
 | `apps\maillabs.json` | that Mail Labs is installed: version, program, data folder, how to call it; written at every start |
-| `data\maillabs.info.json` | names only (accounts, Quick Steps, filters, saved searches, templates) for the other apps' pickers; rewritten when one changes |
+| `data\maillabs.info.json` | names only (accounts, Quick Steps, filters, saved searches, templates, signatures) for the other apps' pickers; rewritten when one changes |
 | `data\maillabs.newmail.json` | the last 200 messages that arrived (id, the time it arrived on this computer in UTC, account, folder, sender, recipients, subject, the first 200 characters, number of attachments, the filters that matched), for Cron Labs' "new mail" trigger. Written only while Cron Labs is installed. Not listed: mail found at an account's first sync, mail in Spam or Trash, from blocked senders, in muted conversations, or held by the Screener |
 
 ## Not yet
@@ -142,6 +143,7 @@ On Windows, Mail Labs leaves its card and two small files next to the other Prot
 | `Sync.cs` | `Mailer` (actions, sending, new-mail processing), `AccountSync` (per-account IMAP/POP loop, IDLE, prefetch), `Autoconfig` |
 | `Spam.cs`, `Filters.cs` | the Bayesian filter and Thunderbird's training file; filter matching and Thunderbird's filter file |
 | `Import.cs`, `Pim.cs` | Thunderbird / Outlook / eM Client / mbox / eml; vCard and iCalendar |
+| `Signatures.cs` | the signature library, defaults per address, the block swapped in a message, Outlook's (Word's) signature files |
 | `Html.cs` | previews, search text, the reader page and its security policy, quoting |
 | `Theme.cs`, `Updater.cs` | the themes; self-update from GitHub releases |
 | `Automation.cs`, `Family.cs` | the command line (`--do`), the pipe to the running app, portable passwords; the card and files shared with the other Protagonist Labs apps, starting Cron Labs jobs |

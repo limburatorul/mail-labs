@@ -29,6 +29,7 @@ public sealed partial class Account
     /// <summary>Empty: the same user name as for incoming mail.</summary>
     public string OutUser { get; set; } = "";
     public bool LeaveOnServer { get; set; } = true;
+    /// <summary>From before the signature library (<see cref="Sig.Migrate"/>): kept for an older Mail Labs, no longer edited.</summary>
     public string Signature { get; set; } = "";
     /// <summary>Where the password is: on Windows the password itself, encrypted for this Windows user (DPAPI); on Linux a
     /// reference to it in the desktop's keyring. <see cref="Secrets"/> knows which.</summary>
@@ -83,8 +84,11 @@ public sealed partial class Settings
 
     public static Settings Load()
     {
-        try { return JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new(); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }   // first run, or a damaged file: start clean
+        Settings s;
+        try { s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { s = new(); }   // first run, or a damaged file: start clean
+        Sig.Migrate(s);   // the signatures from before the library, once
+        return s;
     }
 
     public void Save()

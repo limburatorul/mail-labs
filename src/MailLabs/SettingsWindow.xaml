@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MailLabs"
         xmlns:core="clr-namespace:MailLabs;assembly=MailLabs.Core"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="{local:T 'Settings'}" Icon="maillabs.ico" Width="1120" Height="740" MinWidth="1000" MinHeight="560"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
         Background="{DynamicResource Ground}" UseLayoutRounding="True" ShowInTaskbar="False" Closing="Window_Closing">
@@ -166,7 +167,7 @@
         </Style>
     </Window.Resources>
     <ContentControl Style="{StaticResource Card}" Margin="12" Padding="14">
-        <TabControl x:Name="Tabs" BorderThickness="0" Background="Transparent">
+        <TabControl x:Name="Tabs" BorderThickness="0" Background="Transparent" SelectionChanged="Tabs_SelectionChanged">
             <!-- ============ Accounts: mail, calendar and contacts servers, encryption keys ============ -->
             <TabItem Header="{local:T 'Accounts'}">
                 <TabControl x:Name="AccountTabs" Margin="0,10,0,0" SelectionChanged="AccountTabs_SelectionChanged">
@@ -253,11 +254,20 @@
                                 <TextBox x:Name="AOutUser" />
                             </StackPanel>
 
-                            <TextBlock Text="{local:T 'Signature (HTML allowed)'}" Style="{StaticResource Label}" />
-                            <TextBox x:Name="ASignature" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" />
-
                             <!-- Other addresses this account sends as (aliases). Its own address is always the first identity. -->
                             <StackPanel x:Name="IdentityBox">
+                                <!-- The signatures a message from this account starts with, from the library (Signatures tab). -->
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{local:T 'Signature for new messages'}" Style="{StaticResource Label}" />
+                                        <ComboBox x:Name="ASigNew" AutomationProperties.Name="{local:T 'Signature for new messages'}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{local:T 'Signature for replies and forwards'}" Style="{StaticResource Label}" />
+                                        <ComboBox x:Name="ASigReply" AutomationProperties.Name="{local:T 'Signature for replies and forwards'}" />
+                                    </StackPanel>
+                                </Grid>
                                 <DockPanel Margin="0,8,0,4">
                                     <Button DockPanel.Dock="Right" Content="{local:T 'Add identity'}" Style="{StaticResource Pill}" Padding="10,3" FontSize="12" Click="AddIdentity_Click" />
                                     <TextBlock Text="{local:T 'Identities'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
@@ -284,9 +294,13 @@
                                                         <TextBlock Text="{local:T 'Reply-To (optional)'}" Style="{StaticResource Label}" />
                                                         <TextBox Text="{Binding ReplyTo, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{local:T 'Reply-To (optional)'}" />
                                                     </StackPanel>
-                                                    <StackPanel Grid.Row="2" Grid.ColumnSpan="3">
-                                                        <TextBlock Text="{local:T 'Signature'}" Style="{StaticResource Label}" />
-                                                        <TextBox Text="{Binding Signature, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" AutomationProperties.Name="{local:T 'Signature'}" />
+                                                    <StackPanel Grid.Row="2">
+                                                        <TextBlock Text="{local:T 'Signature for new messages'}" Style="{StaticResource Label}" />
+                                                        <ComboBox Tag="New" Loaded="IdentitySignature_Loaded" SelectionChanged="IdentitySignature_Changed" AutomationProperties.Name="{local:T 'Signature for new messages'}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Row="2" Grid.Column="2">
+                                                        <TextBlock Text="{local:T 'Signature for replies and forwards'}" Style="{StaticResource Label}" />
+                                                        <ComboBox Tag="Reply" Loaded="IdentitySignature_Loaded" SelectionChanged="IdentitySignature_Changed" AutomationProperties.Name="{local:T 'Signature for replies and forwards'}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -785,6 +799,73 @@
                             <Button Content="{local:T 'Attach files'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="AddTplFile_Click" />
                         </StackPanel>
                     </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ============ Signatures: the library, each one edited as it will look, and which address starts with which ============ -->
+            <TabItem x:Name="SignaturesTab" Header="{local:T 'Signatures'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <Button x:Name="ImportOutlookButton" DockPanel.Dock="Bottom" Content="{local:T 'Import from Outlook'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="ImportOutlook_Click" />
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New signature'}" Style="{StaticResource PrimaryPill}" Click="AddSignature_Click" />
+                            <Button Content="&#xE8C8;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Duplicate'}" AutomationProperties.Name="{local:T 'Duplicate'}" Click="DuplicateSignature_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSignature_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'Chosen from the compose window\'s toolbar.'}" />
+                        <ListBox x:Name="SignatureList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="SignatureList_SelectionChanged" />
+                    </DockPanel>
+                    <DockPanel Grid.Column="2">
+                        <!-- As in Outlook: for each address, the signature a new message starts with and the one for replies and forwards. -->
+                        <StackPanel x:Name="DefaultsBox" DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                            <TextBlock Text="{local:T 'Default signatures'}" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*" /><ColumnDefinition Width="14" /><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{local:T 'Address'}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="DefaultFor" Margin="0" SelectionChanged="DefaultFor_SelectionChanged" AutomationProperties.Name="{local:T 'Address'}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{local:T 'New messages'}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="DefaultNew" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'New messages'}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="{local:T 'Replies and forwards'}" Style="{StaticResource Label}" />
+                                    <ComboBox x:Name="DefaultReply" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'Replies and forwards'}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock x:Name="SignatureStatus" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="2,6,0,0" />
+                        <StackPanel x:Name="SignatureForm" DockPanel.Dock="Top" Visibility="Hidden">
+                            <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                            <TextBox x:Name="SigName" TextChanged="SigName_TextChanged" />
+                            <!-- The compose window's formatting, the part a signature needs. -->
+                            <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+                                <StackPanel.Resources>
+                                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /></Style>
+                                </StackPanel.Resources>
+                                <Button Content="&#xE8DD;" ToolTip="{local:T 'Bold (Ctrl+B)'}" AutomationProperties.Name="{local:T 'Bold (Ctrl+B)'}" Tag="bold" Click="SignatureFormat_Click" />
+                                <Button Content="&#xE8DB;" ToolTip="{local:T 'Italic (Ctrl+I)'}" AutomationProperties.Name="{local:T 'Italic (Ctrl+I)'}" Tag="italic" Click="SignatureFormat_Click" />
+                                <Button Content="&#xE8DC;" ToolTip="{local:T 'Underline (Ctrl+U)'}" AutomationProperties.Name="{local:T 'Underline (Ctrl+U)'}" Tag="underline" Click="SignatureFormat_Click" />
+                                <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                                <Button Content="&#xE71B;" ToolTip="{local:T 'Link (Ctrl+K)'}" AutomationProperties.Name="{local:T 'Link (Ctrl+K)'}" Tag="link" Click="SignatureFormat_Click" />
+                                <Button Content="&#xEB9F;" ToolTip="{local:T 'Picture'}" AutomationProperties.Name="{local:T 'Picture'}" Tag="image" Click="SignatureFormat_Click" />
+                                <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                                <Button Content="&#xE8FD;" ToolTip="{local:T 'Bulleted list'}" AutomationProperties.Name="{local:T 'Bulleted list'}" Tag="insertUnorderedList" Click="SignatureFormat_Click" />
+                                <Button Content="&#xE9D5;" ToolTip="{local:T 'Numbered list'}" AutomationProperties.Name="{local:T 'Numbered list'}" Tag="insertOrderedList" Click="SignatureFormat_Click" />
+                                <Button Content="&#xE9E9;" ToolTip="{local:T 'Clear formatting'}" AutomationProperties.Name="{local:T 'Clear formatting'}" Tag="removeFormat" Click="SignatureFormat_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- The page is white in every theme, as mail is; the frame gives it the text boxes' rounded edge. -->
+                        <Border x:Name="SignatureFrame" CornerRadius="10" Background="White" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4" Visibility="Hidden">
+                            <Border><wv2:WebView2 x:Name="SignatureEditor" DefaultBackgroundColor="White" Loaded="SignatureEditor_Loaded" /></Border>
+                        </Border>
+                    </DockPanel>
                 </Grid>
             </TabItem>
 

@@ -24,6 +24,7 @@ public partial class ComposeWindow : Window
     readonly string messageId = MimeUtils.GenerateMessageId();
     string body = "", initialHtml = "";
     bool sent, changed, closingAsked, filling, encryptTouched;
+    bool signaturePicked;   // a signature was chosen by hand in this message: changing From no longer swaps it
     int watchDays;
     TextBox? suggestFor;
     List<MailboxAddress> missingKeys = [];
@@ -62,8 +63,7 @@ public partial class ComposeWindow : Window
         changed = false;
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         Closing += Window_Closing;
-        Editor.NavigationStarted += (_, e) => { if (e.Request is { } u && u.Scheme is not ("about" or "data") && u.Host != "mail.local") e.Cancel = true; };
-        Editor.NewWindowRequested += (_, e) => e.Handled = true;
+        WebEditor.Guard(Editor);
         Editor.NavigationCompleted += async (_, _) =>
         {
             initialHtml = await BodyHtml();   // the editor's own spelling of the starting text, to tell later whether anything was typed
@@ -71,17 +71,17 @@ public partial class ComposeWindow : Window
             if ((To.Text ?? "").Length > 0 && mode != ComposeMode.Forward) { Editor.Focus(); await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);"); }
             else To.Focus();
         };
-        Opened += (_, _) => Editor.NavigateToString(
-            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'none'\">" + Html.ComposePage(body),
-            new Uri("https://mail.local/compose"));
+        Opened += (_, _) => WebEditor.Show(Editor, body);
     }
 
-    static string SignatureBlock(Identity? id) => id is { Signature.Length: > 0 } ? "<br><br><div class=\"sig\">-- <br>" + id.Signature + "</div>" : "";
+    /// <summary>An answer or a forward (a draft of one too): it takes the address's signature for those, not the one for new messages.</summary>
+    bool IsReply => mode is ComposeMode.Reply or ComposeMode.ReplyAll or ComposeMode.Forward || mode == ComposeMode.Draft && om?.InReplyTo is not null;
 
     void Fill()
     {
-        var sig = SignatureBlock(Identity);
-        if (om is null) { body = "<br>" + sig; return; }
+        // As in Outlook: the line to write on, a blank line, the signature; under it the original, when there is one.
+        var start = Sig.Start(Sig.Default(s, Identity, IsReply));
+        if (om is null) { body = start; return; }
         var me = Account;
         bool Me(MailboxAddress x) => me?.Owns(x.Address) == true;   // the account's own address and its aliases
         var subject = om.Subject ?? "";
@@ -97,15 +97,15 @@ public partial class ComposeWindow : Window
                 if (toList.All(Me) && om.To.Mailboxes.Any()) toList = [.. om.To.Mailboxes];
                 To.Text = string.Join(", ", toList.DistinctBy(x => x.Address.ToLowerInvariant()));
                 Subject.Text = Regex.IsMatch(subject, @"^\s*re\s*:", RegexOptions.IgnoreCase) ? subject : "Re: " + subject;
-                body = "<br>" + sig + "<br><div>" + Html.Encode(T("On {0:f}, {1} wrote:", om.Date.ToLocalTime(), om.From.ToString())) + $"</div><blockquote type=\"cite\">{Html.WithDataImages(om, Html.Quotable(om))}</blockquote>";
+                body = start + Sig.Quote("<br><div>" + Html.Encode(T("On {0:f}, {1} wrote:", om.Date.ToLocalTime(), om.From.ToString())) + $"</div><blockquote type=\"cite\">{Html.WithDataImages(om, Html.Quotable(om))}</blockquote>");
                 break;
             case ComposeMode.Forward:
                 Subject.Text = Regex.IsMatch(subject, @"^\s*fwd?\s*:", RegexOptions.IgnoreCase) ? subject : "Fwd: " + subject;
                 foreach (var part in om.Attachments.Where(a => !AttachmentIndex.CryptoPart(a))) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
-                body = "<br>" + sig + "<br><div>" + Html.Encode(T("---------- Forwarded message ----------")) + "<br>" +
+                body = start + Sig.Quote("<br><div>" + Html.Encode(T("---------- Forwarded message ----------")) + "<br>" +
                        Html.Encode(T("From: {0}", om.From.ToString())) + "<br>" + Html.Encode(T("Date: {0:f}", om.Date.ToLocalTime())) + "<br>" +
                        Html.Encode(T("Subject: {0}", subject)) + "<br>" + Html.Encode(T("To: {0}", om.To.ToString())) + "</div><br>" +
-                       Html.WithDataImages(om, Html.Quotable(om));
+                       Html.WithDataImages(om, Html.Quotable(om)));
                 break;
             case ComposeMode.Draft:
                 To.Text = om.To.ToString(); Cc.Text = om.Cc.ToString(); Bcc.Text = om.Bcc.ToString(); Subject.Text = subject;
@@ -127,14 +127,37 @@ public partial class ComposeWindow : Window
     async void From_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (filling || !IsLoaded) return;
-        // the old signature gives way to the new one, wherever it is in the text
-        var sig = Identity is { Signature.Length: > 0 } id ? "-- <br>" + id.Signature : "";
-        await Editor.InvokeScript("(function(){var e=document.getElementById('ed'),d=e.querySelector('.sig'),h=" + JsonSerializer.Serialize(sig) + ";" +
-            "if(d){if(h)d.innerHTML=h;else d.remove();}else if(h){var n=document.createElement('div');n.className='sig';n.innerHTML=h;" +
-            "var b=document.createElement('br');e.insertBefore(n,e.childNodes[1]||null);e.insertBefore(document.createElement('br'),n);e.insertBefore(b,n);}})()");
+        if (!signaturePicked) await SetSignature(Sig.Default(s, Identity, IsReply));   // the new address's own, unless one was chosen by hand
         changed = true;
         UpdatePgp();
         await CheckKeys();
+    }
+
+    // ---------- the signature ----------
+
+    /// <summary>Another signature (or none) in the place of the one the message has (Sig.Swap): the text around it stays.</summary>
+    async Task SetSignature(MailSignature? sig)
+    {
+        await Editor.InvokeScript(Sig.SwapScript(await BodyHtml(), sig));
+        changed = true;
+    }
+
+    /// <summary>The library with the one this message has ticked, (none), and the way to Settings.</summary>
+    async void Signature_Click(object? sender, RoutedEventArgs e)
+    {
+        var current = Sig.Current(await BodyHtml()) ?? "";
+        var items = new List<Control>();
+        foreach (var sig in s.Signatures.Append(null))
+        {
+            var item = new MenuItem { Header = (current == (sig?.Id ?? "") ? "✓ " : "") + (sig?.Name ?? T("(none)")) };
+            item.Click += async (_, _) => { signaturePicked = true; await SetSignature(sig); };
+            items.Add(item);
+        }
+        items.Add(new Separator());
+        var manage = new MenuItem { Header = T("Signatures…") };
+        manage.Click += async (_, _) => await new SettingsWindow(s, tab: "Signatures").ShowDialog(this);
+        items.Add(manage);
+        new MenuFlyout { ItemsSource = items, Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft }.ShowAt(SignatureButton);
     }
 
     // ---------- OpenPGP: sign, encrypt, attach the public key ----------
@@ -184,16 +207,7 @@ public partial class ComposeWindow : Window
         changed = true;
     }
 
-    async Task<string> BodyHtml()
-    {
-        var r = await Editor.InvokeScript("document.getElementById('ed').innerHTML");
-        if (r is null) return body;
-        // Some engines hand back the value as JSON, some as it is.
-        if (r.Length >= 2 && r[0] == '"' && r[^1] == '"') try { return JsonSerializer.Deserialize<string>(r) ?? ""; } catch (JsonException) { }
-        return r;
-    }
-
-    static readonly Regex DataImage = new(@"src=""data:(image/[\w.+-]+);base64,([A-Za-z0-9+/=]+)""", RegexOptions.Compiled);
+    Task<string> BodyHtml() => WebEditor.Read(Editor, body);
 
     async Task<MimeMessage?> Build(bool forSending)
     {
@@ -225,18 +239,8 @@ public partial class ComposeWindow : Window
             m.InReplyTo = om.InReplyTo;
             foreach (var r in om.References) m.References.Add(r);
         }
-        var html = await BodyHtml();
         var bb = new BodyBuilder();
-        int n = 0;
-        html = DataImage.Replace(html, match =>
-        {
-            var type = ContentType.Parse(match.Groups[1].Value);
-            var res = bb.LinkedResources.Add($"image{++n}.{type.MediaSubtype}", Convert.FromBase64String(match.Groups[2].Value), type);
-            res.ContentId = MimeUtils.GenerateMessageId();
-            return $"src=\"cid:{res.ContentId}\"";
-        });
-        bb.HtmlBody = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body style=\"font-family:sans-serif;font-size:14px\">" + html + "</body></html>";
-        bb.TextBody = Html.ToText(html);
+        Html.SetBody(bb, await BodyHtml(), "sans-serif");   // pictures (pasted, inserted, the signature's) go inline
         foreach (var f in files)
         {
             if (f.Path is not null) bb.Attachments.Add(f.Path);
@@ -352,7 +356,7 @@ public partial class ComposeWindow : Window
         if ((Subject.Text ?? "").Trim().Length == 0) Subject.Text = x.Subject;
         var caret = atStart ? "var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);" : "";
         Editor.Focus();
-        await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();" + caret + "document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(x.Body) + ")");
+        await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();" + caret + "document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(Sig.Strip(x.Body)) + ")");   // never a second signature
         var gone = x.Attachments.Where(p => !File.Exists(p)).ToList();
         AddFiles(x.Attachments.Where(File.Exists));
         if (gone.Count > 0) Status.Text = T("These files are no longer there: {0}", string.Join(", ", gone.Select(Path.GetFileName)));
@@ -363,9 +367,7 @@ public partial class ComposeWindow : Window
     {
         var name = await Dialogs.Input(this, T("Save as template"), T("Name"), (Subject.Text ?? "").Trim());
         if (string.IsNullOrWhiteSpace(name)) return;
-        var html = await BodyHtml();
-        int sig = html.IndexOf("<div class=\"sig\">", StringComparison.OrdinalIgnoreCase);   // the account's signature comes with each message, not with the template
-        if (sig >= 0) html = html[..sig];
+        var html = Sig.Strip(await BodyHtml());   // the signature comes with each message, not with the template
         s.MessageTemplates.Add(new MessageTemplate
         {
             Name = name, Subject = (Subject.Text ?? "").Trim(), To = (To.Text ?? "").Trim(), Cc = (Cc.Text ?? "").Trim(), Bcc = (Bcc.Text ?? "").Trim(),
@@ -487,29 +489,10 @@ public partial class ComposeWindow : Window
 
     async void Format_Click(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.Tag is not string cmd) return;
-        string? script = cmd switch
-        {
-            "quote" => "document.execCommand('formatBlock', false, 'blockquote')",
-            "bigger" => "document.execCommand('fontSize', false, '5')",
-            "smaller" => "document.execCommand('fontSize', false, '2')",
-            "link" => await Dialogs.Input(this, T("Link"), T("Address (https://…)"), "https://") is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "mailto"
-                ? $"document.execCommand('createLink', false, {JsonSerializer.Serialize(u.AbsoluteUri)})" : null,
-            "image" => await PickImage(),
-            _ => $"document.execCommand('{cmd}')",
-        };
-        if (script is null) return;
+        if ((sender as Control)?.Tag is not string cmd || await WebEditor.Command(this, cmd) is not { } script) return;
         Editor.Focus();
         await Editor.InvokeScript("document.getElementById('ed').focus();" + script);
         changed = true;
-    }
-
-    async Task<string?> PickImage()
-    {
-        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = T("Picture"), FileTypeFilter = [FilePickerFileTypes.ImageAll] });
-        if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } path) return null;
-        var ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant().Replace("jpg", "jpeg");
-        return $"document.execCommand('insertImage', false, 'data:image/{ext};base64,{Convert.ToBase64String(File.ReadAllBytes(path))}')";
     }
 
     // ---------- address completion ----------

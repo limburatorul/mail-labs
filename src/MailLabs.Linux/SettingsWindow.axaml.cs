@@ -127,6 +127,7 @@ public partial class SettingsWindow : Window
         AllowedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddAllowed_Click(null, e); };
         BlockedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddBlocked_Click(null, e); };
         BuildThemePicker();
+        InitSignatures();
         Closing += (_, _) => SaveAll();
         DProvider.ItemsSource = DavPresets.All.Select(p => new Choice(p.Name, p)).Append(new Choice(T("Other (CalDAV / CardDAV server)"), "other")).ToList();
         davStatus = (id, text, error) => Dispatcher.UIThread.Post(() => DavStatusChanged(id, text, error));
@@ -148,6 +149,7 @@ public partial class SettingsWindow : Window
         {
             case "Quick text": TabQuick.IsChecked = true; SubQuickText.IsChecked = true; break;
             case "Templates": TabQuick.IsChecked = true; break;
+            case "Signatures": TabQuick.IsChecked = true; SubSignatures.IsChecked = true; break;
             case "Quick steps": TabFilters.IsChecked = true; SubSteps.IsChecked = true; break;
             case "Encryption": TabCrypto.IsChecked = true; break;
             case "Calendar & Contacts": TabDav.IsChecked = true; break;
@@ -156,7 +158,9 @@ public partial class SettingsWindow : Window
 
     void SubTab_Changed(object? sender, RoutedEventArgs e)
     {
-        if (FiltersPane is null || QuickTextPane is null) return;
+        if (FiltersPane is null || QuickTextPane is null || SignaturesPane is null) return;
+        SyncSignatures();
+        SignaturesPane.IsVisible = SubSignatures.IsChecked == true;
         FiltersPane.IsVisible = SubFilters.IsChecked == true;
         StepsPane.IsVisible = SubSteps.IsChecked == true;
         ColorsPane.IsVisible = SubColors.IsChecked == true;
@@ -168,6 +172,7 @@ public partial class SettingsWindow : Window
     void Tab_Changed(object? sender, RoutedEventArgs e)
     {
         if (PageAccounts is null) return;
+        SyncSignatures();
         PageAccounts.IsVisible = TabAccounts.IsChecked == true;
         PageDav.IsVisible = TabDav.IsChecked == true;
         PageCrypto.IsVisible = TabCrypto.IsChecked == true;
@@ -196,9 +201,10 @@ public partial class SettingsWindow : Window
         AKind.SelectedIndex = a.Kind switch { "pop3" => 1, "local" => 2, _ => 0 };
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); Select(AInSec, a.InSec); AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); Select(AOutSec, a.OutSec); AOutUser.Text = a.OutUser;
-        ALeave.IsChecked = a.LeaveOnServer; ASignature.Text = a.Signature;
+        ALeave.IsChecked = a.LeaveOnServer;
+        SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
         AccountStatus.Text = DetectStatus.Text = "";
-        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, ReplyTo = x.ReplyTo })];
+        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply, ReplyTo = x.ReplyTo })];
         BuildAliases();
     }
 
@@ -206,20 +212,20 @@ public partial class SettingsWindow : Window
 
     void AddAlias_Click(object? sender, RoutedEventArgs e)
     {
-        aliases.Add(new Identity { Name = (ADisplay.Text ?? "").Trim() });
+        aliases.Add(new Identity { Name = (ADisplay.Text ?? "").Trim(), SignatureNew = Picked(ASigNew), SignatureReply = Picked(ASigReply) });   // starts with the account's signatures
         BuildAliases();
         if (AliasList.Children.LastOrDefault() is Control last) Dispatcher.UIThread.Post(() => last.BringIntoView(), DispatcherPriority.Loaded);
     }
 
-    /// <summary>One card per identity: name, address, Reply-To and signature, edited in place.</summary>
+    /// <summary>One card per identity: name, address, Reply-To and its two signatures, edited in place.</summary>
     void BuildAliases()
     {
         AliasList.Children.Clear();
         foreach (var x in aliases)
         {
-            TextBox Box(string text, Action<string> set, bool multi = false)
+            TextBox Box(string text, Action<string> set)
             {
-                var b = new TextBox { Text = text, AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap, MinHeight = multi ? 60 : 32 };
+                var b = new TextBox { Text = text, MinHeight = 32 };
                 b.TextChanged += (_, _) => set(b.Text ?? "");
                 return b;
             }
@@ -237,7 +243,19 @@ public partial class SettingsWindow : Window
             fields.Children.Add(names);
             fields.Children.Add(allow);
             fields.Children.Add(Field(T("Reply-To (optional)"), Box(x.ReplyTo, v => x.ReplyTo = v)));
-            fields.Children.Add(Field(T("Signature"), Box(x.Signature, v => x.Signature = v, multi: true)));
+            ComboBox Pick(string id, Action<string> set)
+            {
+                var b = new ComboBox();
+                SetPicker(b, id);
+                b.SelectionChanged += (_, _) => { if (b.SelectedItem is Choice { Value: string v }) set(v); };
+                return b;
+            }
+            var sigs = new Grid { ColumnDefinitions = new ColumnDefinitions("*,14,*") };
+            var sigNew = Field(T("Signature for new messages"), Pick(x.SignatureNew, v => x.SignatureNew = v));
+            var sigReply = Field(T("Signature for replies and forwards"), Pick(x.SignatureReply, v => x.SignatureReply = v));
+            Grid.SetColumn(sigReply, 2);
+            sigs.Children.Add(sigNew); sigs.Children.Add(sigReply);
+            fields.Children.Add(sigs);
             var remove = new Button { Content = Icons.Delete, Classes = { "icon" }, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6, 14, 0, 0) };
             ToolTip.SetTip(remove, T("Remove"));
             Avalonia.Automation.AutomationProperties.SetName(remove, T("Remove"));
@@ -260,10 +278,10 @@ public partial class SettingsWindow : Window
         {
             var email = x.Email.Trim();
             var replyTo = x.ReplyTo.Trim();
-            if (email.Length == 0 && x.Name.Trim().Length == 0 && replyTo.Length == 0 && x.Signature.Trim().Length == 0) continue;
+            if (email.Length == 0 && x.Name.Trim().Length == 0 && replyTo.Length == 0) continue;
             if (!email.Contains('@') || !MailboxAddress.TryParse(email, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", email); return null; }
             if (replyTo.Length > 0 && !InternetAddressList.TryParse(replyTo, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", replyTo); return null; }
-            list.Add(new Identity { Name = x.Name.Trim(), Email = email, ReplyTo = replyTo, Signature = x.Signature });
+            list.Add(new Identity { Name = x.Name.Trim(), Email = email, ReplyTo = replyTo, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply });
         }
         return list;
     }
@@ -320,7 +338,8 @@ public partial class SettingsWindow : Window
             Id = account.Id, Kind = kind, Email = email, DisplayName = (ADisplay.Text ?? "").Trim(), Name = (AName.Text ?? "").Trim(),
             InHost = (AInHost.Text ?? "").Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = Chosen(AInSec, Sec.Ssl), User = user.Length > 0 ? user : email,
             OutHost = (AOutHost.Text ?? "").Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = Chosen(AOutSec, Sec.Ssl), OutUser = (AOutUser.Text ?? "").Trim(),
-            LeaveOnServer = ALeave.IsChecked == true, Signature = ASignature.Text ?? "",
+            LeaveOnServer = ALeave.IsChecked == true, Signature = account.Signature,
+            SignatureNew = Picked(ASigNew), SignatureReply = Picked(ASigReply),
             Aliases = identities, Autocrypt = account.Autocrypt,
         };
         a.Password = APassword.Text;
@@ -1360,6 +1379,7 @@ public partial class SettingsWindow : Window
             r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         }
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
+        foreach (var x in s.Signatures.Where(x => x.Name.Trim().Length == 0)) x.Name = Sig.UniqueName(s, "");
         s.ScreenerOn = ScreenerOn.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);

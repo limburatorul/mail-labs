@@ -9,6 +9,7 @@
     <Style Selector="ComboBox"><Setter Property="Margin" Value="0,0,0,10" /><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
     <!-- Settings lists are denser than the message list. -->
     <Style Selector="ListBox.rows > ListBoxItem"><Setter Property="Padding" Value="12,5" /></Style>
+    <Style Selector="Button.fmt"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /><Setter Property="FontSize" Value="15" /></Style>
   </Window.Styles>
   <Border Classes="card" Margin="12" Padding="14">
     <DockPanel>
@@ -82,10 +83,19 @@
                 </Grid>
                 <TextBlock Text="{local:T 'User name, if different'}" Classes="label" /><TextBox x:Name="AOutUser" />
               </StackPanel>
-              <TextBlock Text="{local:T 'Signature (HTML allowed)'}" Classes="label" />
-              <TextBox x:Name="ASignature" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" />
               <!-- More addresses this account sends from (aliases); the account's own address is the fields above. -->
               <StackPanel x:Name="IdentitiesBox" Margin="0,6,0,0">
+                <!-- The signatures a message from this account starts with, from the library (Templates, Signatures). -->
+                <Grid ColumnDefinitions="*,14,*">
+                  <StackPanel>
+                    <TextBlock Text="{local:T 'Signature for new messages'}" Classes="label" />
+                    <ComboBox x:Name="ASigNew" AutomationProperties.Name="{local:T 'Signature for new messages'}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="{local:T 'Signature for replies and forwards'}" Classes="label" />
+                    <ComboBox x:Name="ASigReply" AutomationProperties.Name="{local:T 'Signature for replies and forwards'}" />
+                  </StackPanel>
+                </Grid>
                 <TextBlock Text="{local:T 'Identities'}" Classes="title" Margin="0,0,0,4" />
                 <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Other addresses you send from with this account. The address above is always the first.'}" />
                 <StackPanel x:Name="AliasList" />
@@ -465,12 +475,13 @@
           </StackPanel>
         </ScrollViewer>
 
-        <!-- ============ Templates: whole messages, and Quick text ============ -->
+        <!-- ============ Templates: whole messages, Quick text, and Signatures ============ -->
         <DockPanel x:Name="PageQuick" IsVisible="False">
         <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="SubTemplates" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Templates'}" IsChecked="True" IsCheckedChanged="SubTab_Changed" />
             <RadioButton x:Name="SubQuickText" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Quick text'}" IsCheckedChanged="SubTab_Changed" />
+            <RadioButton x:Name="SubSignatures" Classes="segment" GroupName="TemplateTabs" Padding="12,4" Content="{local:T 'Signatures'}" IsCheckedChanged="SubTab_Changed" />
           </StackPanel>
         </Border>
         <Panel>
@@ -534,6 +545,61 @@
             <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="QName" TextChanged="QuickText_Changed" />
             <TextBlock Text="{local:T 'Text'}" Classes="label" /><TextBox x:Name="QText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220" TextChanged="QuickText_Changed" />
           </StackPanel>
+        </Grid>
+        <!-- Signatures: the library, each one edited as it will look, and which address starts with which. -->
+        <Grid x:Name="SignaturesPane" ColumnDefinitions="250,20,*" IsVisible="False">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <Button Classes="pill primary" Content="{local:T 'New signature'}" Click="AddSignature_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Copy}" ToolTip.Tip="{local:T 'Duplicate'}" AutomationProperties.Name="{local:T 'Duplicate'}" Click="DuplicateSignature_Click" />
+              <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSignature_Click" />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,8" Text="{local:T 'Chosen from the compose window\'s toolbar.'}" />
+            <ListBox x:Name="SignatureList" Classes="rows" SelectionChanged="SignatureList_SelectionChanged">
+              <ListBox.ItemTemplate><DataTemplate x:DataType="local:MailSignature"><TextBlock Text="{Binding Name}" /></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <DockPanel Grid.Column="2">
+            <!-- As in Outlook: for each address, the signature a new message starts with and the one for replies and forwards. -->
+            <StackPanel x:Name="DefaultsBox" DockPanel.Dock="Bottom" Margin="0,14,0,0">
+              <TextBlock Text="{local:T 'Default signatures'}" Classes="title" Margin="0,0,0,8" />
+              <Grid ColumnDefinitions="2*,14,*,14,*">
+                <StackPanel>
+                  <TextBlock Text="{local:T 'Address'}" Classes="label" />
+                  <ComboBox x:Name="DefaultFor" Margin="0" SelectionChanged="DefaultFor_SelectionChanged" AutomationProperties.Name="{local:T 'Address'}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="{local:T 'New messages'}" Classes="label" />
+                  <ComboBox x:Name="DefaultNew" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'New messages'}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="{local:T 'Replies and forwards'}" Classes="label" />
+                  <ComboBox x:Name="DefaultReply" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'Replies and forwards'}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+            <TextBlock x:Name="SignatureStatus" DockPanel.Dock="Bottom" Classes="hint" Margin="2,6,0,0" />
+            <StackPanel x:Name="SignatureForm" DockPanel.Dock="Top" IsVisible="False">
+              <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="SigName" TextChanged="SigName_TextChanged" />
+              <!-- The compose window's formatting, the part a signature needs. -->
+              <StackPanel Orientation="Horizontal" Margin="-4,0,0,6">
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Bold}" ToolTip.Tip="{local:T 'Bold (Ctrl+B)'}" AutomationProperties.Name="{local:T 'Bold (Ctrl+B)'}" Tag="bold" Click="SignatureFormat_Click" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Italic}" ToolTip.Tip="{local:T 'Italic (Ctrl+I)'}" AutomationProperties.Name="{local:T 'Italic (Ctrl+I)'}" Tag="italic" Click="SignatureFormat_Click" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Underline}" ToolTip.Tip="{local:T 'Underline (Ctrl+U)'}" AutomationProperties.Name="{local:T 'Underline (Ctrl+U)'}" Tag="underline" Click="SignatureFormat_Click" />
+                <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Link}" ToolTip.Tip="{local:T 'Link'}" AutomationProperties.Name="{local:T 'Link'}" Tag="link" Click="SignatureFormat_Click" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Image}" ToolTip.Tip="{local:T 'Picture'}" AutomationProperties.Name="{local:T 'Picture'}" Tag="image" Click="SignatureFormat_Click" />
+                <Border Width="1" Height="16" Background="{DynamicResource Hairline}" Margin="6,0" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Bullets}" ToolTip.Tip="{local:T 'Bulleted list'}" AutomationProperties.Name="{local:T 'Bulleted list'}" Tag="insertUnorderedList" Click="SignatureFormat_Click" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.Numbers}" ToolTip.Tip="{local:T 'Numbered list'}" AutomationProperties.Name="{local:T 'Numbered list'}" Tag="insertOrderedList" Click="SignatureFormat_Click" />
+                <Button Classes="icon fmt" Content="{x:Static local:Icons.ClearFormat}" ToolTip.Tip="{local:T 'Clear formatting'}" AutomationProperties.Name="{local:T 'Clear formatting'}" Tag="removeFormat" Click="SignatureFormat_Click" />
+              </StackPanel>
+            </StackPanel>
+            <!-- The page is white in every theme, as mail is; the frame gives it the text boxes' rounded edge. -->
+            <Border x:Name="SignatureFrame" CornerRadius="10" Background="White" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4" IsVisible="False">
+              <NativeWebView x:Name="SignatureEditor" />
+            </Border>
+          </DockPanel>
         </Grid>
         </Panel>
         </DockPanel>

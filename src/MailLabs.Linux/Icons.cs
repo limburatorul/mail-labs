@@ -77,4 +77,5 @@ public static class Icons
     public static readonly string Repeat = "\uF171";   // arrow_repeat_all
     public static readonly string Sync = "\uF190";   // arrow_sync
     public static readonly string Sign = "\uF6DC";   // signature
+    public static readonly string Signature = "\uF252";   // calligraphy_pen
 }

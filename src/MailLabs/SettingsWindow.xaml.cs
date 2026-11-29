@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         InitTools();
         InitDav();
+        InitSignatures();
         foreach (var box in new[] { AInSec, AOutSec }) box.ItemsSource = new[] { new Choice("SSL/TLS", Sec.Ssl), new Choice("STARTTLS", Sec.StartTls), new Choice(T("None"), Sec.None) };
         AInSec.DisplayMemberPath = AOutSec.DisplayMemberPath = "Text";
         AInSec.SelectedValuePath = AOutSec.SelectedValuePath = "Value";
@@ -103,8 +104,9 @@ public partial class SettingsWindow : Window
         AKind.SelectedIndex = a.Kind switch { "pop3" => 1, "local" => 2, _ => 0 };
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); AInSec.SelectedValue = a.InSec; AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); AOutSec.SelectedValue = a.OutSec; AOutUser.Text = a.OutUser;
-        ALeave.IsChecked = a.LeaveOnServer; ASignature.Text = a.Signature;
-        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, ReplyTo = x.ReplyTo, Signature = x.Signature })];
+        ALeave.IsChecked = a.LeaveOnServer;
+        SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
+        aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, ReplyTo = x.ReplyTo, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply })];
         ShowIdentities();
         AccountStatus.Text = DetectStatus.Text = "";
     }
@@ -127,7 +129,7 @@ public partial class SettingsWindow : Window
 
     void AddIdentity_Click(object sender, RoutedEventArgs e)
     {
-        aliases.Add(new Identity { Name = ADisplay.Text.Trim(), Signature = ASignature.Text });
+        aliases.Add(new Identity { Name = ADisplay.Text.Trim(), SignatureNew = ASigNew.SelectedValue as string ?? "", SignatureReply = ASigReply.SelectedValue as string ?? "" });   // starts with the account's signatures
         ShowIdentities();
     }
 
@@ -183,7 +185,7 @@ public partial class SettingsWindow : Window
         }
         // Identities: an empty row is dropped; an address or Reply-To that doesn't parse stops the save.
         var ids = aliases.Where(x => (x.Name + x.Email + x.ReplyTo).Trim().Length > 0)
-            .Select(x => new Identity { Name = x.Name.Trim(), Email = x.Email.Trim(), ReplyTo = x.ReplyTo.Trim(), Signature = x.Signature }).ToList();
+            .Select(x => new Identity { Name = x.Name.Trim(), Email = x.Email.Trim(), ReplyTo = x.ReplyTo.Trim(), Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply }).ToList();
         foreach (var x in ids)
         {
             if (!x.Email.Contains('@') || !MimeKit.MailboxAddress.TryParse(x.Email, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", x.Email); return null; }
@@ -194,7 +196,8 @@ public partial class SettingsWindow : Window
             Id = account.Id, Kind = kind, Email = email, DisplayName = ADisplay.Text.Trim(), Name = AName.Text.Trim(),
             InHost = AInHost.Text.Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = (Sec)(AInSec.SelectedValue ?? Sec.Ssl), User = AUser.Text.Trim().Length > 0 ? AUser.Text.Trim() : email,
             OutHost = AOutHost.Text.Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = (Sec)(AOutSec.SelectedValue ?? Sec.Ssl), OutUser = AOutUser.Text.Trim(),
-            LeaveOnServer = ALeave.IsChecked == true, Signature = ASignature.Text,
+            LeaveOnServer = ALeave.IsChecked == true, Signature = account.Signature,
+            SignatureNew = ASigNew.SelectedValue as string ?? "", SignatureReply = ASigReply.SelectedValue as string ?? "",
             Aliases = kind == "local" ? account.Aliases : ids, Autocrypt = account.Autocrypt,
         };
         a.Password = APassword.Password;
@@ -469,8 +472,18 @@ public partial class SettingsWindow : Window
 
     void OpenData_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Settings.Folder) { UseShellExecute = true });
 
-    void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // The signature in the editor is asked of its page first, which takes a moment: the window closes right after.
+        if (!closingAsked && signature is not null && signatureReady)
+        {
+            e.Cancel = true;
+            closingAsked = true;
+            await KeepSignature();
+            Close();
+            return;
+        }
+        foreach (var x in s.Signatures.Where(x => x.Name.Trim().Length == 0)) x.Name = Sig.UniqueName(s, "");
         s.SpamFilter = SpamOn.IsChecked == true;
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;

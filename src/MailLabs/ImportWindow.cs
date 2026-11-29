@@ -123,7 +123,7 @@ public sealed class ImportWindow : Window
             var existing = s.Accounts.FirstOrDefault(a => Same(a, f.Account));
             if (!f.Selected && existing is null) continue;
             var a = existing ?? f.Account;
-            if (existing is null) { s.Accounts.Add(a); added.Add(a); Mailer.Restart(a); }
+            if (existing is null) { s.Accounts.Add(a); Sig.Adopt(s, a, clear: true); added.Add(a); Mailer.Restart(a); }   // its signatures go to the library
             if (f.ServerKey.Length > 0) byKey[f.ServerKey] = a;
             if (existing is null && f.MailDir is not null && tbMail.IsChecked == true)
             {

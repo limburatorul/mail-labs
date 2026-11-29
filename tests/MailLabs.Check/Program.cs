@@ -209,6 +209,9 @@ ToolsCheck.Run(Check);
 // ---- the command line, the sister apps ----
 AutomationCheck.Run(Check);
 
+// ---- signatures ----
+SignaturesCheck.Run(Check);
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

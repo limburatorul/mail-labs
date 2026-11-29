@@ -90,7 +90,7 @@ public static partial class Automation
     /// <summary>Each command's options: the ones that take a value (the next argument) and the switches.</summary>
     static readonly Dictionary<string, (string[] Values, string[] Flags)> Commands = new()
     {
-        ["send"] = (["account", "from", "to", "cc", "bcc", "subject", "body", "body-file", "attach", "template"], ["html", "sign", "encrypt", "no-signature"]),
+        ["send"] = (["account", "from", "to", "cc", "bcc", "subject", "body", "body-file", "attach", "template", "signature"], ["html", "sign", "encrypt", "no-signature"]),
         ["check"] = (["account"], []),
         ["list"] = (SelectValues, [.. SelectFlags, "json"]),
         ["save-attachments"] = ([.. SelectValues, "to", "types", "name"], [.. SelectFlags, "mark-read"]),
@@ -663,13 +663,14 @@ public static partial class Automation
             body = File.ReadAllText(file, Encoding.UTF8);
         }
         var html = body is null ? t?.Body ?? "" : a.Has("html") ? body : Html.Encode(body).Replace("\r\n", "\n").Replace("\n", "<br>");
-        if (!a.Has("no-signature") && me.Signature.Length > 0) html += "<br><br><div class=\"sig\">-- <br>" + me.Signature + "</div>";   // as the compose window writes it
+        // The address's signature for new messages, unless another is asked for by name, or none.
+        var named = a.One("signature");
+        if (named is not null && a.Has("no-signature")) throw new Fail("Use --signature or --no-signature, not both.");
+        var sig = a.Has("no-signature") ? null : named is null ? Sig.Default(s, me, reply: false) : Sig.ByName(s, named) ?? throw new Fail($"No such signature: {named}");
+        if (sig is not null) html += "<br><br>" + Sig.Block(sig);
 
-        var bb = new BodyBuilder
-        {
-            HtmlBody = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body style=\"font-family:'Segoe UI',sans-serif;font-size:14px\">" + html + "</body></html>",
-            TextBody = Html.ToText(html),
-        };
+        var bb = new BodyBuilder();
+        Html.SetBody(bb, html);   // the signature's pictures go inline, as from the compose window
         foreach (var file in a.All("attach").Select(a.PathOf).Concat(t?.Attachments ?? []))
         {
             if (!File.Exists(file)) throw new Fail($"Attachment not found: {file}");

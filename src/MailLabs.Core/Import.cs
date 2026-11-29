@@ -98,8 +98,18 @@ public static partial class Import
             string S(string k) => P($"mail.server.{server}.{k}") ?? "";
             var type = S("type");
             if (type is not ("imap" or "pop3" or "none")) continue;   // news and RSS aren't mail accounts here
-            var identity = (P($"mail.account.{acc}.identities") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            var identities = (P($"mail.account.{acc}.identities") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+            var identity = identities.FirstOrDefault();
             string I(string k) => identity is null ? "" : P($"mail.identity.{identity}.{k}") ?? "";
+            // An identity's signature: a file when it says so (sig_file), else the text typed in its settings, HTML or plain.
+            string SigOf(string id)
+            {
+                string V(string k) => P($"mail.identity.{id}.{k}") ?? "";
+                if (V("attach_signature") == "true")
+                    return Sig.FromFile(V("sig_file-rel") is { Length: > 0 } r && r.StartsWith("[ProfD]") ? Path.Combine(profile, r[7..].Replace('/', Path.DirectorySeparatorChar)) : V("sig_file"));
+                var text = V("htmlSigText");
+                return text.Trim().Length == 0 ? "" : V("htmlSigFormat") == "true" ? Sig.EmbedLocalPictures(Html.Safe(text), null).Trim() : Sig.FromText(text);
+            }
             var smtp = identity is not null && P($"mail.identity.{identity}.smtpServer") is { } s1 ? s1 : P("mail.smtp.defaultserver");
             string O(string k) => smtp is null ? "" : P($"mail.smtpserver.{smtp}.{k}") ?? "";
 
@@ -110,7 +120,13 @@ public static partial class Import
                 Name = type == "none" ? "Local Folders (Thunderbird)" : S("name"),
                 Email = I("useremail"),
                 DisplayName = I("fullName"),
-                Signature = I("htmlSigText"),
+                // The window that adds the account moves these into the signature library (Sig.Adopt).
+                Signature = identity is null ? "" : SigOf(identity),
+                Aliases = [.. identities.Skip(1).Select(id => new Identity
+                {
+                    Name = P($"mail.identity.{id}.fullName") ?? "", Email = P($"mail.identity.{id}.useremail") ?? "",
+                    ReplyTo = P($"mail.identity.{id}.reply_to") ?? "", Signature = SigOf(id),
+                }).Where(x => x.Email.Contains('@'))],
                 InHost = type == "none" ? "" : S("hostname"),
                 User = S("userName"),
                 InSec = SecOf(S("socketType")),
