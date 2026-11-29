@@ -237,5 +237,18 @@ static class ToolsCheck
         var target = Store.Message(Put(inbox, Mail("boss@acme-corp.com", "Report")))!;
         bool stays = qs.Apply([target]).GetAwaiter().GetResult();
         check(!stays && Store.Message(target.Id) is { Folder: var qf, Flags: var qfl } && qf == archive && qfl.HasFlag(MF.Seen) && qfl.HasFlag(MF.Flagged), "quick steps: read, star, move in one go");
+
+        // Address fields: "ends with @domain" and "is address" look at each address, not "Name <address>".
+        var named = new MimeKit.MimeMessage(); named.From.Add(new MimeKit.MailboxAddress("Sofia Radu", "sofia@harborcoffee.example"));
+        named.To.Add(new MimeKit.MailboxAddress("Ana", "ana@x.example")); named.To.Add(MimeKit.MailboxAddress.Parse("dan@y.example"));
+        check(Filters.Matches(new Cond { Field = Field.From, Op = Op.EndsWith, Value = "@harborcoffee.example" }, named, 0)
+           && Filters.Matches(new Cond { Field = Field.To, Op = Op.Is, Value = "dan@y.example" }, named, 0)
+           && !Filters.Matches(new Cond { Field = Field.From, Op = Op.IsNot, Value = "sofia@harborcoffee.example" }, named, 0)
+           && Filters.Matches(new Cond { Field = Field.From, Op = Op.StartsWith, Value = "Sofia" }, named, 0),
+              "filters: begins/ends with and is on an address field test each address, with a display name too");
+        var row = new Msg { FromName = "Sofia Radu", FromAddr = "sofia@harborcoffee.example", To = "Ana <ana@x.example>, dan@y.example" };
+        check(Filters.Matches(new Cond { Field = Field.From, Op = Op.EndsWith, Value = "@harborcoffee.example" }, row)
+           && Filters.Matches(new Cond { Field = Field.To, Op = Op.EndsWith, Value = "@x.example" }, row),
+              "colour rules: the same on list rows");
     }
 }

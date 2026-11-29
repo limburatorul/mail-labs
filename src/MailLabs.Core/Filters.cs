@@ -43,9 +43,32 @@ public static partial class Filters
     {
         if (c.Field == Field.HasAttachment) return m.Attachments.Any() == Yes(c.Op);
         if (c.Field == Field.Size) return SizeMatches(c, size);
-        if (c.Field == Field.From && c.Op == Op.Is && m.From.Mailboxes.Any(a => a.Address.Equals(c.Value.Trim(), ic))) return true;
-        return Compare(c.Op, Text(c.Field, m), c.Value);
+        return Addresses(c.Field, m) is { } a ? CompareAddresses(c.Op, Text(c.Field, m), a, c.Value) : Compare(c.Op, Text(c.Field, m), c.Value);
     }
+
+    static IEnumerable<string>? Addresses(Field f, MimeMessage m) => f switch
+    {
+        Field.From => m.From.Mailboxes.Select(a => a.Address),
+        Field.To => m.To.Mailboxes.Select(a => a.Address),
+        Field.Cc => m.Cc.Mailboxes.Select(a => a.Address),
+        Field.AnyRecipient => m.To.Mailboxes.Concat(m.Cc.Mailboxes).Select(a => a.Address),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Address fields read as "Name &lt;address&gt;, ...": "ends with @shop.com" or "is ana@x.com" means one of the addresses,
+    /// not that whole text, which ends in "&gt;". Contains and regex still see the names too.
+    /// </summary>
+    static bool CompareAddresses(Op op, string text, IEnumerable<string> addresses, string v) => op switch
+    {
+        Op.Is or Op.StartsWith or Op.EndsWith => Compare(op, text, v) || addresses.Any(a => Compare(op, a, v)),
+        Op.IsNot => Compare(op, text, v) && addresses.All(a => Compare(op, a, v)),
+        _ => Compare(op, text, v),
+    };
+
+    /// <summary>The addresses in a stored "Name &lt;a@x&gt;, b@y" list.</summary>
+    static IEnumerable<string> AddressesIn(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(p => p.LastIndexOf('<') is var i and >= 0 && p.EndsWith('>') ? p[(i + 1)..^1] : p);
 
     /// <summary>
     /// The same test on a list row, without the body (Body means the preview): colour rules run on every row the list
@@ -60,7 +83,6 @@ public static partial class Filters
             case Field.Flagged: return m.Flags.HasFlag(MF.Flagged) == Yes(c.Op);
             case Field.Size: return SizeMatches(c, m.Size);
             case Field.Tags when c.Op is Op.Is or Op.IsNot: return m.TagList.Contains(c.Value.Trim(), StringComparer.OrdinalIgnoreCase) == (c.Op == Op.Is);
-            case Field.From when c.Op == Op.Is && m.FromAddr.Equals(c.Value.Trim(), ic): return true;
         }
         var t = c.Field switch
         {
@@ -74,7 +96,12 @@ public static partial class Filters
             Field.Tags => m.Tags,
             _ => "",
         };
-        return Compare(c.Op, t, c.Value);
+        return c.Field switch
+        {
+            Field.From => CompareAddresses(c.Op, t, [m.FromAddr], c.Value),
+            Field.To or Field.Cc or Field.AnyRecipient => CompareAddresses(c.Op, t, AddressesIn(t), c.Value),
+            _ => Compare(c.Op, t, c.Value),
+        };
     }
 
     static bool SafeRegex(string text, string pattern)
