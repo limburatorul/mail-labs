@@ -53,6 +53,7 @@ public partial class ComposeWindow : Window
         if (to is not null) To.Text = to;
         Fill();
         changed = false;   // filling the fields above is not an edit
+        Closed += (_, _) => keep?.Stop();
         Loaded += async (_, _) =>
         {
             var pgp = ShowPgp(start: true);
@@ -137,7 +138,7 @@ public partial class ComposeWindow : Window
 
     async Task InitEditor()
     {
-        await WebEditor.Init(Editor, () => body);
+        await WebEditor.Init(Editor, () => body, EditorFailed);
         var w = Editor.CoreWebView2;
         w.NavigationCompleted += async (_, _) =>
         {
@@ -147,6 +148,21 @@ public partial class ComposeWindow : Window
         };
         w.DocumentTitleChanged += (_, _) => changed = true;
         w.Navigate(WebEditor.Page);
+        // What is written is remembered every few seconds: if WebView2 dies, the editor comes back with it.
+        keep ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(5), System.Windows.Threading.DispatcherPriority.Background,
+            async (_, _) => { if (await BodyHtml() is { Length: > 0 } now) body = now; }, Dispatcher);
+    }
+
+    System.Windows.Threading.DispatcherTimer? keep;
+
+    /// <summary>WebView2's process died: the editor is loaded again (made anew when the control itself is gone) with the text as last remembered, and says so.</summary>
+    async void EditorFailed(bool gone)
+    {
+        if (sent) return;
+        Status.Text = T("The editor stopped and was started again. The last few seconds of typing may be missing.");
+        changed = true;
+        if (gone) Editor = await WebEditor.Restart(Editor, fresh => { Editor = fresh; return InitEditor(); });
+        else Editor.CoreWebView2.Reload();
     }
 
     Identity? Identity => From.SelectedItem as Identity;

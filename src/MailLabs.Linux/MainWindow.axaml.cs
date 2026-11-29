@@ -493,6 +493,7 @@ public partial class MainWindow : Window
                 OpenLink(u.AbsoluteUri);
             };
             web.NewWindowRequested += (_, e) => { e.Handled = true; if (e.Request is { } u) OpenLink(u.AbsoluteUri); };
+            web.ProcessTerminated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(ShowPage);   // WebKit's process died: the message is shown again
             WebHost.Content = web;
             return web;
         }

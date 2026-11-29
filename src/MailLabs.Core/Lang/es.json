@@ -759,5 +759,6 @@
   "Signature for replies and forwards": "Firma para respuestas y reenvíos",
   "Signatures": "Firmas",
   "Signatures…": "Firmas…",
-  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Esa imagen ocupa {0}. Las imágenes de una firma pueden ocupar hasta {1}, ya que viajan con cada mensaje."
+  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Esa imagen ocupa {0}. Las imágenes de una firma pueden ocupar hasta {1}, ya que viajan con cada mensaje.",
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "El editor se detuvo y se volvió a iniciar. Puede que falten los últimos segundos de lo escrito."
 }

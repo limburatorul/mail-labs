@@ -397,6 +397,12 @@ public partial class MainWindow : Window
             OpenLink(e.Uri);
         };
         w.NewWindowRequested += (_, e) => { e.Handled = true; OpenLink(e.Uri); };
+        // WebView2's process died: the message is shown again, in a new control when this one is no longer valid.
+        WebEditor.OnFailure(Web, async gone =>
+        {
+            if (gone) Web = await WebEditor.Restart(Web, fresh => { Web = fresh; return InitWeb(); });
+            else Web.CoreWebView2.Reload();
+        });
         if (current is not null && currentMime is not null) Render(current, currentMime);
     }
 

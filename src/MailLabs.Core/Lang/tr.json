@@ -759,5 +759,6 @@
   "Signature for replies and forwards": "Yanıtlar ve iletmeler için imza",
   "Signatures": "İmzalar",
   "Signatures…": "İmzalar…",
-  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Bu resim {0} boyutunda. İmzadaki resimler her iletiyle birlikte gittiği için en çok {1} olabilir."
+  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Bu resim {0} boyutunda. İmzadaki resimler her iletiyle birlikte gittiği için en çok {1} olabilir.",
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Düzenleyici durdu ve yeniden başlatıldı. Son birkaç saniyede yazdıklarınız eksik olabilir."
 }

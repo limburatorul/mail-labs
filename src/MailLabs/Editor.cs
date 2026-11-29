@@ -16,9 +16,9 @@ static class WebEditor
     /// <summary>
     /// Makes a WebView2 the editor: the page (<see cref="Html.ComposePage"/> of <paramref name="body"/>, asked for on
     /// every load) can run nothing and go nowhere; the window drives it through ExecuteScriptAsync. The caller navigates
-    /// to <see cref="Page"/> when its own handlers are on.
+    /// to <see cref="Page"/> when its own handlers are on. <paramref name="failed"/>: see <see cref="OnFailure"/>.
     /// </summary>
-    public static async Task Init(WebView2 view, Func<string> body)
+    public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed)
     {
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView2"));
         await view.EnsureCoreWebView2Async(env);
@@ -34,13 +34,52 @@ static class WebEditor
                 "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'none'");
         w.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://mail.local/", StringComparison.Ordinal)) e.Cancel = true; };
         w.NewWindowRequested += (_, e) => e.Handled = true;
+        OnFailure(view, failed);
     }
 
     public const string Page = "https://mail.local/compose";
 
-    /// <summary>What the page holds now; <paramref name="fallback"/> while there is no page to ask (not loaded yet).</summary>
-    public static async Task<string> Read(WebView2 view, string fallback) =>
-        view.CoreWebView2 is { } w ? JsonSerializer.Deserialize<string>(await w.ExecuteScriptAsync("document.getElementById('ed').innerHTML")) ?? fallback : fallback;
+    /// <summary>
+    /// WebView2 runs in processes of its own, and they can die (a crash, the Edge runtime updating itself, low memory).
+    /// When the browser process goes, the control is no longer valid and any use of it throws ("The WebView control is
+    /// no longer valid"): it has to be replaced (<see cref="Restart"/>). When only the page's process goes, loading the
+    /// page again is enough. The others restart by themselves. <paramref name="failed"/> is told which: true for gone.
+    /// Also used by the reader, which is the same control showing mail.
+    /// </summary>
+    public static void OnFailure(WebView2 view, Action<bool> failed) => view.CoreWebView2.ProcessFailed += (_, e) =>
+    {
+        if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited)
+            view.Dispatcher.BeginInvoke(() => failed(e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited));
+    };
+
+    /// <summary>
+    /// A new WebView2 in the place of one whose browser process died (each sits alone in a Border), started by
+    /// <paramref name="start"/>. The dead process may still be letting go of the data folder, so a start that fails is
+    /// tried again a few times, each with a fresh control; then it is given up, with the control left empty.
+    /// </summary>
+    public static async Task<WebView2> Restart(WebView2 old, Func<WebView2, Task> start)
+    {
+        for (int i = 0; ; i++)
+        {
+            var fresh = new WebView2 { DefaultBackgroundColor = old.DefaultBackgroundColor };
+            if (old.Parent is Decorator d) d.Child = fresh;
+            old.Dispose();
+            try { await start(fresh); return fresh; }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+            {
+                if (i == 5) return fresh;
+                old = fresh;
+                await Task.Delay(500);
+            }
+        }
+    }
+
+    /// <summary>What the page holds now; <paramref name="fallback"/> while there is no page to ask (not loaded yet, or its process just died).</summary>
+    public static async Task<string> Read(WebView2 view, string fallback)
+    {
+        try { return view.CoreWebView2 is { } w ? JsonSerializer.Deserialize<string>(await w.ExecuteScriptAsync("document.getElementById('ed').innerHTML")) ?? fallback : fallback; }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { return fallback; }
+    }
 
     /// <summary>
     /// The script for a toolbar button (its Tag): an execCommand, a link asked for, a picture picked. Null when there is

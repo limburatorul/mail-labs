@@ -759,5 +759,6 @@
   "Signature for replies and forwards": "Подпись для ответов и пересылки",
   "Signatures": "Подписи",
   "Signatures…": "Подписи…",
-  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Размер этого изображения {0}. Изображения в подписи могут быть до {1}, так как они отправляются с каждым сообщением."
+  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "Размер этого изображения {0}. Изображения в подписи могут быть до {1}, так как они отправляются с каждым сообщением.",
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "Редактор остановился и был запущен снова. Текст, набранный за последние секунды, мог не сохраниться."
 }

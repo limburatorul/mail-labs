@@ -759,5 +759,6 @@
   "Signature for replies and forwards": "回复和转发的签名",
   "Signatures": "签名",
   "Signatures…": "签名…",
-  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "这张图片为 {0}。签名中的图片会随每封邮件发送，因此最大为 {1}。"
+  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "这张图片为 {0}。签名中的图片会随每封邮件发送，因此最大为 {1}。",
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "编辑器已停止并重新启动。最后几秒输入的内容可能丢失。"
 }

@@ -72,6 +72,18 @@ public partial class ComposeWindow : Window
             else To.Focus();
         };
         Opened += (_, _) => WebEditor.Show(Editor, body);
+        // What is written is remembered every few seconds: if WebKit's process dies, the editor comes back with it, and says so.
+        var keep = new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(5), Avalonia.Threading.DispatcherPriority.Background,
+            async (_, _) => { if (await BodyHtml() is { Length: > 0 } now) body = now; });
+        keep.Start();
+        Closed += (_, _) => keep.Stop();
+        Editor.ProcessTerminated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (sent) return;
+            WebEditor.Show(Editor, body);
+            changed = true;
+            Status.Text = T("The editor stopped and was started again. The last few seconds of typing may be missing.");
+        });
     }
 
     /// <summary>An answer or a forward (a draft of one too): it takes the address's signature for those, not the one for new messages.</summary>

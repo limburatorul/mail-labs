@@ -32,6 +32,7 @@ public partial class SettingsWindow
         // The web view exists once the window is open and its pane is on screen: asked to load before that, it shows nothing.
         Opened += (_, _) => LoadSignature();
         SignatureEditor.AdapterCreated += (_, _) => LoadSignature();
+        SignatureEditor.ProcessTerminated += (_, _) => Dispatcher.UIThread.Post(LoadSignature);   // WebKit's process died: shown again as last kept
         Closing += async (_, e) =>
         {
             // The signature in the editor is asked of its page first, which takes a moment: the window closes right after.

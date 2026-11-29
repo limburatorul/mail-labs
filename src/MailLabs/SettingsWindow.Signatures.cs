@@ -40,7 +40,18 @@ public partial class SettingsWindow
     {
         if (editorStarted) return;   // the tab shows it again each time it is opened
         editorStarted = true;
-        await WebEditor.Init(SignatureEditor, () => signature?.Html ?? "");
+        await StartSignatureEditor();
+    }
+
+    async Task StartSignatureEditor()
+    {
+        await WebEditor.Init(SignatureEditor, () => signature?.Html ?? "", async gone =>
+        {
+            // WebView2's process died: the signature is shown again as last kept (the control made anew when it is gone).
+            signatureReady = false;
+            if (gone) SignatureEditor = await WebEditor.Restart(SignatureEditor, fresh => { SignatureEditor = fresh; return StartSignatureEditor(); });
+            else LoadSignature();
+        });
         SignatureEditor.CoreWebView2.NavigationCompleted += (_, _) => signatureReady = true;
         LoadSignature();
     }

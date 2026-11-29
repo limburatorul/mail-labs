@@ -759,5 +759,6 @@
   "Signature for replies and forwards": "返信と転送の署名",
   "Signatures": "署名",
   "Signatures…": "署名…",
-  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "この画像は {0} です。署名の画像はすべてのメッセージと一緒に送信されるため、{1} までです。"
+  "That picture is {0}. A signature's pictures can be up to {1}, as they go with every message.": "この画像は {0} です。署名の画像はすべてのメッセージと一緒に送信されるため、{1} までです。",
+  "The editor stopped and was started again. The last few seconds of typing may be missing.": "エディターが停止したため、再起動しました。直前の数秒間の入力が失われている可能性があります。"
 }
