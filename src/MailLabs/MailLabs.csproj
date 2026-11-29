@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <!-- Only for the notification-area icon and its new-mail notifications; part of Windows Desktop, nothing to install. -->
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>0.14.2</Version>
+    <Version>0.14.3</Version>
     <ApplicationIcon>../../assets/maillabs.ico</ApplicationIcon>
     <AssemblyTitle>Mail Labs</AssemblyTitle>
     <Product>Mail Labs</Product>

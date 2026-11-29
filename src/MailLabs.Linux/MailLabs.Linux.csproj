@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>MailLabs</RootNamespace>
     <AssemblyName>mail-labs</AssemblyName>
-    <Version>0.14.2</Version>
+    <Version>0.14.3</Version>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
