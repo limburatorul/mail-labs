@@ -93,6 +93,7 @@ public sealed partial class Settings
         var tmp = File_ + ".tmp";   // write then swap: a crash mid-save never leaves half a settings file
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, File_, overwrite: true);
+        Family.WriteInfo(this);   // the names the sister apps offer in their pickers (Family.cs)
     }
 }
 
@@ -199,7 +200,8 @@ public sealed class QuickText
 /// <summary>Tags, Unread and Flagged are for colour rules (Tools.cs), which look at list rows; new mail has none of them yet.</summary>
 public enum Field { From, To, Cc, AnyRecipient, Subject, Body, AnyText, HasAttachment, Size, Tags, Unread, Flagged }
 public enum Op { Contains, NotContains, Is, IsNot, StartsWith, EndsWith, Regex, GreaterThan, LessThan }
-public enum Act { Move, Copy, MarkRead, Flag, Tag, Delete, Spam, NotSpam, Stop }
+/// <summary>Settings keep these by name; anything that kept the number relies on the order: new values go at the END.</summary>
+public enum Act { Move, Copy, MarkRead, Flag, Tag, Delete, Spam, NotSpam, Stop, CronJob }
 
 public sealed class Cond
 {
@@ -211,7 +213,7 @@ public sealed class Cond
 public sealed class RuleAction
 {
     public Act Kind { get; set; } = Act.Move;
-    /// <summary>Folder (as "accountId|path"), tag name, or empty.</summary>
+    /// <summary>Folder (as "accountId|path"), tag name, a Cron Labs job (name or id), or empty.</summary>
     public string Value { get; set; } = "";
 }
 

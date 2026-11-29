@@ -58,7 +58,7 @@ public partial class MainWindow : Window
         InitUpdates();
         InitExtras();
         InitTools();
-        if (s.Accounts.Count == 0) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);
+        if (s.Accounts.Count == 0) Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);   // at its first showing: started with --tray there is no window yet
     }
 
     void FirstRun()

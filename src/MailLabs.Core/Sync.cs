@@ -35,6 +35,8 @@ public static class Mailer
     {
         S = s;
         foreach (var a in s.Accounts) Restart(a);
+        // A restored backup whose passwords couldn't be taken in (Automation.ImportPortableAtStart): said where "Password needed" will be.
+        if (Automation.StartProblem is { } problem && s.Accounts.FirstOrDefault() is { } first) Report(first, problem, true);
     }
 
     public static void Restart(Account a)
@@ -53,6 +55,24 @@ public static class Mailer
     }
 
     public static void SyncNow() { foreach (var s in syncs.Values) s.Kick(full: true); }
+
+    /// <summary>Before the process ends: every connection is told to stop.</summary>
+    public static void StopAll() { foreach (var id in syncs.Keys.ToList()) Stop(id); }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> arrivals = new();
+
+    /// <summary>
+    /// Checks the accounts now (one, or all that have a server) and waits for it: how many new messages came, and
+    /// what went wrong, per account that couldn't be checked.
+    /// </summary>
+    public static async Task<(int New, int Accounts, List<string> Problems)> Check(string? accountId, CancellationToken ct)
+    {
+        var which = syncs.Values.Where(s => accountId is null || s.Account.Id == accountId).ToList();
+        int before = which.Sum(s => arrivals.GetValueOrDefault(s.Account.Id));
+        var results = await Task.WhenAll(which.Select(s => s.Check())).WaitAsync(ct);
+        var problems = which.Zip(results).Where(x => x.Second is not null).Select(x => $"{x.First.Account.Title}: {x.Second}").ToList();
+        return (which.Sum(s => arrivals.GetValueOrDefault(s.Account.Id)) - before, which.Count, problems);
+    }
 
     public static Account? AccountOf(long folderId) => Store.Folder(folderId) is { } f ? S.Accounts.FirstOrDefault(a => a.Id == f.Account) : null;
 
@@ -257,8 +277,9 @@ public static class Mailer
     // ---------- what happens to new mail ----------
 
     /// <summary>Spam filter, then the user's filters. Returns true when the message stayed where it arrived.</summary>
-    internal static bool Process(Account a, Msg msg, MimeMessage mime)
+    internal static bool Process(Account a, Msg msg, MimeMessage mime, bool feed = true)
     {
+        arrivals.AddOrUpdate(a.Id, 1, (_, n) => n + 1);
         if (MailTools.Blocked(a, msg)) return false;   // blocked senders go to Trash or Spam (Tools.cs)
         if (S.SpamFilter && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
         {
@@ -266,8 +287,12 @@ public static class Mailer
             return false;
         }
         Pgp.Shared.Collect(mime);   // Autocrypt: the sender's key from its header (Pgp.cs)
-        var acts = Filters.Plan(S.Rules, a.Id, mime, msg.Size);
-        return Apply(a, [msg], acts) && MailTools.Arrived(a, msg, mime);   // muted conversations, the Screener: no notification (Tools.cs)
+        var matched = new List<string>();
+        var acts = Filters.Plan(S.Rules, a.Id, mime, msg.Size, matched);
+        bool stays = Apply(a, [msg], acts);
+        bool shown = !stays || MailTools.Arrived(a, msg, mime);   // muted conversations, the Screener: no notification (Tools.cs)
+        if (shown && feed) Family.NewMail(a, msg, matched);       // what Cron Labs' "new mail" trigger reads (Family.cs)
+        return stays && shown;
     }
 
     public static bool Apply(Account a, IReadOnlyList<Msg> msgs, List<RuleAction> acts)
@@ -289,6 +314,7 @@ public static class Mailer
             }
             if (!stays) break;
         }
+        Family.StartJobs(a, msgs, acts);   // "Start a Cron Labs job": after the rest, so it is told where the message ended up
         return stays;
     }
 
@@ -398,7 +424,25 @@ public sealed class AccountSync(Account account)
     string delimiter = "/";
 
     public void Start() => _ = Task.Run(Loop);
-    public void Stop() { cts.Cancel(); wake.Release(); }
+    public void Stop() { cts.Cancel(); wake.Release(); CheckFailed("stopped"); }
+
+    // "Check now and tell me when it's done" (the command line's check): asked before a full sync starts, answered when
+    // that sync ends, with null or what went wrong.
+    readonly List<TaskCompletionSource<string?>> waiters = [];
+    List<TaskCompletionSource<string?>> checking = [];
+
+    public Task<string?> Check()
+    {
+        var t = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (waiters) waiters.Add(t);
+        if (cts.IsCancellationRequested) CheckFailed("stopped");
+        Kick(full: true);
+        return t.Task;
+    }
+
+    List<TaskCompletionSource<string?>> Waiting() { lock (waiters) { var w = waiters.ToList(); waiters.Clear(); return w; } }
+    static void Checked(List<TaskCompletionSource<string?>> who, string? problem) { foreach (var t in who) t.TrySetResult(problem); }
+    void CheckFailed(string problem) { Checked(checking, problem); Checked(Waiting(), problem); }
 
     public void Enqueue(Func<ImapClient, CancellationToken, Task> job, Action<Exception>? onFail = null)
     {
@@ -421,8 +465,8 @@ public sealed class AccountSync(Account account)
         {
             try
             {
-                if (Account.Password is null) { Mailer.Report(Account, T("Password needed"), true); await wake.WaitAsync(ct); continue; }
-                if (Account.Kind == "pop3") { await PopOnce(ct); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
+                if (Account.Password is null) { Mailer.Report(Account, T("Password needed"), true); CheckFailed("Password needed"); await wake.WaitAsync(ct); continue; }
+                if (Account.Kind == "pop3") { checking = Waiting(); await PopOnce(ct); Checked(checking, null); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
                 using var c = await Connect(ct);
                 backoff = TimeSpan.FromSeconds(5);
                 using var idle = new CancellationTokenSource();
@@ -436,7 +480,9 @@ public sealed class AccountSync(Account account)
                         if (fullDue)
                         {
                             fullDue = false;
+                            checking = Waiting();
                             await SyncAll(c, ct);
+                            Checked(checking, null);
                             idler ??= c.Capabilities.Contains(ImapCapability.Idle) ? Task.Run(() => Idle(linked.Token)) : null;
                             continue;
                         }
@@ -456,11 +502,13 @@ public sealed class AccountSync(Account account)
             catch (AuthenticationException)
             {
                 Mailer.Report(Account, T("Wrong password"), true);
+                CheckFailed("Wrong password");
                 await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
             }
             catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException or TimeoutException or OperationCanceledException or ServiceNotConnectedException)
             {
                 Mailer.Report(Account, T("Can't reach the server, trying again"), true);
+                CheckFailed("Can't reach the server: " + e.Message);
                 try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
                 backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
                 fullDue = true;
@@ -736,6 +784,7 @@ public sealed class AccountSync(Account account)
         await p.AuthenticateAsync(Account.User, Account.Password!, ct);
         var inbox = Store.FolderByRole(Account.Id, "inbox")!;
         var seen = Store.PopSeen(Account.Id);
+        bool firstTime = seen.Count == 0;   // the mailbox as it was when the account was added isn't "new mail" for the other apps
         var uidls = p.Capabilities.Contains(Pop3Capability.UIDL) ? await p.GetMessageUidsAsync(ct) : null;
         var notify = new List<(string, string)>();
         for (int i = p.Count - 1; i >= 0; i--)
@@ -748,7 +797,7 @@ public sealed class AccountSync(Account account)
             if (uidl is not null) Store.AddPopSeen(Account.Id, uidl);
             if (!Account.LeaveOnServer || uidl is null) await p.DeleteMessageAsync(i, ct);   // without UIDL the only way not to download it twice
             Store.Touch(inbox.Id); Store.Touch(0);
-            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime)) notify.Add((msg.Sender, msg.ShownSubject));
+            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime, feed: !firstTime)) notify.Add((msg.Sender, msg.ShownSubject));
         }
         await p.DisconnectAsync(true, ct);
         Mailer.Announce(Account, notify);

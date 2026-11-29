@@ -67,7 +67,7 @@ public static partial class Filters
     };
 
     /// <summary>The addresses in a stored "Name &lt;a@x&gt;, b@y" list.</summary>
-    static IEnumerable<string> AddressesIn(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    internal static IEnumerable<string> AddressesIn(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(p => p.LastIndexOf('<') is var i and >= 0 && p.EndsWith('>') ? p[(i + 1)..^1] : p);
 
     /// <summary>
@@ -114,12 +114,13 @@ public static partial class Filters
         r.Conds.Count == 0 || (r.MatchAll ? r.Conds.All(c => Matches(c, m, size)) : r.Conds.Any(c => Matches(c, m, size)));
 
     /// <summary>The actions to take for a message: every enabled matching rule in order, until one says Stop.</summary>
-    public static List<RuleAction> Plan(IEnumerable<Rule> rules, string accountId, MimeMessage m, long size)
+    public static List<RuleAction> Plan(IEnumerable<Rule> rules, string accountId, MimeMessage m, long size, List<string>? matched = null)
     {
         var acts = new List<RuleAction>();
         foreach (var r in rules)
         {
             if (!r.Enabled || (r.AccountId is { } a && a != accountId) || !Matches(r, m, size)) continue;
+            matched?.Add(r.Name);
             acts.AddRange(r.Actions.Where(x => x.Kind != Act.Stop));
             if (r.Actions.Any(x => x.Kind == Act.Stop)) break;
         }

@@ -220,7 +220,7 @@ public sealed class QuickStep
     /// <summary>
     /// Runs the actions in order on each account's messages, the way filters do (Mailer.Apply: the list changes at once,
     /// the server follows). Spam / Not spam train the filter and move, like the toolbar's buttons; Move, Delete and Spam
-    /// end the chain. Returns false when the messages left their folder, so the window takes them off the list.
+    /// end the chain; Cron Labs jobs start after the rest. Returns false when the messages left their folder, so the window takes them off the list.
     /// </summary>
     public async Task<bool> Apply(IReadOnlyList<Msg> msgs)
     {
@@ -229,12 +229,13 @@ public sealed class QuickStep
         {
             if (g.Key is not { } a) continue;
             var list = g.ToList();
-            foreach (var act in Actions)
+            var acts = Actions.TakeWhile(x => x.Kind != Act.Stop).ToList();
+            foreach (var act in acts.Where(x => x.Kind != Act.CronJob))
             {
-                if (act.Kind == Act.Stop) break;
                 if (act.Kind is Act.Spam or Act.NotSpam) { await Mailer.MarkSpam(list, act.Kind == Act.Spam); stays = false; break; }
                 if (!Mailer.Apply(a, list, [act])) { stays = false; break; }
             }
+            Family.StartJobs(a, list, acts);   // "Start a Cron Labs job", wherever it stands in the chain
         }
         return stays;
     }

@@ -11,6 +11,8 @@ public static class Secrets
     public static Func<string, string, string, string?> Save = (_, _, _) => null;
     /// <summary>(account id, what settings.json kept) → the password, or null when it can't be had (another user, no keyring).</summary>
     public static Func<string, string, string?> Load = (_, _) => null;
+    /// <summary>account id → its password will still be there after a restart. Linux: false when the keyring didn't take it (it then lasts for the session only).</summary>
+    public static Func<string, bool> Durable = _ => true;
     /// <summary>Windows only: decrypts a DPAPI blob another app (Outlook) saved for this user.</summary>
     public static Func<byte[], byte[]?> Dpapi = _ => null;
 }

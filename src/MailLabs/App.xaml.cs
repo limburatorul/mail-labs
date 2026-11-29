@@ -10,7 +10,8 @@ namespace MailLabs;
 /// </summary>
 public partial class App : Application
 {
-    const string MutexName = @"Local\MailLabs.Single", ShowEvent = @"Local\MailLabs.Show";
+    // Per data folder when MAILLABS_DATA is set, so a test run never meets the installed Mail Labs (Automation.Suffix).
+    static readonly string MutexName = Automation.MutexName, ShowEvent = Automation.ShowName;
     Mutex? mutex;
     EventWaitHandle? show;
     RegisteredWaitHandle? showWait;
@@ -18,18 +19,6 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
-        mutex = new Mutex(true, MutexName, out bool first);
-        if (!first && e.Args.Contains("--restart"))   // started by the copy that is quitting (a new language): wait for it
-            try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
-            catch (AbandonedMutexException) { first = true; }
-        if (!first)
-        {
-            if (mailto is not null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "mailto.txt"), mailto);
-            if (EventWaitHandle.TryOpenExisting(ShowEvent, out var h)) using (h) h.Set();
-            Shutdown();
-            return;
-        }
         // Passwords are encrypted for this Windows user (DPAPI): another user, or a copy of the file elsewhere, can't read them.
         Secrets.Save = (_, _, password) => Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password), null, DataProtectionScope.CurrentUser));
         Secrets.Load = (_, secret) =>
@@ -42,8 +31,34 @@ public partial class App : Application
             try { return ProtectedData.Unprotect(blob, null, DataProtectionScope.CurrentUser); }
             catch (CryptographicException) { return null; }
         };
+        // The command line (Automation.cs): no window, an answer on stdout/stderr and an exit code. This is a windowed
+        // program, so it has no console of its own: output redirected by the caller (Cron Labs, a script) arrives as it
+        // is; started from cmd or PowerShell without redirection, it borrows that console.
+        if (e.Args is ["--do", ..] or ["--version"])
+        {
+            if (GetStdHandle(-11) is 0 or -1 || GetStdHandle(-12) is 0 or -1) AttachConsole(-1);
+            int code = 0;
+            if (e.Args[0] == "--version") Automation.Print(Automation.Version, error: false);
+            else code = Automation.Cli(e.Args[1..]);
+            Environment.Exit(code);
+        }
+        bool tray = e.Args.Contains("--tray");   // in the notification area, without showing the window
+        var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
+        mutex = new Mutex(true, MutexName, out bool first);
+        if (!first && e.Args.Contains("--restart"))   // started by the copy that is quitting (a new language): wait for it
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+            catch (AbandonedMutexException) { first = true; }
+        if (!first)
+        {
+            if (mailto is not null) System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "mailto.txt"), mailto);
+            if ((!tray || mailto is not null) && EventWaitHandle.TryOpenExisting(ShowEvent, out var h)) using (h) h.Set();
+            Shutdown();
+            return;
+        }
         Store.Init();
         var settings = Settings.Load();
+        Automation.ImportPortableAtStart(settings);   // the passwords a restored backup brought, before anything connects
+        Family.Start(settings);                       // the card and the names the other Protagonist Labs apps read
         Strings.Use(settings.Language);   // before any window: they read their words once
         // The text's language, or Chinese is drawn with Japanese glyph shapes on a Windows that isn't Chinese.
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
@@ -61,15 +76,20 @@ public partial class App : Application
         // Asked by the reader (opening encrypted mail) and by the outbox (signing): always on this thread, over whatever window is in front.
         Pgp.Shared.AskPassphrase = (key, wrong) => Dispatcher.InvokeAsync(() =>
             Dialogs.Passphrase(Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? (window.IsVisible ? window : null), key, wrong)).Task;
-        window.Show();
+        if (!tray || mailto is not null) window.Show();
         Mailer.Start(settings);
         DavSync.Start(settings);
+        Automation.Quit = () => Dispatcher.BeginInvoke(window.Exit);
+        Automation.Serve();
         if (mailto is not null) window.OpenMailto(mailto);
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool AttachConsole(int processId);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern nint GetStdHandle(int which);
+
     protected override void OnExit(ExitEventArgs e)
     {
-        DavSync.Stop();
+        Automation.Shutdown();   // connections stop, mail.db-wal is merged: the data folder is plain files again
         showWait?.Unregister(null);
         show?.Dispose();
         mutex?.Dispose();

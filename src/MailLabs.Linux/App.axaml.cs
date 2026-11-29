@@ -12,6 +12,8 @@ public partial class App : Application
 {
     public static Settings S { get; set; } = new();
     public static string? Mailto { get; set; }
+    /// <summary>Started with --tray: no window until asked for.</summary>
+    public static bool Hidden { get; set; }
     TrayIcon? tray;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -24,13 +26,18 @@ public partial class App : Application
             var window = new MainWindow(S);
             desktop.MainWindow = window;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            window.Show();
+            // --tray: only the notification-area icon. A desktop without one (GNOME) gets the window minimised, or
+            // there would be no way to reach the app.
+            if (Hidden && Mailto is null && !Desktop.HasTray) window.WindowState = WindowState.Minimized;
+            if (!Hidden || Mailto is not null || !Desktop.HasTray) window.Show();
             // Asked by the reader (UI thread) and the outbox timer (UI thread too): the dialog's owner is always the main window.
             Pgp.Shared.AskPassphrase = (key, wrong) => Avalonia.Threading.Dispatcher.UIThread.CheckAccess()
                 ? AskPassphrase(window, key, wrong)
                 : Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => AskPassphrase(window, key, wrong));
             Mailer.Start(S);
             DavSync.Start(S);
+            Automation.Quit = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { window.Quitting = true; S.Save(); desktop.Shutdown(); });
+            Automation.Serve();
             desktop.Exit += (_, _) => DavSync.Stop();
             if (Mailto is not null) window.OpenMailto(Mailto);
             SetupTray(window, desktop);        }

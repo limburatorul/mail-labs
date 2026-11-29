@@ -55,8 +55,7 @@ public static class Outbox
                     await Mailer.Send(acc, mime);
                     if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
                 }
-                catch (Exception e) when (e is IOException or ProtocolException or CommandException or MailKit.Security.AuthenticationException
-                                              or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or ServiceNotConnectedException or PgpSendException)
+                catch (Exception e) when (SendFailure(e))
                 {
                     var again = Store.Enqueue(o.Account, o.Raw, DateTime.Now.AddMinutes(2), o.Original, o.OriginalFlag);
                     Store.Retry(again, e.Message, DateTime.Now.AddMinutes(2));
@@ -66,6 +65,19 @@ public static class Outbox
             }
         }
         finally { busy = false; }
+    }
+
+    static bool SendFailure(Exception e) => e is IOException or ProtocolException or CommandException or MailKit.Security.AuthenticationException
+        or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or ServiceNotConnectedException or PgpSendException;
+
+    /// <summary>
+    /// For the command line (Automation.cs): sends now, without the queue, and says why it couldn't (null: sent). Nothing
+    /// is kept for a retry: the caller was told it failed, a later surprise delivery would be a second message.
+    /// </summary>
+    public static async Task<string?> SendNow(Account a, MimeMessage m, CancellationToken ct = default)
+    {
+        try { await Mailer.Send(a, m, ct); return null; }
+        catch (Exception e) when (SendFailure(e)) { return e.Message; }
     }
 
     // ---------- unsubscribe ----------

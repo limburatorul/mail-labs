@@ -37,16 +37,23 @@ static class LinuxSecrets
         {
             lock (gate) if (cache.TryGetValue(id, out var known)) return known;
             if (secret != Token) return null;
-            string? found = null;
-            Call((s, a) =>
-            {
-                var p = secret_password_lookupv_sync(s, a, IntPtr.Zero, out var e);
-                if (p != IntPtr.Zero) { found = Marshal.PtrToStringUTF8(p); secret_password_free(p); }
-                return e;
-            }, id);
+            var found = Lookup(id);
             if (found is not null) lock (gate) cache[id] = found;
             return found;
         };
+        Secrets.Durable = id => Lookup(id) is not null;   // really in the keyring, not only remembered for this run
+    }
+
+    static string? Lookup(string id)
+    {
+        string? found = null;
+        Call((s, a) =>
+        {
+            var p = secret_password_lookupv_sync(s, a, IntPtr.Zero, out var e);
+            if (p != IntPtr.Zero) { found = Marshal.PtrToStringUTF8(p); secret_password_free(p); }
+            return e;
+        }, id);
+        return found;
     }
 
     public static void Forget(string id)

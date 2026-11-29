@@ -334,6 +334,9 @@ public sealed partial class Pgp
 
     // ---------- passphrases ----------
 
+    /// <summary>Set by the command line's send: a passphrase that isn't known yet is not asked for, the message just isn't sent.</summary>
+    public static readonly AsyncLocal<bool> Unattended = new();
+
     enum Unlocked { Yes, Wrong, Cancelled }
 
     async Task<Unlocked> Unlock(PgpSecretKey key, PgpSecretKeyRing ring)
@@ -344,7 +347,7 @@ public sealed partial class Pgp
         var who = $"{UserIds(master).FirstOrDefault()} ({Fingerprint(master)[^16..]})";
         for (int i = 0; i < 3; i++)
         {
-            if (AskPassphrase is null || await AskPassphrase(who, i > 0) is not { } pass) return i == 0 ? Unlocked.Cancelled : Unlocked.Wrong;
+            if (Unattended.Value || AskPassphrase is null || await AskPassphrase(who, i > 0) is not { } pass) return i == 0 ? Unlocked.Cancelled : Unlocked.Wrong;
             if (await Task.Run(() => Works(key, pass))) { Remember(ring, pass); return Unlocked.Yes; }
         }
         return Unlocked.Wrong;

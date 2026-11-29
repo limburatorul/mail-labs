@@ -73,6 +73,9 @@ public static class AttachmentIndex
         or "application/pkcs7-signature" or "application/x-pkcs7-signature";
 
     /// <summary>Files the sender attached, as the list's paperclip means it.</summary>
+    /// <summary>The files the reader lists under a message (and Save all writes): none while it is encrypted, never the signature parts.</summary>
+    public static IEnumerable<MimeEntity> Files(MimeMessage m) => Encrypted(m) ? [] : m.Attachments.Where(a => !CryptoPart(a));
+
     public static bool HasFiles(MimeMessage m) => !Encrypted(m) && m.Attachments.Any(a => !CryptoPart(a));
 
     /// <summary>The part an AttachmentRow points at, in the loaded message.</summary>

@@ -138,6 +138,18 @@ public static partial class Store
         return c;
     }
 
+    /// <summary>
+    /// At exit, once nothing else uses the cache: the write-ahead log goes into mail.db and its files go away, so the
+    /// data folder can be copied as plain files (a backup).
+    /// </summary>
+    public static void Close()
+    {
+        if (cs.Length == 0) return;
+        try { using var c = Open(); Exec(c, "PRAGMA wal_checkpoint(TRUNCATE);"); }
+        catch (SqliteException) { }   // a sync thread still writing: closing the last connection below checkpoints too
+        SqliteConnection.ClearAllPools();
+    }
+
     public static int Exec(SqliteConnection c, string sql, params object?[] args)
     {
         using var cmd = Cmd(c, sql, args);
