@@ -58,7 +58,7 @@ static class AppTheme
             A("Text0", "#1D1D1F"); A("Text1", "#BD000000"); A("Text2", "#99000000"); A("Hairline", "#1A000000"); A("Muted", "#5C000000");
             A("RowHover", "#0D000000"); A("Well", "#0F000000"); A("Capsule", "#C7FFFFFF"); A("CapsuleHover", "#F2FFFFFF");
             A("HoverFill", "#17000000"); A("PressFill", "#26000000"); A("PillHover", "#FFFFFFFF"); A("HoverRing", "#29000000");
-            A("GlassStrong", "#FBF6F7FA"); A("ShadowRing", "#0D000000");
+            A("GlassStrong", "#FFF6F7FA"); A("ShadowRing", "#0D000000");
             A("Danger", "#D70015"); A("DangerTint", "#1AD70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00"); A("AmberTint", "#14E08A00");
         }
         // Fluent's own controls (text boxes, check boxes, combo boxes, selection) follow the accent too.

@@ -73,7 +73,7 @@
             <SolidColorBrush x:Key="AmberTint" Color="#1FE0A000" />
             <SolidColorBrush x:Key="Muted" Color="#5C000000" />
             <SolidColorBrush x:Key="Glass" Color="#B3FFFFFF" />
-            <SolidColorBrush x:Key="GlassStrong" Color="#FBF6F7FA" />
+            <SolidColorBrush x:Key="GlassStrong" Color="#FFF6F7FA" />
             <SolidColorBrush x:Key="Capsule" Color="#C7FFFFFF" />
             <SolidColorBrush x:Key="CapsuleHover" Color="#F2FFFFFF" />
             <SolidColorBrush x:Key="RowHover" Color="#0D000000" />
