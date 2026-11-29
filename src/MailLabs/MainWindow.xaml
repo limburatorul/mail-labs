@@ -947,9 +947,9 @@
                             <ItemsControl x:Name="TaskList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type core:TaskItem}">
-                                        <Border x:Name="Row" CornerRadius="10" Padding="10,8" Margin="0,0,0,2" Background="Transparent">
+                                        <Border x:Name="Row" CornerRadius="10" Padding="10,6" Margin="0,0,0,2" Background="Transparent">
                                             <DockPanel>
-                                                <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" MinWidth="0" Margin="0,0,8,0" Click="TaskDone_Click" />
+                                                <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" MinWidth="0" MinHeight="0" Padding="0" Margin="0,0,8,0" Click="TaskDone_Click" />
                                                 <Border x:Name="DueChip" DockPanel.Dock="Right" CornerRadius="8" Background="{DynamicResource Well}" Padding="8,2" VerticalAlignment="Center">
                                                     <TextBlock x:Name="DueText" Text="{Binding DueText}" FontSize="12" Foreground="{DynamicResource Text1}" />
                                                 </Border>
