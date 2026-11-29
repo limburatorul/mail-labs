@@ -68,6 +68,9 @@ public static class Strings
         if (CodeFor(CultureInfo.CurrentCulture) != Code) CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
     }
 
+    /// <summary>"Sat 28 Nov, 5:30 PM": the day, then the clock as the culture writes it. (A "t" inside a longer format is only the first letter of AM/PM.)</summary>
+    public static string DayAndTime(DateTime d, string day = "ddd d MMM") => d.ToString(day, CultureInfo.CurrentCulture) + ", " + d.ToString("t", CultureInfo.CurrentCulture);
+
     public static string T(string english) => words.TryGetValue(english, out string? word) ? word : english;
 
     /// <summary>A sentence with values in it: the translation keeps the <c>{0}</c> places of the English.</summary>

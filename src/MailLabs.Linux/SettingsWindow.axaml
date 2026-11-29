@@ -9,12 +9,14 @@
     <Style Selector="ComboBox"><Setter Property="Margin" Value="0,0,0,10" /><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
     <!-- Settings lists are denser than the message list. -->
     <Style Selector="ListBox.rows > ListBoxItem"><Setter Property="Padding" Value="12,5" /></Style>
+    <!-- Nine tabs in one row: narrower ones, so German and French fit the window too. -->
+    <Style Selector="RadioButton.segment[GroupName=Tabs]"><Setter Property="Padding" Value="10,6" /></Style>
     <Style Selector="Button.fmt"><Setter Property="Width" Value="30" /><Setter Property="Height" Value="30" /><Setter Property="FontSize" Value="15" /></Style>
   </Window.Styles>
   <Border Classes="card" Margin="12" Padding="14">
     <DockPanel>
       <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,12">
-        <StackPanel Orientation="Horizontal">
+        <WrapPanel>   <!-- a language too long for one row (Russian) takes a second one instead of losing its last tab -->
           <RadioButton x:Name="TabAccounts" Classes="segment" GroupName="Tabs" Content="{local:T 'Accounts'}" IsChecked="True" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabDav" Classes="segment" GroupName="Tabs" Content="{local:T 'Calendar &amp; Contacts'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabFilters" Classes="segment" GroupName="Tabs" Content="{local:T 'Filters'}" IsCheckedChanged="Tab_Changed" />
@@ -24,17 +26,17 @@
           <RadioButton x:Name="TabGeneral" Classes="segment" GroupName="Tabs" Content="{local:T 'General'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabQuick" Classes="segment" GroupName="Tabs" Content="{local:T 'Templates'}" IsCheckedChanged="Tab_Changed" />
           <RadioButton x:Name="TabLook" Classes="segment" GroupName="Tabs" Content="{local:T 'Appearance'}" IsCheckedChanged="Tab_Changed" />
-        </StackPanel>
+        </WrapPanel>
       </Border>
 
       <Panel>
         <!-- ============ Accounts ============ -->
         <Grid x:Name="PageAccounts" ColumnDefinitions="250,20,*">
           <DockPanel>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <WrapPanel DockPanel.Dock="Bottom" ItemSpacing="8" LineSpacing="6" Margin="0,8,0,0">   <!-- two rows where the words are long (Russian) -->
               <Button Classes="pill primary" Content="{local:T 'Add account'}" Click="AddAccount_Click" />
               <Button Classes="pill danger" Content="{local:T 'Remove'}" Click="RemoveAccount_Click" />
-            </StackPanel>
+            </WrapPanel>
             <ListBox x:Name="AccountList" Classes="rows" SelectionChanged="AccountList_SelectionChanged">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:Account">
@@ -113,10 +115,10 @@
         <!-- ============ Calendar & Contacts: CalDAV / CardDAV accounts ============ -->
         <Grid x:Name="PageDav" ColumnDefinitions="250,20,*" IsVisible="False">
           <DockPanel>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <WrapPanel DockPanel.Dock="Bottom" ItemSpacing="8" LineSpacing="6" Margin="0,8,0,0">
               <Button Classes="pill primary" Content="{local:T 'Add account'}" Click="AddDav_Click" />
               <Button Classes="pill danger" Content="{local:T 'Remove'}" Click="RemoveDav_Click" />
-            </StackPanel>
+            </WrapPanel>
             <Grid>
               <ListBox x:Name="DavList" Classes="rows" SelectionChanged="DavList_SelectionChanged">
                 <ListBox.ItemTemplate>
@@ -190,7 +192,8 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:Rule">
                   <DockPanel>
-                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
+                    <!-- Fluent's check box is 32 high whatever MinHeight says: the margin leaves the row the box's own 20. -->
+                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,-6,6,-6" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
                 </DataTemplate>
@@ -253,7 +256,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:ColorRule">
                   <DockPanel>
-                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
+                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,-6,6,-6" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
                     <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:Conv.RuleColor}}" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
@@ -564,16 +567,16 @@
             <StackPanel x:Name="DefaultsBox" DockPanel.Dock="Bottom" Margin="0,14,0,0">
               <TextBlock Text="{local:T 'Default signatures'}" Classes="title" Margin="0,0,0,8" />
               <Grid ColumnDefinitions="2*,14,*,14,*">
-                <StackPanel>
+                <StackPanel VerticalAlignment="Bottom">
                   <TextBlock Text="{local:T 'Address'}" Classes="label" />
                   <ComboBox x:Name="DefaultFor" Margin="0" SelectionChanged="DefaultFor_SelectionChanged" AutomationProperties.Name="{local:T 'Address'}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2">
-                  <TextBlock Text="{local:T 'New messages'}" Classes="label" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                  <TextBlock Text="{local:T 'New messages'}" Classes="label" TextWrapping="Wrap" />
                   <ComboBox x:Name="DefaultNew" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'New messages'}" />
                 </StackPanel>
-                <StackPanel Grid.Column="4">
-                  <TextBlock Text="{local:T 'Replies and forwards'}" Classes="label" />
+                <StackPanel Grid.Column="4" VerticalAlignment="Bottom">
+                  <TextBlock Text="{local:T 'Replies and forwards'}" Classes="label" TextWrapping="Wrap" />
                   <ComboBox x:Name="DefaultReply" Margin="0" SelectionChanged="Default_SelectionChanged" AutomationProperties.Name="{local:T 'Replies and forwards'}" />
                 </StackPanel>
               </Grid>

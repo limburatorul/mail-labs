@@ -59,7 +59,7 @@ public partial class MainWindow
     {
         undoId = id;
         undoMessage = (a, m, original, flag);
-        UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? T("Scheduled for {0}", at.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)) : T("Sending…");
+        UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? T("Scheduled for {0}", DayAndTime(at)) : T("Sending…");
         UndoButton.IsVisible = true;
         UndoBar.Opacity = 0;
         UndoBar.IsVisible = true;
@@ -122,10 +122,10 @@ public partial class MainWindow
             {
                 Id = -o.Id, OutboxId = o.Id, Subject = h[HeaderId.Subject] ?? "",
                 FromName = T("To {0}", first?.Name is { Length: > 0 } n ? n : first?.Address ?? ""), To = to, Date = new DateTimeOffset(o.SendAt),
-                Preview = o.Error.Length > 0 ? T("Not sent yet: {0}", o.Error) : T("Sends {0}", o.SendAt.ToString("dddd d MMMM, t", CultureInfo.CurrentCulture)), Flags = MF.Seen,
+                Preview = o.Error.Length > 0 ? T("Not sent yet: {0}", o.Error) : T("Sends {0}", DayAndTime(o.SendAt, "dddd d MMMM")), Flags = MF.Seen,
             };
         })],
-        -5 => [.. Store.Snoozed().Select(x => { x.Msg.Preview = T("Back {0}", x.Until.ToString("ddd d MMM, t", CultureInfo.CurrentCulture)) + " · " + x.Msg.Preview; return x.Msg; })],
+        -5 => [.. Store.Snoozed().Select(x => { x.Msg.Preview = T("Back {0}", DayAndTime(x.Until)) + " · " + x.Msg.Preview; return x.Msg; })],
         -6 => [.. Store.Watches().Select(w => (w, m: Store.MessageByMsgId(w.MsgId))).Where(x => x.m is not null).Select(x =>
         {
             x.m!.Preview = (x.w.Due <= DateTime.Now ? T("No reply yet") : T("Waiting until {0}", x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture))) + " · " + x.m.Preview;

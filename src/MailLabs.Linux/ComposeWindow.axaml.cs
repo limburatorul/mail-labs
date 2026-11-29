@@ -429,6 +429,7 @@ public partial class ComposeWindow : Window
         RemoveOldDrafts();
         Mailer.SaveCopy(a, m, "drafts", MF.Seen | MF.Draft);
         changed = false;
+        initialHtml = await BodyHtml();   // closing right after doesn't ask about a draft again
         Status.Text = T("Draft saved {0:t}", DateTime.Now);
         return true;
     }

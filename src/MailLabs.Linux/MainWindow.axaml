@@ -672,9 +672,9 @@
               <ItemsControl x:Name="TaskList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="local:TaskItem">
-                    <Border Classes="task" CornerRadius="10" Padding="10,8" Margin="0,0,0,2" Background="Transparent">
+                    <Border Classes="task" CornerRadius="10" Padding="10,6" Margin="0,0,0,2" Background="Transparent">
                       <DockPanel>
-                        <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" MinWidth="0" MinHeight="0" Padding="0" Margin="0,0,8,0" Click="TaskDone_Click" />
+                        <CheckBox IsChecked="{Binding Done}" VerticalAlignment="Center" MinWidth="0" MinHeight="0" Padding="0" Margin="0,-6,8,-6" Click="TaskDone_Click" />
                         <Border DockPanel.Dock="Right" CornerRadius="8" Background="{Binding Overdue, Converter={x:Static local:Conv.OverdueBack}}" Padding="8,2" VerticalAlignment="Center" IsVisible="{Binding DueText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                           <TextBlock Text="{Binding DueText}" FontSize="12" Foreground="{Binding Overdue, Converter={x:Static local:Conv.OverdueFore}}" />
                         </Border>

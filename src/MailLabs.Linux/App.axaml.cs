@@ -24,12 +24,14 @@ public partial class App : Application
         {
             AppTheme.Apply(S.Theme);   // before any window: they take their colours from it
             var window = new MainWindow(S);
-            desktop.MainWindow = window;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             // --tray: only the notification-area icon. A desktop without one (GNOME) gets the window minimised, or
             // there would be no way to reach the app.
-            if (Hidden && Mailto is null && !Desktop.HasTray) window.WindowState = WindowState.Minimized;
-            if (!Hidden || Mailto is not null || !Desktop.HasTray) window.Show();
+            // Minimised once it is open: asked for before that, X11 window managers show it as usual.
+            if (Hidden && Mailto is null && !Desktop.HasTray) window.Opened += (_, _) => window.WindowState = WindowState.Minimized;
+            // The lifetime shows its MainWindow as it starts: a window that stays hidden becomes that only afterwards.
+            if (!Hidden || Mailto is not null || !Desktop.HasTray) { desktop.MainWindow = window; window.Show(); }
+            else Avalonia.Threading.Dispatcher.UIThread.Post(() => desktop.MainWindow = window);
             // Asked by the reader (UI thread) and the outbox timer (UI thread too): the dialog's owner is always the main window.
             Pgp.Shared.AskPassphrase = (key, wrong) => Avalonia.Threading.Dispatcher.UIThread.CheckAccess()
                 ? AskPassphrase(window, key, wrong)
