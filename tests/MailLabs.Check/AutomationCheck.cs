@@ -232,6 +232,36 @@ static class AutomationCheck
             && Damaged("""{"schema":1,"app":"maillabs","accounts":[{"id":"P1","password":"new"},{"id":"P9"}],"dav":[]}"""), "secrets: a damaged or foreign file is refused whole, nothing changed");
         Secrets.Durable = id => id != "D1";
         check(Automation.ImportSecrets(dst, portable.ToJsonString()) is (2, false), "secrets: a keyring that didn't keep a password is reported, so the file isn't deleted");
+
+        // A backup made on the other system, restored with nothing stripped: settings.json still has that system's
+        // password fields, the portable file replaces them for the accounts it names, the others just have no password.
+        Settings Restored(string field)
+        {
+            var r = new Settings();
+            r.Accounts.Add(new Account { Id = "P1", Email = "ana@northfield.example", Secret = field });
+            r.Accounts.Add(new Account { Id = "P7", Email = "notinfile@northfield.example", Secret = field });
+            r.DavAccounts.Add(new DavAccount { Id = "D1", User = "ana", Secret = field });
+            return r;
+        }
+        // On Windows (passwords encrypted for the user), settings from Linux: every field is the word "keyring".
+        Secrets.Durable = _ => true;
+        Secrets.Save = (_, _, pw) => Convert.ToBase64String(Encoding.UTF8.GetBytes("dpapi:" + pw));
+        Secrets.Load = (_, secret) => { try { return Encoding.UTF8.GetString(Convert.FromBase64String(secret)) is var t && t.StartsWith("dpapi:") ? t[6..] : null; } catch (FormatException) { return null; } };
+        var onWindows = Restored("keyring");
+        bool before = onWindows.Accounts.All(x => x.Password is null) && onWindows.DavAccounts[0].Password is null;
+        var win = Automation.ImportSecrets(onWindows, portable.ToJsonString());
+        check(before && win is (2, true) && onWindows.Accounts[0].Password == "pä$$ \"w\\ord" && onWindows.Accounts[0].Secret != "keyring" && onWindows.DavAccounts[0].Password == "cal-secret"
+            && onWindows.Accounts[1] is { Password: null, Secret: "keyring" }, "secrets: settings from Linux on Windows: the file's passwords replace the keyring marks; an account not in it has no password, nothing fails");
+        // On Linux (the keyring), settings from Windows: every field is an encrypted blob nothing here can read.
+        var ring = new Dictionary<string, string>();
+        Secrets.Save = (id, _, pw) => { ring[id] = pw; return "keyring"; };
+        Secrets.Load = (id, secret) => secret == "keyring" ? ring.GetValueOrDefault(id) : null;
+        Secrets.Durable = ring.ContainsKey;
+        var onLinux = Restored("AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA");
+        before = onLinux.Accounts.All(x => x.Password is null) && onLinux.DavAccounts[0].Password is null;
+        var lin = Automation.ImportSecrets(onLinux, portable.ToJsonString());
+        check(before && lin is (2, true) && onLinux.Accounts[0] is { Secret: "keyring", Password: "pä$$ \"w\\ord" } && onLinux.DavAccounts[0] is { Secret: "keyring", Password: "cal-secret" }
+            && onLinux.Accounts[1].Password is null && ring.Count == 2, "secrets: settings from Windows on Linux: the file's passwords go to the keyring; an account not in it has no password, nothing fails");
         (Secrets.Save, Secrets.Load, Secrets.Durable) = (oldSave, oldLoad, _ => true);
 
         // ---- the card and the shared files ----
