@@ -60,6 +60,7 @@ public partial class App : Application
         Automation.ImportPortableAtStart(settings);   // the passwords a restored backup brought, before anything connects
         Family.Start(settings);                       // the card and the names the other Protagonist Labs apps read
         Strings.Use(settings.Language);   // before any window: they read their words once
+        Strings.UseCulture();             // a chosen language shows its own dates and times
         // The text's language, or Chinese is drawn with Japanese glyph shapes on a Windows that isn't Chinese.
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(Strings.TextLanguage)));

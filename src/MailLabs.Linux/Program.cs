@@ -46,6 +46,7 @@ static class Program
         App.S = Settings.Load();
         Automation.ImportPortableAtStart(App.S);   // the passwords a restored backup brought, before anything connects
         Strings.Use(App.S.Language);   // before any window: they read their words once
+        Strings.UseCulture();          // a chosen language shows its own dates and times
         App.Mailto = mailto;
         _ = Task.Run(Listen);
         int code = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args, Avalonia.Controls.ShutdownMode.OnExplicitShutdown);

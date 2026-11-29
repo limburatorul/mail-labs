@@ -48,6 +48,26 @@ public static class Strings
     /// <summary>The culture name text is drawn for, so Chinese gets Chinese glyph shapes rather than Japanese ones.</summary>
     public static string TextLanguage => Code switch { "zh" => "zh-CN", "zh-Hant" => "zh-TW", var c => c };
 
+    /// <summary>The culture a chosen language writes dates, times and numbers in: its main country's; Chinese by its script.</summary>
+    public static string CultureFor(string code) => code switch
+    {
+        "en" => "en-US", "de" => "de-DE", "es" => "es-ES", "fr" => "fr-FR", "it" => "it-IT", "ja" => "ja-JP", "pl" => "pl-PL", "ru" => "ru-RU", "tr" => "tr-TR",
+        "zh" => "zh-CN", "zh-Hant" => "zh-TW", _ => code,
+    };
+
+    /// <summary>
+    /// With a language chosen in Settings, dates and times follow it ("ddd d MMM", the clock), on every thread: called
+    /// once at startup, after <see cref="Use"/>. "auto" leaves the system's regional settings alone. So does a choice
+    /// that is already the language of those settings: German on an Austrian system keeps Austria's formats.
+    /// </summary>
+    public static void UseCulture()
+    {
+        if (Setting == "auto") return;
+        var culture = CultureInfo.GetCultureInfo(CultureFor(Code));
+        CultureInfo.CurrentUICulture = CultureInfo.DefaultThreadCurrentUICulture = culture;
+        if (CodeFor(CultureInfo.CurrentCulture) != Code) CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = culture;
+    }
+
     public static string T(string english) => words.TryGetValue(english, out string? word) ? word : english;
 
     /// <summary>A sentence with values in it: the translation keeps the <c>{0}</c> places of the English.</summary>

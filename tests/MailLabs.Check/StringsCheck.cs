@@ -114,6 +114,29 @@ static class StringsCheck
         check(Strings.CodeFor(new System.Globalization.CultureInfo("zh-TW")) == "zh-Hant" && Strings.CodeFor(new System.Globalization.CultureInfo("zh-HK")) == "zh-Hant"
            && Strings.CodeFor(new System.Globalization.CultureInfo("zh-CN")) == "zh" && Strings.CodeFor(new System.Globalization.CultureInfo("pt-BR")) == "pt",
               "strings: Taiwan and Hong Kong get Traditional Chinese, China Simplified");
+        // dates and times follow a chosen language
+        var cultures = Strings.Available.Select(l => (l.Code, Culture: System.Globalization.CultureInfo.GetCultureInfo(Strings.CultureFor(l.Code)))).ToList();
+        check(cultures.All(c => !c.Culture.IsNeutralCulture && Strings.CodeFor(c.Culture) == c.Code) && Strings.CultureFor("zh") == "zh-CN" && Strings.CultureFor("zh-Hant") == "zh-TW" && Strings.CultureFor("de") == "de-DE",
+              "culture: every language shipped has a country's culture of its own for dates and times: " + string.Join(" ", cultures.Select(c => c.Culture.Name)));
+        var (was, wasUi) = (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture);
+        var day = new DateTime(2026, 11, 29, 14, 30, 0);
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("ro-RO");
+        Strings.Use("de"); Strings.UseCulture();
+        bool german = System.Globalization.CultureInfo.CurrentCulture.Name == "de-DE" && System.Globalization.CultureInfo.DefaultThreadCurrentCulture?.Name == "de-DE" && day.ToString("ddd d MMM").StartsWith("So") && day.ToString("dddd") == "Sonntag" && day.ToString("t") == "14:30";   // "So 29 Nov", with or without dots by the system's data
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-AT");
+        Strings.UseCulture();
+        bool austrian = System.Globalization.CultureInfo.CurrentCulture.Name == "de-AT" && System.Globalization.CultureInfo.CurrentUICulture.Name == "de-DE";
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("ro-RO");
+        Strings.Use("zh-Hant"); Strings.UseCulture();
+        bool taiwan = System.Globalization.CultureInfo.CurrentCulture.Name == "zh-TW";
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("ro-RO");
+        System.Globalization.CultureInfo.CurrentUICulture = wasUi;
+        Strings.Use("auto"); Strings.UseCulture();
+        bool alone = System.Globalization.CultureInfo.CurrentCulture.Name == "ro-RO";
+        (System.Globalization.CultureInfo.CurrentCulture, System.Globalization.CultureInfo.CurrentUICulture) = (was, wasUi);
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = null;
+        Strings.Use("auto");
+        check(german && austrian && taiwan && alone, $"culture: a chosen language brings its dates and times (German {german}, Traditional Chinese {taiwan}), keeps the region when the system already speaks it ({austrian}); auto leaves the system's alone ({alone})");
         check(Strings.N(1, "{0:N0} message", "{0:N0} messages") == "1 message" && Strings.N(5, "{0:N0} message", "{0:N0} messages") == "5 messages" && Strings.T("no such string") == "no such string",
               "strings: with no translation loaded the English shows, singular and plural");
 
