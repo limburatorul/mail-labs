@@ -18,28 +18,63 @@ public static partial class Filters
         _ => "",
     };
 
+    const StringComparison ic = StringComparison.OrdinalIgnoreCase;
+    /// <summary>Yes/no fields (has attachments, unread, starred): "is" and "contains" mean yes, "isn't" and "doesn't contain" no.</summary>
+    static bool Yes(Op op) => op is not (Op.IsNot or Op.NotContains);
+    static bool SizeMatches(Cond c, long size)
+    {
+        long kb = long.TryParse(c.Value, out var v) ? v : 0;
+        return c.Op == Op.LessThan ? size / 1024 < kb : size / 1024 > kb;
+    }
+
+    static bool Compare(Op op, string t, string v) => op switch
+    {
+        Op.Contains => t.Contains(v, ic),
+        Op.NotContains => !t.Contains(v, ic),
+        Op.Is => t.Trim().Equals(v.Trim(), ic),
+        Op.IsNot => !t.Trim().Equals(v.Trim(), ic),
+        Op.StartsWith => t.TrimStart().StartsWith(v, ic),
+        Op.EndsWith => t.TrimEnd().EndsWith(v, ic),
+        Op.Regex => SafeRegex(t, v),
+        _ => false,
+    };
+
     public static bool Matches(Cond c, MimeMessage m, long size)
     {
-        if (c.Field == Field.HasAttachment) return m.Attachments.Any() == (c.Op is not (Op.IsNot or Op.NotContains));
-        if (c.Field == Field.Size)
+        if (c.Field == Field.HasAttachment) return m.Attachments.Any() == Yes(c.Op);
+        if (c.Field == Field.Size) return SizeMatches(c, size);
+        if (c.Field == Field.From && c.Op == Op.Is && m.From.Mailboxes.Any(a => a.Address.Equals(c.Value.Trim(), ic))) return true;
+        return Compare(c.Op, Text(c.Field, m), c.Value);
+    }
+
+    /// <summary>
+    /// The same test on a list row, without the body (Body means the preview): colour rules run on every row the list
+    /// shows, so they can't open messages. Tags are compared as the stored keywords ($label1…).
+    /// </summary>
+    public static bool Matches(Cond c, Msg m)
+    {
+        switch (c.Field)
         {
-            long kb = long.TryParse(c.Value, out var v) ? v : 0;
-            return c.Op == Op.LessThan ? size / 1024 < kb : size / 1024 > kb;
+            case Field.HasAttachment: return m.HasAttachments == Yes(c.Op);
+            case Field.Unread: return !m.Flags.HasFlag(MF.Seen) == Yes(c.Op);
+            case Field.Flagged: return m.Flags.HasFlag(MF.Flagged) == Yes(c.Op);
+            case Field.Size: return SizeMatches(c, m.Size);
+            case Field.Tags when c.Op is Op.Is or Op.IsNot: return m.TagList.Contains(c.Value.Trim(), StringComparer.OrdinalIgnoreCase) == (c.Op == Op.Is);
+            case Field.From when c.Op == Op.Is && m.FromAddr.Equals(c.Value.Trim(), ic): return true;
         }
-        var t = Text(c.Field, m);
-        var v2 = c.Value;
-        const StringComparison ic = StringComparison.OrdinalIgnoreCase;
-        return c.Op switch
+        var t = c.Field switch
         {
-            Op.Contains => t.Contains(v2, ic),
-            Op.NotContains => !t.Contains(v2, ic),
-            Op.Is => t.Trim().Equals(v2.Trim(), ic) || m.From.Mailboxes.Any(a => c.Field == Field.From && a.Address.Equals(v2.Trim(), ic)),
-            Op.IsNot => !t.Trim().Equals(v2.Trim(), ic),
-            Op.StartsWith => t.TrimStart().StartsWith(v2, ic),
-            Op.EndsWith => t.TrimEnd().EndsWith(v2, ic),
-            Op.Regex => SafeRegex(t, v2),
-            _ => false,
+            Field.From => m.FromName.Length > 0 ? $"{m.FromName} <{m.FromAddr}>" : m.FromAddr,
+            Field.To => m.To,
+            Field.Cc => m.Cc,
+            Field.AnyRecipient => m.To + ", " + m.Cc,
+            Field.Subject => m.Subject,
+            Field.Body => m.Preview,
+            Field.AnyText => m.Subject + "\n" + m.FromName + " " + m.FromAddr + "\n" + m.Preview,
+            Field.Tags => m.Tags,
+            _ => "",
         };
+        return Compare(c.Op, t, c.Value);
     }
 
     static bool SafeRegex(string text, string pattern)

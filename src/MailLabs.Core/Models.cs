@@ -107,7 +107,7 @@ public abstract class Notify : INotifyPropertyChanged
 }
 
 /// <summary>One row of the message list.</summary>
-public sealed class Msg : Notify
+public sealed partial class Msg : Notify
 {
     public long Id { get; init; }
     public long Folder { get; set; }
@@ -196,7 +196,8 @@ public sealed class QuickText
     public string Text { get; set; } = "";
 }
 
-public enum Field { From, To, Cc, AnyRecipient, Subject, Body, AnyText, HasAttachment, Size }
+/// <summary>Tags, Unread and Flagged are for colour rules (Tools.cs), which look at list rows; new mail has none of them yet.</summary>
+public enum Field { From, To, Cc, AnyRecipient, Subject, Body, AnyText, HasAttachment, Size, Tags, Unread, Flagged }
 public enum Op { Contains, NotContains, Is, IsNot, StartsWith, EndsWith, Regex, GreaterThan, LessThan }
 public enum Act { Move, Copy, MarkRead, Flag, Tag, Delete, Spam, NotSpam, Stop }
 
@@ -235,6 +236,15 @@ public sealed class Contact : Notify
     public string Phone { get; set; } = "";
     public string Notes { get; set; } = "";
     public int Uses { get; set; }
+    /// <summary>The address book it is in: "local" (this computer) or a CardDAV collection's id (<see cref="DavSync.AddressBooks"/>).</summary>
+    public string Book { get; set; } = "local";
+    // Sync bookkeeping (DavSync): the vCard's UID, where it is on the server, its version there, the card as the
+    // server sent it (so fields Mail Labs doesn't show survive an edit), and whether a local change waits to go up.
+    public string Uid { get; set; } = "";
+    public string Href { get; set; } = "";
+    public string ETag { get; set; } = "";
+    public string Raw { get; set; } = "";
+    public bool Dirty { get; set; }
     public string Shown => name.Length > 0 ? name : email;
     public string Initials => Html.Initials(Shown);
     public override string ToString() => name.Length > 0 ? $"{name} <{email}>" : email;
@@ -251,6 +261,35 @@ public sealed class CalEvent
     public string Location { get; set; } = "";
     public string Notes { get; set; } = "";
     public string Time => AllDay ? T("All day") : Start.ToString("t", CultureInfo.CurrentCulture);
+
+    /// <summary>The calendar it is in: "local" (this computer) or a CalDAV collection's id (<see cref="DavSync.Calendars"/>).</summary>
+    public string Calendar { get; set; } = "local";
+    /// <summary>The calendar's colour (#RRGGBB), filled by <see cref="Store.Occurrences"/>; "" for the default.</summary>
+    public string Color { get; set; } = "";
+    /// <summary>RFC 5545 RRULE value ("FREQ=WEEKLY;BYDAY=MO,WE"); "" when it doesn't repeat. <see cref="Repeat"/> builds it.</summary>
+    public string Rule { get; set; } = "";
+    /// <summary>Occurrences left out of the series (EXDATE), by their local start.</summary>
+    public List<DateTime> ExDates { get; set; } = [];
+    /// <summary>The zone the series repeats in: "" local or floating time, "UTC", or a TZID. A weekly 9:00 stays 9:00 across summer time.</summary>
+    public string TimeZone { get; set; } = "";
+    /// <summary>
+    /// Set on one occurrence of a repeating event (from <see cref="Store.Occurrences"/>): the start it has in the series
+    /// (RFC 5545 RECURRENCE-ID). Its <see cref="Id"/> is the series'. In <see cref="Overrides"/>: which occurrence it changes.
+    /// </summary>
+    public DateTime? OccurrenceStart { get; set; }
+    /// <summary>Single occurrences changed on their own (moved, retitled); null when not loaded.</summary>
+    public List<CalEvent>? Overrides { get; set; }
+    // Sync bookkeeping (DavSync), as on Contact.
+    public string Href { get; set; } = "";
+    public string ETag { get; set; } = "";
+    public string Raw { get; set; } = "";
+    public bool Dirty { get; set; }
+
+    public bool Repeats => Rule.Length > 0;
+    public bool IsOccurrence => OccurrenceStart is not null;
+    /// <summary>"Every 2 weeks on Mon, Wed"; "" when it doesn't repeat.</summary>
+    public string RepeatText => Repeats ? Repeat.Summary(Rule, Start) : "";
+    public CalEvent Clone() => (CalEvent)MemberwiseClone();
 }
 
 /// <summary>Thunderbird's five standard tags are IMAP keywords $label1…$label5; any other keyword is shown as it is.</summary>

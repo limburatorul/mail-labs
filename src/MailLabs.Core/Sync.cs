@@ -221,6 +221,7 @@ public static class Mailer
 
     public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default)
     {
+        message = await Pgp.Shared.Outgoing(a, message, ct);   // Autocrypt header; signed / encrypted when compose asked (Pgp.cs)
         using (var smtp = new SmtpClient { Timeout = 60_000 })
         {
             await smtp.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
@@ -258,13 +259,15 @@ public static class Mailer
     /// <summary>Spam filter, then the user's filters. Returns true when the message stayed where it arrived.</summary>
     internal static bool Process(Account a, Msg msg, MimeMessage mime)
     {
+        if (MailTools.Blocked(a, msg)) return false;   // blocked senders go to Trash or Spam (Tools.cs)
         if (S.SpamFilter && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
         {
             Move([msg], spamFolder.Id);
             return false;
         }
+        Pgp.Shared.Collect(mime);   // Autocrypt: the sender's key from its header (Pgp.cs)
         var acts = Filters.Plan(S.Rules, a.Id, mime, msg.Size);
-        return Apply(a, [msg], acts);
+        return Apply(a, [msg], acts) && MailTools.Arrived(a, msg, mime);   // muted conversations, the Screener: no notification (Tools.cs)
     }
 
     public static bool Apply(Account a, IReadOnlyList<Msg> msgs, List<RuleAction> acts)

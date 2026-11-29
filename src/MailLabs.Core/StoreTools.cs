@@ -1,0 +1,82 @@
+using System.IO;
+using Microsoft.Data.Sqlite;
+using MimeKit;
+
+namespace MailLabs;
+
+/// <summary>The cache's part for the mail tools (Tools.cs): held, muted, notes, and the attachments index.</summary>
+public static partial class Store
+{
+    static partial void InitTools(SqliteConnection c) => Exec(c, """
+        CREATE TABLE IF NOT EXISTS held(id INTEGER PRIMARY KEY, addr TEXT NOT NULL COLLATE NOCASE);
+        CREATE TABLE IF NOT EXISTS muted(thread TEXT PRIMARY KEY) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS notes(msgid TEXT PRIMARY KEY, text TEXT NOT NULL, updated INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS attachments(msg INTEGER NOT NULL, part INTEGER NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL,
+            size INTEGER NOT NULL, cid TEXT NOT NULL, inline INTEGER NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(msg, part)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS messages_from ON messages(from_addr COLLATE NOCASE);
+        """);
+
+    /// <summary>
+    /// A row id SQLite hands out again (the newest message was deleted) must not inherit the old message's held mark or
+    /// attachments; and a body arriving is indexed. Called inside Insert's and SaveBody's transaction.
+    /// </summary>
+    static void ToolsOnBody(SqliteConnection c, long id, byte[]? raw, bool fresh)
+    {
+        if (fresh) Exec(c, "DELETE FROM held WHERE id=$1", id);
+        Exec(c, "DELETE FROM attachments WHERE msg=$1", id);
+        if (raw is null) return;
+        // ponytail: parses the body a second time (Html.TextOf did once for the index); share one parse if imports get slow.
+        MimeMessage m;
+        try { m = Html.Parse(raw); }
+        catch (FormatException) { return; }   // not MIME at all: nothing to index
+        foreach (var a in AttachmentIndex.PartsOf(m))
+            Exec(c, "INSERT OR REPLACE INTO attachments(msg, part, name, mime, size, cid, inline, kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                id, a.Part, a.Name, a.Mime, a.Size, a.Cid, a.Inline ? 1 : 0, (int)a.Kind);
+    }
+
+    /// <summary>Bodies cached before the attachments index existed, indexed once (after SortStoredBodies, at start).</summary>
+    public static void IndexStoredAttachments()
+    {
+        if (Get("attachments.backfill") == "done") return;
+        long last = long.TryParse(Get("attachments.backfill"), out var l) ? l : 0;
+        while (true)
+        {
+            using var c = Open();
+            var rows = Query(c, "SELECT id, raw FROM bodies WHERE id > $1 ORDER BY id LIMIT 200", r => (Id: r.GetInt64(0), Raw: (byte[])r.GetValue(1)), last);
+            if (rows.Count == 0) break;
+            Exec(c, "BEGIN IMMEDIATE");
+            foreach (var (id, raw) in rows) ToolsOnBody(c, id, raw, fresh: false);
+            last = rows[^1].Id;
+            Exec(c, "INSERT OR REPLACE INTO kv(key, value) VALUES('attachments.backfill', $1)", last.ToString());
+            Exec(c, "COMMIT");
+        }
+        Set("attachments.backfill", "done");
+    }
+
+    /// <summary>Held mail leaves the lists while the Screener is on (the Screener view shows it); off, it is ordinary mail again.</summary>
+    static string HideHeld(string idColumn) => Mailer.S.ScreenerOn ? $" AND {idColumn} NOT IN (SELECT id FROM held)" : "";
+
+    /// <summary>List rows learn whether they have a note, are in a muted conversation, and their colour.</summary>
+    static List<Msg> Marked(List<Msg> list)
+    {
+        if (list.Count == 0) return list;
+        HashSet<string> notes, muted;
+        using (var c = Open())
+        {
+            notes = [.. Query(c, "SELECT msgid FROM notes", r => r.GetString(0))];
+            muted = [.. Query(c, "SELECT thread FROM muted", r => r.GetString(0))];
+        }
+        var colors = Mailer.S.ColorRules.Where(r => r.Enabled && r.Conds.Count > 0).ToArray();
+        foreach (var m in list)
+        {
+            m.HasNote = notes.Count > 0 && notes.Contains(MessageNotes.Key(m));
+            m.Muted = muted.Count > 0 && muted.Contains(Mute.Key(m));
+            m.Color = ColorRule.Of(colors, m);
+        }
+        return list;
+    }
+
+    /// <summary>Messages (with their folder as f) matching a condition, newest first, marked like Store.List's.</summary>
+    internal static List<Msg> MessagesWhere(string where, int limit, params object?[] args) =>
+        Marked(Query($"SELECT {MsgColsM} FROM messages m JOIN folders f ON f.id=m.folder WHERE {where} ORDER BY m.date DESC LIMIT {limit}", ReadMsg, args));
+}

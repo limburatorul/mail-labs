@@ -238,7 +238,7 @@ public static partial class Store
     }
 
     public static Dictionary<long, int> UnreadCounts() =>
-        Query("SELECT folder, count(*) FROM messages WHERE (flags & 1)=0 AND id NOT IN (SELECT id FROM snooze) GROUP BY folder", r => (r.GetInt64(0), r.GetInt32(1)))
+        Query("SELECT folder, count(*) FROM messages WHERE (flags & 1)=0 AND id NOT IN (SELECT id FROM snooze)" + HideHeld("id") + " GROUP BY folder", r => (r.GetInt64(0), r.GetInt32(1)))
             .ToDictionary(x => x.Item1, x => x.Item2);
 
     // ---------- messages ----------
@@ -273,6 +273,7 @@ public static partial class Store
             Exec(c, "INSERT INTO fts(rowid, subject, sender, recipients, body) VALUES($1,$2,$3,$4,$5)", id, Fold(m.Subject), Fold(m.FromName + " " + m.FromAddr), Fold(m.To + " " + m.Cc),
                 Fold(raw is null ? m.Preview : Html.TextOf(raw)));
             if (raw is not null) Exec(c, "INSERT OR REPLACE INTO bodies(id, raw) VALUES($1,$2)", id, raw);
+            ToolsOnBody(c, id, raw, fresh: true);   // attachments index (StoreTools.cs)
         }
         Exec(c, "COMMIT");
         return ids;
@@ -323,6 +324,7 @@ public static partial class Store
         Exec(c, "INSERT OR REPLACE INTO bodies(id, raw) VALUES($1,$2)", id, raw);
         Exec(c, "UPDATE fts SET body=$2 WHERE rowid=$1", id, Fold(Html.TextOf(raw)));
         if (preview is not null) Exec(c, "UPDATE messages SET preview=$2 WHERE id=$1", id, preview);
+        ToolsOnBody(c, id, raw, fresh: false);   // attachments index (StoreTools.cs)
         Exec(c, "COMMIT");
     }
 
@@ -336,7 +338,7 @@ public static partial class Store
     public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000)
     {
         // Snoozed messages are away until their time comes; a search still finds them.
-        var where = new StringBuilder(search.Trim().Length > 0 ? "1=1" : "m.id NOT IN (SELECT id FROM snooze)");
+        var where = new StringBuilder(search.Trim().Length > 0 ? "1=1" : "m.id NOT IN (SELECT id FROM snooze)" + HideHeld("m.id"));   // and the Screener's held mail (StoreTools.cs)
         if (kind == Kinds.People) where.Append(" AND m.category IN (0,-1)");
         else if (kind >= 0) where.Append($" AND m.category={kind}");
         var args = new List<object?>();
@@ -351,8 +353,8 @@ public static partial class Store
             where.Append(" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH $1)");
         }
         args.Add(limit);
-        return Query($"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, m.date DESC LIMIT ${args.Count}",
-            ReadMsg, [.. args]);
+        return Marked(Query($"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, m.date DESC LIMIT ${args.Count}",
+            ReadMsg, [.. args]));   // notes, muted, colours (StoreTools.cs)
     }
 
     /// <summary>"from:ana invoice" → every word must appear, as a prefix; from:/to:/subject: pick the column.</summary>
@@ -393,51 +395,84 @@ public static partial class Store
 
     // ---------- contacts ----------
 
-    static Contact ReadContact(SqliteDataReader r) => new() { Id = r.GetInt64(0), Name = r.GetString(1), Email = r.GetString(2), Phone = r.GetString(3), Notes = r.GetString(4), Uses = r.GetInt32(5) };
+    /// <summary>Contacts matching a name or address, most written-to first; <paramref name="book"/> limits them to one address book ("local" or a CardDAV collection).</summary>
+    public static List<Contact> Contacts(string filter = "", string? book = null) => Query(
+        $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1) AND ($2 IS NULL OR book=$2) ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
+        ReadContact, "%" + filter + "%", book);
 
-    public static List<Contact> Contacts(string filter = "") => Query(
-        "SELECT id, name, email, phone, notes, uses FROM contacts WHERE name LIKE $1 OR email LIKE $1 ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
-        ReadContact, "%" + filter + "%");
-
+    /// <summary>A new or changed contact. In a CardDAV address book it is uploaded at the next sync; moved to another book, it leaves the old one.</summary>
     public static void SaveContact(Contact k)
     {
         using var c = Open();
-        if (k.Id == 0)
-            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses) VALUES($1,$2,$3,$4,$5) ON CONFLICT(email) DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END RETURNING id",
-                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses)[0];
-        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5 WHERE id=$1", k.Id, k.Name, k.Email, k.Phone, k.Notes);
+        LeaveBook(c, k);
+        bool local = k.Book == "local";
+        if (!local && k.Uid.Length == 0) k.Uid = Guid.NewGuid().ToString();
+        if (k.Id == 0 && local)
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, raw) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(email) WHERE book='local' DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Raw)[0];
+        else if (k.Id == 0)
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, book, uid, raw, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1) RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Book, k.Uid, k.Raw)[0];
+        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, dirty=CASE WHEN book='local' THEN 0 ELSE dirty+1 END WHERE id=$1", k.Id, k.Name, k.Email, k.Phone, k.Notes);
+        k.Dirty = !local;
+        if (!local) DavDirty?.Invoke();
     }
 
-    public static void DeleteContact(long id) => Run("DELETE FROM contacts WHERE id=$1", id);
+    public static void DeleteContact(long id)
+    {
+        using var c = Open();
+        ForgetContact(c, id);
+        Exec(c, "DELETE FROM contacts WHERE id=$1", id);
+    }
 
     /// <summary>Remembers the people written to, so they come first when completing addresses (Thunderbird's "Collected Addresses").</summary>
     public static void Collect(IEnumerable<MailboxAddress> people)
     {
         using var c = Open();
         foreach (var p in people)
-            Exec(c, "INSERT INTO contacts(name, email, uses) VALUES($1,$2,1) ON CONFLICT(email) DO UPDATE SET uses=uses+1, name=CASE WHEN name='' THEN $1 ELSE name END", p.Name ?? "", p.Address);
+            if (Exec(c, "UPDATE contacts SET uses=uses+1 WHERE email=$1 AND book<>'local'", p.Address) == 0)   // already in a synced address book: no second copy
+                Exec(c, "INSERT INTO contacts(name, email, uses) VALUES($1,$2,1) ON CONFLICT(email) WHERE book='local' DO UPDATE SET uses=uses+1, name=CASE WHEN name='' THEN $1 ELSE name END", p.Name ?? "", p.Address);
     }
 
     // ---------- calendar ----------
 
-    static CalEvent ReadEvent(SqliteDataReader r) => new()
-    {
-        Id = r.GetInt64(0), Uid = r.GetString(1), Title = r.GetString(2), Start = new DateTime(r.GetInt64(3)), End = new DateTime(r.GetInt64(4)),
-        AllDay = r.GetInt64(5) != 0, Location = r.GetString(6), Notes = r.GetString(7),
-    };
-
-    public static List<CalEvent> Events(DateTime from, DateTime to) => Query(
-        "SELECT id, uid, title, start, end, allday, location, notes FROM events WHERE start < $2 AND end >= $1 ORDER BY allday DESC, start",
-        ReadEvent, from.Ticks, to.Ticks);
-
-    public static void SaveEvent(CalEvent e)
+    /// <summary>Events as stored (a repeating one once, as its series, with its changed occurrences) starting before <paramref name="to"/> and ending after <paramref name="from"/>. The calendar view wants <see cref="Occurrences"/>.</summary>
+    public static List<CalEvent> Events(DateTime from, DateTime to)
     {
         using var c = Open();
-        e.Id = Query(c, "INSERT INTO events(uid, title, start, end, allday, location, notes) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(uid) DO UPDATE SET title=$2, start=$3, end=$4, allday=$5, location=$6, notes=$7 RETURNING id",
-            r => r.GetInt64(0), e.Uid, e.Title, e.Start.Ticks, e.End.Ticks, e.AllDay ? 1 : 0, e.Location, e.Notes)[0];
+        var list = Query(c, $"SELECT {EventCols} FROM events WHERE start < $2 AND end >= $1 ORDER BY allday DESC, start", ReadEvent, from.Ticks, to.Ticks);
+        LoadOverrides(c, list);
+        return list;
     }
 
-    public static void DeleteEvent(long id) => Run("DELETE FROM events WHERE id=$1", id);
+    /// <summary>
+    /// A new or changed event (a whole series). In a CalDAV calendar it is uploaded at the next sync; moved to another
+    /// calendar, it leaves the old one. Given one occurrence of a series, the series is saved (<see cref="SaveSeries"/>).
+    /// </summary>
+    public static void SaveEvent(CalEvent e)
+    {
+        if (e.OccurrenceStart is not null) { SaveSeries(e); return; }
+        using var c = Open();
+        LeaveCalendar(c, e);
+        e.Id = Query(c, """
+            INSERT INTO events(uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, raw, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+            ON CONFLICT(calendar, uid) DO UPDATE SET title=$2, start=$3, end=$4, allday=$5, location=$6, notes=$7, rrule=$9, exdates=$10, tzid=$11,
+                dirty=CASE WHEN $13 THEN dirty+1 ELSE 0 END
+            RETURNING id
+            """, r => r.GetInt64(0), e.Uid, e.Title, e.Start.Ticks, e.End.Ticks, e.AllDay ? 1 : 0, e.Location, e.Notes, e.Calendar, e.Rule, Ticks(e.ExDates), e.TimeZone, e.Raw,
+            e.Calendar == "local" ? 0 : 1)[0];
+        if (e.Overrides is not null) SaveOverrides(c, e);
+        e.Dirty = e.Calendar != "local";
+        if (e.Dirty) DavDirty?.Invoke();
+    }
+
+    /// <summary>An event, or a whole series, gone (from its server too, at the next sync). One occurrence: <see cref="DeleteOccurrence"/>.</summary>
+    public static void DeleteEvent(long id)
+    {
+        using var c = Open();
+        ForgetEvent(c, id);
+        Exec(c, "DELETE FROM events WHERE id=$1", id);
+    }
 
     public static void SetPinned(IEnumerable<long> ids, bool on)
     {
@@ -462,7 +497,7 @@ public static partial class Store
         {
             var rows = Query("SELECT m.id, m.from_addr, b.raw FROM messages m JOIN bodies b ON b.id=m.id WHERE m.category=-1 LIMIT 500",
                 r => (Id: r.GetInt64(0), From: r.GetString(1), Raw: (byte[])r.GetValue(2)));
-            if (rows.Count == 0) return;
+            if (rows.Count == 0) { IndexStoredAttachments(); return; }   // and the attachments index, once (StoreTools.cs)
             SetCategories(rows.Select(x =>
             {
                 using var ms = new MemoryStream(x.Raw);

@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.0.0" />
+    <!-- OpenPGP (OpenPgpContext, PGP/MIME) on BouncyCastle; MimeKit 5 ships it apart from MimeKit.Core. -->
+    <PackageReference Include="MimeKit.Cryptography" Version="5.0.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
   </ItemGroup>
 

@@ -1,0 +1,257 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using MimeKit;
+using static MailLabs.Strings;
+
+namespace MailLabs;
+
+/// <summary>The mail tools' settings. The window that changes them saves them (Settings.Save), as everywhere else.</summary>
+public sealed partial class Settings
+{
+    /// <summary>Hold mail from first-time senders out of the inbox until approved. Off unless chosen.</summary>
+    public bool ScreenerOn { get; set; }
+    /// <summary>Senders (addresses or @domains) the Screener lets through.</summary>
+    public List<string> ScreenerAllowed { get; set; } = [];
+    /// <summary>Senders (addresses or @domains) whose new mail goes straight to Trash (or Spam).</summary>
+    public List<string> Blocked { get; set; } = [];
+    public bool BlockedToSpam { get; set; }
+    public List<SavedSearch> SavedSearches { get; set; } = [];
+    /// <summary>Whole messages to start from; <see cref="Templates"/> keeps the Quick text snippets.</summary>
+    public List<MessageTemplate> MessageTemplates { get; set; } = [];
+    public List<QuickStep> QuickSteps { get; set; } = [];
+    public List<ColorRule> ColorRules { get; set; } = [];
+}
+
+/// <summary>What a list row knows besides its headers (filled by Store.List and the tools' own lists).</summary>
+public sealed partial class Msg
+{
+    bool hasNote, muted;
+    string? color;
+    public bool HasNote { get => hasNote; set { hasNote = value; Raise(); } }
+    /// <summary>In a muted conversation.</summary>
+    public bool Muted { get => muted; set { muted = value; Raise(); } }
+    /// <summary>"#RRGGBB" from the first colour rule that matches, or null.</summary>
+    public string? Color { get => color; set { color = value; Raise(); } }
+}
+
+/// <summary>What new mail goes through besides spam and filters; called from Mailer.Process.</summary>
+public static class MailTools
+{
+    /// <summary>A list entry covers an address: the same address, or "@domain" for everyone there.</summary>
+    public static bool Covers(string entry, string addr) => addr.Length > 0 && entry.Length > 0 &&
+        (entry.StartsWith('@') ? addr.EndsWith(entry, StringComparison.OrdinalIgnoreCase) : addr.Equals(entry, StringComparison.OrdinalIgnoreCase));
+
+    static bool Listed(List<string> list, string addr) => list.ToArray().Any(t => Covers(t.Trim(), addr));
+
+    public static bool IsBlocked(string addr) => Listed(Mailer.S.Blocked, addr);
+    public static bool IsAllowed(string addr) => Listed(Mailer.S.ScreenerAllowed, addr);
+
+    /// <summary>Mail from a blocked sender: marked read and moved to Trash (or Spam, as set; the other when one is missing). True when it was.</summary>
+    public static bool Blocked(Account a, Msg msg)
+    {
+        if (!IsBlocked(msg.FromAddr)) return false;
+        Bin(a.Id, [msg]);
+        return true;
+    }
+
+    /// <summary>Trash or Spam as the setting says, read, so blocked mail never counts as unread anywhere.</summary>
+    internal static void Bin(string account, IReadOnlyList<Msg> msgs)
+    {
+        string first = Mailer.S.BlockedToSpam ? "spam" : "trash", second = Mailer.S.BlockedToSpam ? "trash" : "spam";
+        Mailer.SetFlag(msgs, MF.Seen, true);
+        if ((Store.FolderByRole(account, first) ?? Store.FolderByRole(account, second)) is { } dest) Mailer.Move(msgs, dest.Id);
+    }
+
+    /// <summary>
+    /// After spam and filters, for mail that stayed in the inbox: a muted conversation's mail is marked read and archived
+    /// (when the account has an Archive); a first-time sender's is held by the Screener. Returns false for both: no notification.
+    /// </summary>
+    public static bool Arrived(Account a, Msg msg, MimeMessage mime)
+    {
+        if (Mute.Matches(msg, mime))
+        {
+            Mailer.SetFlag([msg], MF.Seen, true);
+            if (Store.FolderByRole(a.Id, "archive") is { } arch && arch.Id != msg.Folder) Mailer.Move([msg], arch.Id);
+            return false;
+        }
+        if (Mailer.S.ScreenerOn && Screener.FirstTime(msg))
+        {
+            Screener.Hold(msg);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether a message should stay quiet: muted or held. Mailer already doesn't announce such new mail; this is for the window's own decisions.</summary>
+    public static bool Quiet(Msg m) => Mute.Is(m) || Screener.IsHeld(m.Id);
+}
+
+/// <summary>Private notes on messages, kept by Message-ID so they follow a message to other folders and survive a re-download.</summary>
+public static class MessageNotes
+{
+    /// <summary>Message-ID, or the row for the rare message without one.</summary>
+    public static string Key(Msg m) => m.MessageId.Length > 0 ? m.MessageId : "#" + m.Id;
+
+    public static string? Get(Msg m) => Store.Scalar("SELECT text FROM notes WHERE msgid=$1", Key(m)) as string;
+
+    /// <summary>Empty text deletes the note.</summary>
+    public static void Set(Msg m, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) { Delete(m); return; }
+        Store.Run("INSERT OR REPLACE INTO notes(msgid, text, updated) VALUES($1,$2,$3)", Key(m), text, DateTime.UtcNow.Ticks);
+        m.HasNote = true;
+        Store.Touch(m.Folder);
+    }
+
+    public static void Delete(Msg m)
+    {
+        Store.Run("DELETE FROM notes WHERE msgid=$1", Key(m));
+        m.HasNote = false;
+        Store.Touch(m.Folder);
+    }
+}
+
+/// <summary>Muted conversations: their new mail is marked read, archived when the account has an Archive, and never notifies.</summary>
+public static class Mute
+{
+    public static string Key(Msg m) => m.Thread.Length > 0 ? m.Thread : m.MessageId;
+
+    public static void Add(Msg m) => Set(m, true);
+    public static void Remove(Msg m) => Set(m, false);
+    public static bool Is(Msg m) => Store.Scalar("SELECT 1 FROM muted WHERE thread=$1", Key(m)) is not null;
+
+    static void Set(Msg m, bool on)
+    {
+        if (Key(m).Length == 0) return;
+        Store.Run(on ? "INSERT OR IGNORE INTO muted(thread) VALUES($1)" : "DELETE FROM muted WHERE thread=$1", Key(m));
+        foreach (var x in m.Members ?? [m]) x.Muted = on;
+        Store.Touch(m.Folder);
+    }
+
+    /// <summary>New mail belongs to a muted conversation: its thread key, or anything it answers or refers to, is muted.</summary>
+    internal static bool Matches(Msg msg, MimeMessage mime)
+    {
+        var keys = new HashSet<string>(mime.References) { msg.Thread };
+        if (mime.InReplyTo is { Length: > 0 } r) keys.Add(r);
+        keys.Remove("");
+        using var c = Store.Open();
+        return keys.Any(k => Store.Query(c, "SELECT 1 FROM muted WHERE thread=$1", x => 1, k).Count > 0);
+    }
+}
+
+/// <summary>A search kept as a folder ("smart folder"): the ordinary search, in a scope, with quick filters.</summary>
+public sealed class SavedSearch
+{
+    public string Name { get; set; } = T("New saved search");
+    /// <summary>As typed in the search box (from:, to:, subject:, body:); empty with a quick filter lists that, like Unread.</summary>
+    public string Query { get; set; } = "";
+    /// <summary>Null: every account.</summary>
+    public string? AccountId { get; set; }
+    /// <summary>One folder as "accountId|path" (like a filter's Move); null: the whole scope above.</summary>
+    public string? Folder { get; set; }
+    public Store.Quick Quick { get; set; }
+
+    /// <summary>The folders searched: one, or every folder of the account(s) but Trash and Spam. Empty when the folder is gone.</summary>
+    public List<long> Folders()
+    {
+        if (Folder is { Length: > 0 } f) return Mailer.ResolveFolder(f) is { } row ? [row.Id] : [];
+        return [.. Store.Folders(AccountId).Where(r => r.Role is not ("trash" or "spam" or "all" or "flagged")).Select(r => r.Id)];
+    }
+
+    public List<Msg> Run(int limit = 5000)
+    {
+        var folders = Folders();
+        return folders.Count == 0 ? [] : Store.List(folders, Query, Quick, limit: limit);
+    }
+
+    /// <summary>For the folder tree's badge. A full search: run it off the window's thread, and not on every refresh.</summary>
+    public int Unread() => Run(10_000).Count(m => m.Unread);
+}
+
+/// <summary>A whole message to start from, with placeholders filled in for the recipient and the sender.</summary>
+public sealed class MessageTemplate
+{
+    public string Name { get; set; } = T("New template");
+    public string Subject { get; set; } = "";
+    public string To { get; set; } = "";
+    public string Cc { get; set; } = "";
+    public string Bcc { get; set; } = "";
+    /// <summary>HTML, as the compose editor holds it.</summary>
+    public string Body { get; set; } = "";
+    /// <summary>Files on this computer, attached when the template is used; ones gone since are the window's to report.</summary>
+    public List<string> Attachments { get; set; } = [];
+
+    /// <summary>The placeholders a template may use, with what each becomes. The tokens stay English in every language.</summary>
+    public static IReadOnlyList<(string Token, string Meaning)> Placeholders =>
+    [
+        ("{first name}", T("The recipient's first name")), ("{name}", T("The recipient's full name")), ("{email}", T("The recipient's address")),
+        ("{my name}", T("Your name")), ("{my email}", T("Your address")), ("{date}", T("Today's date")), ("{day}", T("The day of the week")),
+    ];
+
+    /// <summary>
+    /// A copy with the placeholders filled: the recipient's name from the contacts when known, else from the address as
+    /// written ("Ana Pop &lt;ana@x.ro&gt;"); unknown ones become empty. Subject as text, Body HTML-encoded. Recipient
+    /// null: the template's own first To.
+    /// </summary>
+    public MessageTemplate Expand(string? recipient, string myName, string myEmail, DateTime? now = null)
+    {
+        var when = now ?? DateTime.Now;
+        recipient ??= To;
+        var who = InternetAddressList.TryParse(recipient, out var l) ? l.Mailboxes.FirstOrDefault() : null;
+        var email = who?.Address ?? "";
+        var name = email.Length > 0 && Store.Scalar("SELECT name FROM contacts WHERE email=$1", email) is string { Length: > 0 } known ? known : who?.Name ?? "";
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["{first name}"] = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "",
+            ["{name}"] = name, ["{email}"] = email, ["{my name}"] = myName, ["{my email}"] = myEmail,
+            ["{date}"] = when.ToString("d", CultureInfo.CurrentCulture), ["{day}"] = when.ToString("dddd", CultureInfo.CurrentCulture),
+        };
+        string Fill(string s, bool html) => Regex.Replace(s, @"\{[a-z ]+\}", m => values.TryGetValue(m.Value, out var v) ? (html ? Html.Encode(v) : v) : m.Value, RegexOptions.IgnoreCase);
+        return new MessageTemplate { Name = Name, Subject = Fill(Subject, false), To = To, Cc = Cc, Bcc = Bcc, Body = Fill(Body, true), Attachments = [.. Attachments] };
+    }
+}
+
+/// <summary>A named chain of filter actions applied to the selected messages in one click (Outlook's Quick Steps).</summary>
+public sealed class QuickStep
+{
+    public string Name { get; set; } = T("New quick step");
+    public List<RuleAction> Actions { get; set; } = [];
+
+    /// <summary>
+    /// Runs the actions in order on each account's messages, the way filters do (Mailer.Apply: the list changes at once,
+    /// the server follows). Spam / Not spam train the filter and move, like the toolbar's buttons; Move, Delete and Spam
+    /// end the chain. Returns false when the messages left their folder, so the window takes them off the list.
+    /// </summary>
+    public async Task<bool> Apply(IReadOnlyList<Msg> msgs)
+    {
+        bool stays = true;
+        foreach (var g in msgs.Where(m => m.OutboxId == 0).GroupBy(m => Mailer.AccountOf(m.Folder)))
+        {
+            if (g.Key is not { } a) continue;
+            var list = g.ToList();
+            foreach (var act in Actions)
+            {
+                if (act.Kind == Act.Stop) break;
+                if (act.Kind is Act.Spam or Act.NotSpam) { await Mailer.MarkSpam(list, act.Kind == Act.Spam); stays = false; break; }
+                if (!Mailer.Apply(a, list, [act])) { stays = false; break; }
+            }
+        }
+        return stays;
+    }
+}
+
+/// <summary>Colours list rows by conditions on what the row itself knows (no body): from, to, subject, tags, flags, size, attachments.</summary>
+public sealed class ColorRule
+{
+    public string Name { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public bool MatchAll { get; set; } = true;
+    public List<Cond> Conds { get; set; } = [];
+    public string Color { get; set; } = "#0068D9";
+
+    public bool Matches(Msg m) => Conds.Count > 0 && (MatchAll ? Conds.All(c => Filters.Matches(c, m)) : Conds.Any(c => Filters.Matches(c, m)));
+
+    /// <summary>The first enabled rule's colour that matches, or null.</summary>
+    public static string? Of(IEnumerable<ColorRule> rules, Msg m) => rules.FirstOrDefault(r => r.Enabled && r.Matches(m))?.Color;
+    public static string? Of(Msg m) => Of(Mailer.S.ColorRules.ToArray(), m);
+}

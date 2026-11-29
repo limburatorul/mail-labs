@@ -56,7 +56,7 @@ public static class Outbox
                     if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
                 }
                 catch (Exception e) when (e is IOException or ProtocolException or CommandException or MailKit.Security.AuthenticationException
-                                              or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or ServiceNotConnectedException)
+                                              or MailKit.Security.SslHandshakeException or System.Net.Sockets.SocketException or OperationCanceledException or ServiceNotConnectedException or PgpSendException)
                 {
                     var again = Store.Enqueue(o.Account, o.Raw, DateTime.Now.AddMinutes(2), o.Original, o.OriginalFlag);
                     Store.Retry(again, e.Message, DateTime.Now.AddMinutes(2));

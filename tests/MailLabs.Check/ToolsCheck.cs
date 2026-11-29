@@ -1,9 +1,241 @@
+using System.Text;
 using MailLabs;
+using MimeKit;
 
-/// <summary>Checks for its feature; called from Program.cs after the database is set up.</summary>
+/// <summary>Checks for the mail tools (Tools.cs, Screener.cs, Senders.cs, Safety.cs, AttachmentIndex.cs); called from Program.cs after the database is set up.</summary>
 static class ToolsCheck
 {
+    static MimeMessage Mail(string from, string subject, string body = "x", string to = "me@acme-corp.com")
+    {
+        var m = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = body } };
+        m.From.Add(MailboxAddress.Parse(from));
+        m.To.Add(MailboxAddress.Parse(to));
+        return m;
+    }
+
+    static MimeMessage Html(string from, string html)
+    {
+        var m = Mail(from, "Links");
+        m.Body = new TextPart("html") { Text = html };
+        return m;
+    }
+
+    static MimeMessage WithFile(string from, string subject, string file, byte[] content, string mime = "application/octet-stream")
+    {
+        var m = Mail(from, subject);
+        var b = new BodyBuilder { TextBody = "see attached" };
+        b.Attachments.Add(file, content, ContentType.Parse(mime));
+        m.Body = b.ToMessageBody();
+        return m;
+    }
+
+    static long Put(long folder, MimeMessage m, MF flags = MF.None, bool body = true)
+    {
+        var raw = MailLabs.Html.Bytes(m);
+        return Store.Insert(folder, [NewMsg.From(m, Store.NextLocalUid(folder), flags, raw.Length)], body ? [raw] : null)[0];
+    }
+
     public static void Run(Action<bool, string> check)
     {
+        var s = new Settings();
+        var acc = new Account { Id = "T1", Kind = "local", Email = "me@acme-corp.com", DisplayName = "Me" };
+        s.Accounts.Add(acc);
+        Mailer.Start(s);   // a local account: its Inbox, Sent, Drafts, Trash and Spam, no server
+        long inbox = Store.FolderByRole("T1", "inbox")!.Id, trash = Store.FolderByRole("T1", "trash")!.Id, spam = Store.FolderByRole("T1", "spam")!.Id,
+             sent = Store.FolderByRole("T1", "sent")!.Id, archive = Store.EnsureFolder("T1", "Archive", "Archive", "archive");
+
+        // ---- sender cleanup ----
+        var letter = Mail("Shop News <news@shop.com>", "Deals 1");
+        letter.Headers.Add("List-Unsubscribe", "<https://shop.com/u>");
+        Put(inbox, letter);
+        Put(inbox, Mail("Shop <news@shop.com>", "Deals 2"));
+        Put(inbox, Mail("news@shop.com", "Deals 3"), MF.Seen);
+        Put(inbox, Mail("Ana Pop <ana@friend.org>", "Lunch"), MF.Seen);
+        var stats = Senders.List("T1");
+        var shop = stats.FirstOrDefault(x => x.Address == "news@shop.com");
+        check(stats[0].Address == "news@shop.com" && shop is { Count: 3, Unread: 2, Newsletter: true } && shop.Size > 0, "tools: senders counted, unread, newsletter, biggest first");
+        check(stats.Single(x => x.Address == "ana@friend.org") is { Count: 1, Unread: 0, Newsletter: false }, "tools: a person's mail isn't a newsletter");
+        check(Senders.List("T1", SenderSort.Name).First().Address == "ana@friend.org", "tools: senders sorted by name");
+        Senders.MarkRead("news@shop.com", "T1");
+        check(Senders.List("T1").Single(x => x.Address == "news@shop.com").Unread == 0, "tools: mark all read by sender");
+        Senders.Archive("news@shop.com", "T1");
+        check(Senders.Messages("news@shop.com", "T1").All(m => m.Folder == archive) && Senders.Messages("news@shop.com").Count == 3, "tools: archive all by sender");
+        var gone = Senders.Delete("news@shop.com", "T1");
+        check(gone.Count == 3 && gone.All(m => Store.Message(m.Id)!.Folder == trash) && Senders.List("T1").All(x => x.Address != "news@shop.com"), "tools: delete all by sender goes to Trash, out of the counts");
+
+        // ---- blocking ----
+        Senders.Block("@spam.biz");
+        var bid = Put(inbox, Mail("x@spam.biz", "Buy"));
+        check(MailTools.Blocked(acc, Store.Message(bid)!) && Store.Message(bid) is { Folder: var bf, Flags: var bfl } && bf == trash && bfl.HasFlag(MF.Seen), "tools: new mail from a blocked domain goes to Trash, read");
+        s.BlockedToSpam = true;
+        var bid2 = Put(inbox, Mail("y@spam.biz", "Buy again"));
+        check(MailTools.Blocked(acc, Store.Message(bid2)!) && Store.Message(bid2)!.Folder == spam, "tools: or to Spam when set");
+        check(!MailTools.Blocked(acc, Store.Message(Put(inbox, Mail("z@spam.biz.org", "Hello")))!), "tools: another domain that only contains the blocked one isn't blocked");
+
+        // ---- screener ----
+        Put(inbox, Mail("old@friends.net", "Before the screener"));
+        s.ScreenerOn = true;
+        Store.SaveContact(new Contact { Name = "Known", Email = "known@x.com" });
+        Store.Collect([new MailboxAddress("W", "written@y.com")]);
+        long Arrive(MimeMessage m) { var id = Put(inbox, m); return MailTools.Arrived(acc, Store.Message(id)!, m) ? id : -id; }
+        var held1 = Arrive(Mail("Stranger <stranger@z.com>", "Hi"));
+        var held2 = Arrive(Mail("stranger@z.com", "Hi again"));
+        check(held1 < 0 && held2 < 0 && Screener.IsHeld(-held1) && Screener.Count() == 2, "tools: screener holds a first-time sender's new mail, and their second message too");
+        check(Store.List([inbox], "", Store.Quick.None).All(m => m.FromAddr != "stranger@z.com") && Screener.List().Count == 2, "tools: held mail is out of the inbox list, in the Screener view");
+        check(!Store.UnreadCounts().TryGetValue(inbox, out var unreadNow) || Store.List([inbox], "", Store.Quick.Unread).Count == unreadNow, "tools: held mail isn't counted unread");
+        check(Arrive(Mail("known@x.com", "Hi")) > 0 && Arrive(Mail("written@y.com", "Re")) > 0 && Arrive(Mail("old@friends.net", "Again")) > 0 && Arrive(Mail("me@acme-corp.com", "note to self")) > 0,
+            "tools: a contact, someone written to, an earlier sender and my own address aren't held");
+        var sentToNew = Mail("me@acme-corp.com", "Offer", to: "Client <client@new.org>");
+        Put(sent, sentToNew, MF.Seen);
+        check(Arrive(Mail("client@new.org", "Re: Offer")) > 0, "tools: someone in Sent's recipients isn't held");
+        Screener.Approve("stranger@z.com");
+        check(Screener.Count() == 0 && Store.List([inbox], "", Store.Quick.None).Count(m => m.FromAddr == "stranger@z.com") == 2 && MailTools.IsAllowed("stranger@z.com"),
+            "tools: approving releases the held mail and allows the sender");
+        check(Arrive(Mail("stranger@z.com", "Third")) > 0, "tools: an approved sender isn't held again");
+        var held3 = Arrive(Mail("pest@w.com", "Hi"));
+        Screener.Block("pest@w.com");
+        check(held3 < 0 && Screener.Count() == 0 && Store.Message(-held3)!.Folder == spam && MailTools.IsBlocked("pest@w.com"), "tools: blocking from the Screener bins their mail and blocks them");
+        s.ScreenerOn = false;
+
+        // ---- safety ----
+        var ctx = new Safety.Context().Add("ana@friend.org", "Ana Pop").Add("bob@acme-corp.com");
+        bool Has(MimeMessage m, Safety.Kind k) => Safety.Check(m, ctx).Any(w => w.Kind == k);
+        check(Has(Mail("\"support@paypal.com\" <bad@evil.ru>", "Account"), Safety.Kind.NameAddress) && !Has(Mail("\"ana@friend.org\" <ana@friend.org>", "Hi"), Safety.Kind.NameAddress),
+            "safety: a name showing another address");
+        check(Has(Mail("Ana Pop <ana.pop.2@gmail.com>", "Urgent"), Safety.Kind.Impersonation) && !Has(Mail("Ana Pop <ana@friend.org>", "Hi"), Safety.Kind.Impersonation),
+            "safety: a contact's name with another address");
+        check(Has(Mail("x@paypa1.com", "Pay"), Safety.Kind.Lookalike) && Has(Mail("x@acmecorp.com", "Invoice"), Safety.Kind.Lookalike) && Has(Mail("x@acme-c0rp.com", "Invoice"), Safety.Kind.Lookalike),
+            "safety: lookalike domains (homoglyph digit, one letter off)");
+        check(!Has(Mail("x@mail.paypal.com", "Receipt"), Safety.Kind.Lookalike) && !Has(Mail("x@unrelated.org", "Hi"), Safety.Kind.Lookalike) && !Has(Mail("x@gmx.at", "Hi"), Safety.Kind.Lookalike),
+            "safety: the real domain, a subdomain or an unrelated short one aren't lookalikes");
+        check(Safety.Check(Mail("x@pаypal.com", "Pay"), ctx).Any(w => w is { Kind: Safety.Kind.Lookalike, Level: Safety.Level.Danger }), "safety: Cyrillic letter in a Latin domain");
+        check(Has(Mail("x@xn--mnchen-3ya.de", "Hallo"), Safety.Kind.Lookalike), "safety: punycode domain is pointed out");
+        var rt = Mail("a@shop.com", "Order");
+        rt.ReplyTo.Add(MailboxAddress.Parse("refunds@other.net"));
+        var rtOk = Mail("a@shop.com", "Order");
+        rtOk.ReplyTo.Add(MailboxAddress.Parse("help@support.shop.com"));
+        check(Has(rt, Safety.Kind.ReplyTo) && !Has(rtOk, Safety.Kind.ReplyTo), "safety: Reply-To on another domain");
+        var auth = Mail("ceo@acme-corp.com", "Wire");
+        auth.Headers.Add("Authentication-Results", "mx.me.com; spf=pass smtp.mailfrom=acme-corp.com; dkim=fail header.d=acme-corp.com; dmarc=fail");
+        var authOk = Mail("ceo@acme-corp.com", "Wire");
+        authOk.Headers.Add("Authentication-Results", "mx.me.com; spf=pass; dkim=pass; dmarc=pass");
+        authOk.Headers.Add("Authentication-Results", "older.hop; dmarc=fail");
+        check(Safety.Check(auth, ctx).Any(w => w is { Kind: Safety.Kind.AuthFailed, Level: Safety.Level.Danger } && w.Text.Contains("DKIM, DMARC")) && !Has(authOk, Safety.Kind.AuthFailed),
+            "safety: failed DKIM/DMARC in the topmost Authentication-Results");
+        var zipLocked = new byte[] { (byte)'P', (byte)'K', 3, 4, 20, 0, 1, 0, 8, 0, 0, 0 };
+        var zipPlain = new byte[] { (byte)'P', (byte)'K', 3, 4, 20, 0, 0, 0, 8, 0, 0, 0 };
+        check(Safety.Check(WithFile("ana@friend.org", "Invoice", "invoice.pdf.exe", [1, 2]), ctx).Any(w => w is { Kind: Safety.Kind.Attachment, Level: Safety.Level.Danger } && w.Text.Contains("hides")),
+            "safety: double extension .pdf.exe");
+        check(Has(WithFile("ana@friend.org", "Tool", "setup.js", [1]), Safety.Kind.Attachment) && !Has(WithFile("ana@friend.org", "Doc", "report.pdf", [1], "application/pdf"), Safety.Kind.Attachment),
+            "safety: a script attachment, not a PDF");
+        check(Has(WithFile("ana@friend.org", "Zip", "files.zip", zipLocked, "application/zip"), Safety.Kind.Attachment) && !Has(WithFile("ana@friend.org", "Zip", "files.zip", zipPlain, "application/zip"), Safety.Kind.Attachment),
+            "safety: password-protected zip, not an ordinary one");
+        check(Has(Html("ana@friend.org", "<p><a href=\"https://evil.ru/login\">https://www.paypal.com/signin</a></p>"), Safety.Kind.Link), "safety: a link showing one site and going to another");
+        check(!Has(Html("ana@friend.org", "<a href=\"https://www.paypal.com/x\">paypal.com</a> <a href=\"https://evil.ru\">Click here</a> <a href='mailto:a@b.c'>a@b.c</a>"), Safety.Kind.Link),
+            "safety: matching links and plain-text links are fine");
+        ctx.Received = 0;
+        check(Safety.Check(Mail("new@person.com", "Hello"), ctx).Any(w => w is { Kind: Safety.Kind.FirstTime, Level: Safety.Level.Info }) && !Has(Mail("ana@friend.org", "Hi"), Safety.Kind.FirstTime),
+            "safety: first-time sender is an info note, a contact isn't");
+        ctx.Received = 4;
+        check(!Has(Mail("new@person.com", "Hello"), Safety.Kind.FirstTime), "safety: a sender with earlier mail isn't first-time");
+        check(Safety.Check(Mail("ana@friend.org", "Hi"), ctx).Count == 0, "safety: an ordinary message from a contact has no warnings");
+        check(Safety.CheckRecipients(["Bob <bob@acme-c0rp.com>"], null, ctx).Any(w => w.Kind == Safety.Kind.Recipient) && Safety.CheckRecipients(["bob@acme-corp.com", "ana@friend.org"], null, ctx).Count == 0,
+            "safety: compose warns for a recipient on a lookalike domain");
+        check(Safety.CheckRecipients(["bob@acme-corp.com", "x@other.com"], "me@acme-corp.com", ctx).Any(w => w.Kind == Safety.Kind.External)
+              && !Safety.CheckRecipients(["bob@acme-corp.com", "x@other.com"], "me@gmail.com", ctx).Any(w => w.Kind == Safety.Kind.External), "safety: internal and external recipients mixed, not for a mail provider");
+        var page = MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false, [(Safety.Level.Danger, "<b>careful</b>")]);
+        check(page.Contains("&lt;b&gt;careful&lt;/b&gt;") && page.Contains("#D70015") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("role=\"alert\""), "reader: notices shown as banners, encoded; none without");
+
+        // ---- attachments index ----
+        var withFiles = Mail("files@docs.com", "Contract");
+        var bb = new BodyBuilder { HtmlBody = "<p>see <img src=\"cid:logo\"></p>" };
+        bb.Attachments.Add("contract.pdf", Encoding.ASCII.GetBytes(new string('x', 3000)), ContentType.Parse("application/pdf"));
+        var img = bb.LinkedResources.Add("logo.png", new byte[100], ContentType.Parse("image/png"));
+        img.ContentId = "logo";
+        withFiles.Body = bb.ToMessageBody();
+        var fid = Put(inbox, withFiles);
+        var pdfs = AttachmentIndex.Find("T1", kind: AttachmentKind.Pdf);
+        check(pdfs.Count == 1 && pdfs[0] is { Name: "contract.pdf", MessageId: var pm, Inline: false } && pm == fid && pdfs[0].Size >= 3000 && pdfs[0].Size < 3200, "attachments: indexed on Insert with the body, size about right");
+        check(AttachmentIndex.Find("T1", sender: "docs.com").Count == 1 && AttachmentIndex.Find("T1", inline: true).Any(a => a is { Inline: true, Kind: AttachmentKind.Image }), "attachments: inline pictures only when asked");
+        check(AttachmentIndex.Part(withFiles, pdfs[0].Part) is MimePart { FileName: "contract.pdf" }, "attachments: the row points at its part");
+        var later = WithFile("later@docs.com", "Sheet", "budget.xlsx", [1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var lid = Put(inbox, later, body: false);
+        check(AttachmentIndex.Find(name: "budget").Count == 0, "attachments: nothing indexed for a message without its body");
+        Store.SaveBody(lid, MailLabs.Html.Bytes(later));
+        check(AttachmentIndex.Find(name: "budget") is [{ Kind: AttachmentKind.Document }], "attachments: indexed when the body is saved");
+        var old = WithFile("old@docs.com", "Photos", "photos.zip", zipPlain, "application/zip");
+        var oid = Put(inbox, old, body: false);
+        Store.Run("INSERT INTO bodies(id, raw) VALUES($1,$2)", oid, MailLabs.Html.Bytes(old));   // cached before the index existed
+        Store.Set("attachments.backfill", "0");
+        Store.IndexStoredAttachments();
+        check(AttachmentIndex.Find(kind: AttachmentKind.Archive).Any(a => a.MessageId == oid) && Store.Get("attachments.backfill") == "done", "attachments: bodies already cached are indexed once");
+
+        // ---- saved searches ----
+        Put(inbox, Mail("billing@vendor.com", "Invoice 42"));
+        var ss = new SavedSearch { Name = "Invoices", Query = "invoice", AccountId = "T1" };
+        check(ss.Run().Count == 1 && ss.Unread() == 1, "saved search: runs the search in its account, counts unread");
+        check(new SavedSearch { Query = "invoice", Folder = "T1|Archive" }.Run().Count == 0 && new SavedSearch { Query = "invoice", Folder = "T1|Inbox" }.Run().Count == 1
+              && new SavedSearch { Folder = "T1|Nowhere" }.Run().Count == 0, "saved search: one folder; a folder that's gone finds nothing");
+
+        // ---- contact profile ----
+        Store.SaveContact(new Contact { Name = "Ana Pop", Email = "ana@friend.org" });
+        Put(sent, Mail("me@acme-corp.com", "Re: Lunch", to: "Ana Pop <ana@friend.org>"), MF.Seen);
+        Put(inbox, WithFile("Ana <ana@friend.org>", "Photos", "beach.jpg", [1, 2], "image/jpeg"));
+        var p = Senders.Profile("ana@friend.org");
+        check(p is { Name: "Ana Pop", Received: 2, Sent: 1, Blocked: false } && p.Contact is not null && p.First <= p.Last && p.Recent.Count >= 2 && p.Attachments.Any(a => a.Name == "beach.jpg"),
+            "profile: name, counts each way, recent conversations, files");
+
+        // ---- templates ----
+        var t = new MessageTemplate { Subject = "Hi {first name}", Body = "<p>Dear {Name}, from {my name} on {date} ({day}) {unknown}</p>" };
+        var e = t.Expand("ana@friend.org", "Me & Co", "me@acme-corp.com", new DateTime(2026, 11, 30));
+        check(e.Subject == "Hi Ana" && e.Body.Contains("Dear Ana Pop") && e.Body.Contains("Me &amp; Co") && e.Body.Contains("{unknown}")
+              && e.Body.Contains(new DateTime(2026, 11, 30).ToString("dddd")) && t.Subject == "Hi {first name}", "templates: placeholders from the contact and identity, HTML-encoded, unknown ones kept");
+        check(t.Expand("Bob Stone <bob@nowhere.com>", "Me", "me@x.com").Subject == "Hi Bob" && t.Expand(null, "Me", "me@x.com").Subject == "Hi ", "templates: name from the address as written; none known, empty");
+        check(MessageTemplate.Placeholders.Any(x => x.Token == "{first name}"), "templates: placeholders listed");
+
+        // ---- colour rules ----
+        s.ColorRules.Add(new ColorRule { Conds = [new Cond { Field = Field.From, Op = Op.Contains, Value = "vendor.com" }], Color = "#FF0000" });
+        s.ColorRules.Add(new ColorRule { Conds = [new Cond { Field = Field.Unread, Op = Op.Is }, new Cond { Field = Field.HasAttachment, Op = Op.Is }], Color = "#00AA00" });
+        var rows = Store.List([inbox], "", Store.Quick.None);
+        check(rows.Single(m => m.FromAddr == "billing@vendor.com").Color == "#FF0000" && rows.Single(m => m.FromAddr == "files@docs.com").Color == "#00AA00"
+              && rows.Single(m => m.FromAddr == "known@x.com").Color is null, "colour rules: first matching rule colours the row");
+        var tagged = rows.Single(m => m.FromAddr == "known@x.com");
+        tagged.Tags = "$label1";
+        check(Filters.Matches(new Cond { Field = Field.Tags, Op = Op.Is, Value = "$label1" }, tagged) && !Filters.Matches(new Cond { Field = Field.Tags, Op = Op.Is, Value = "$label2" }, tagged)
+              && Filters.Matches(new Cond { Field = Field.Size, Op = Op.LessThan, Value = "100" }, tagged), "colour rules: tags and size on the row");
+        s.ColorRules.Clear();
+
+        // ---- notes ----
+        var noted = Store.Message(Put(inbox, Mail("ana@friend.org", "Plans")))!;
+        MessageNotes.Set(noted, "call her back");
+        Mailer.Move([noted], archive);
+        var moved = Store.Message(noted.Id)!;
+        check(moved.Folder == archive && MessageNotes.Get(moved) == "call her back" && Store.List([archive], "", Store.Quick.None).Single(m => m.Id == noted.Id).HasNote, "notes: survive a move, shown on the row");
+        var again = Mail("ana@friend.org", "Plans");
+        again.MessageId = noted.MessageId;
+        var copy = Store.Message(Put(trash, again))!;
+        check(MessageNotes.Get(copy) == "call her back", "notes: keyed by Message-ID, so another copy has it too");
+        MessageNotes.Set(moved, "");
+        check(MessageNotes.Get(moved) is null && !Store.List([archive], "", Store.Quick.None).Single(m => m.Id == noted.Id).HasNote, "notes: empty text deletes it");
+
+        // ---- mute ----
+        var root = Mail("list@talk.org", "Long thread");
+        var rootMsg = Store.Message(Put(inbox, root, MF.Seen))!;
+        Mute.Add(rootMsg);
+        var reply = Mail("someone@talk.org", "Re: Long thread");
+        reply.InReplyTo = root.MessageId;
+        reply.References.Add(root.MessageId);
+        var rid = Put(inbox, reply);
+        bool announced = MailTools.Arrived(acc, Store.Message(rid)!, reply);
+        check(!announced && Store.Message(rid) is { Folder: var rf, Flags: var rfl } && rf == archive && rfl.HasFlag(MF.Seen), "mute: new mail in a muted conversation is read, archived, not announced");
+        check(Store.List([archive], "", Store.Quick.None).Single(m => m.Id == rid).Muted && MailTools.Quiet(Store.Message(rid)!), "mute: rows know they're muted");
+        Mute.Remove(rootMsg);
+        check(!Mute.Is(rootMsg), "mute: unmuted");
+
+        // ---- quick steps ----
+        var qs = new QuickStep { Name = "Done", Actions = [new RuleAction { Kind = Act.MarkRead }, new RuleAction { Kind = Act.Flag }, new RuleAction { Kind = Act.Move, Value = "T1|Archive" }] };
+        var target = Store.Message(Put(inbox, Mail("boss@acme-corp.com", "Report")))!;
+        bool stays = qs.Apply([target]).GetAwaiter().GetResult();
+        check(!stays && Store.Message(target.Id) is { Folder: var qf, Flags: var qfl } && qf == archive && qfl.HasFlag(MF.Seen) && qfl.HasFlag(MF.Flagged), "quick steps: read, star, move in one go");
     }
 }

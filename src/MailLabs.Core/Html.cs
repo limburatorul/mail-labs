@@ -91,20 +91,38 @@ public static partial class Html
 
     const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.5 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f;margin:18px 22px;word-wrap:break-word}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #c8d3e0;color:#555}a{color:#0068d9}</style>";
 
-    /// <summary>The page for the reader. Inline (cid:) images are served by the window from the message itself.</summary>
-    public static string ReaderPage(MimeMessage m, bool remote)
+    /// <summary>
+    /// The page for the reader. Inline (cid:) images are served by the window from the message itself. Notices (Safety's
+    /// warnings, later the signature's state) are banners above the message, coloured by level like the window's own:
+    /// blue for info, amber for a warning, red for danger. Styled inline, so the message's CSS can't hide them.
+    /// </summary>
+    public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null)
     {
-        if (m.HtmlBody is { } h) return Base + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
-        return Base + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
+        var top = Base + Notices(notices);
+        if (m.HtmlBody is { } h) return top + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
+        return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
+    }
+
+    static string Notices(IReadOnlyList<(Safety.Level Level, string Text)>? notices)
+    {
+        if (notices is not { Count: > 0 }) return "";
+        var sb = new StringBuilder();
+        foreach (var (level, text) in notices)
+        {
+            var (tint, edge) = level switch { Safety.Level.Danger => ("rgba(215,0,21,.08)", "#D70015"), Safety.Level.Warning => ("rgba(224,138,0,.08)", "#E08A00"), _ => ("rgba(0,104,217,.08)", "#0068D9") };
+            sb.Append($"<div role=\"{(level == Safety.Level.Info ? "note" : "alert")}\" style=\"display:block!important;visibility:visible!important;position:static!important;background:{tint};border-left:3px solid {edge};border-radius:10px;padding:8px 12px;margin:0 0 8px;font:13px/1.4 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f\">")
+              .Append(Encode(text)).Append("</div>");
+        }
+        return sb.ToString();
     }
 
     /// <summary>
     /// The reader page as one self-contained document, for a browser with no server behind it (the Linux app): inline
     /// pictures as data: URIs and the security rules as a meta tag, so nothing runs and nothing is fetched unless allowed.
     /// </summary>
-    public static string StandalonePage(MimeMessage m, bool remote) =>
+    public static string StandalonePage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null) =>
         "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"" + Csp(remote).Replace("https://mail.local", "") + "\">" +
-        WithDataImages(m, ReaderPage(m, remote).Replace("https://mail.local/cid/", "cid:")) + "</html>";
+        WithDataImages(m, ReaderPage(m, remote, notices).Replace("https://mail.local/cid/", "cid:")) + "</html>";
 
     /// <summary>cid: pictures of the message as data: URIs.</summary>
     public static string WithDataImages(MimeMessage m, string html)
