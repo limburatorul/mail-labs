@@ -22,7 +22,8 @@
                             <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,6">
                                 <TabPanel IsItemsHost="True" />
                             </Border>
-                            <ContentPresenter ContentSource="SelectedContent" />
+                            <!-- By this name WPF finds the open tab's content for screen readers and UI Automation. -->
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
                         </DockPanel>
                     </ControlTemplate>
                 </Setter.Value>

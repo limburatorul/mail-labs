@@ -6,7 +6,11 @@ using static MailLabs.Strings;
 
 namespace MailLabs;
 
-public sealed record Choice(string Text, object Value);
+public sealed record Choice(string Text, object Value)
+{
+    /// <summary>What a screen reader says for it in a list.</summary>
+    public override string ToString() => Text;
+}
 
 public partial class SettingsWindow : Window
 {
