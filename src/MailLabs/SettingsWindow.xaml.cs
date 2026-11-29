@@ -77,7 +77,8 @@ public partial class SettingsWindow : Window
         UndoSeconds.SelectedValue = s.UndoSeconds;
         if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
         QuickTextList.ItemsSource = s.Templates;
-        if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == T(tab));
+        if (tab == "Signatures") AccountTabs.SelectedItem = SignaturesTab;   // under Accounts, the tab that is open
+        else if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == T(tab));
         if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
         if (newRule is not null)
         {

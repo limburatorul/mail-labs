@@ -10,7 +10,7 @@ public partial class SettingsWindow
 {
     MailSignature? signature;   // the one in the editor
     bool signatureReady;        // its page is loaded: what the editor holds is this signature's
-    bool loadingSignature, editorStarted, closingAsked;
+    bool loadingSignature, editorStarted, closingAsked, signaturesOpen;
     int signatureLoads;
 
     /// <summary>(none), then the library: what every signature picker offers.</summary>
@@ -209,10 +209,14 @@ public partial class SettingsWindow
         if ((string)box.Tag == "New") x.SignatureNew = sig; else x.SignatureReply = sig;
     }
 
+    /// <summary>A tab or a sub-tab of Accounts was opened: coming to Signatures shows who uses which, leaving it keeps what was written.</summary>
     async void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (e.OriginalSource != Tabs) return;   // not a list or a picker inside a tab
-        if (e.RemovedItems.Contains(SignaturesTab)) await KeepSignature();
-        if (Tabs.SelectedItem == SignaturesTab) ShowDefaults(); else RefreshAccountPickers();
+        if (e.OriginalSource != Tabs && e.OriginalSource != AccountTabs) return;   // not a list or a picker inside a tab
+        bool now = Tabs.SelectedItem == AccountsTab && AccountTabs.SelectedItem == SignaturesTab;
+        if (now == signaturesOpen) return;
+        signaturesOpen = now;
+        if (now) ShowDefaults();
+        else { await KeepSignature(); RefreshAccountPickers(); }
     }
 }

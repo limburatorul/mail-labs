@@ -55,7 +55,7 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 
 **Import**
 - Thunderbird: accounts (IMAP, POP, Local Folders) with their identities and signatures, local mail (mbox, with read/replied/starred marks), filters (`msgFilterRules.dat`), address books, local calendar, spam training (`training.dat`).
-- Outlook (classic): POP/IMAP accounts from the registry, with their passwords when Windows can decrypt them; its signatures, pictures included (Settings, Signatures, Import from Outlook).
+- Outlook (classic): POP/IMAP accounts from the registry, with their passwords when Windows can decrypt them; its signatures, pictures included (Settings, Accounts, Signatures, Import from Outlook).
 - eM Client: best effort (see below).
 - Any app: `.mbox` and `.eml` files; `.vcf` contacts; `.ics` calendars (also by drag & drop).
 
