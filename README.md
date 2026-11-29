@@ -91,3 +91,7 @@ Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packagin
 | `MainWindow*`, `ComposeWindow*`, `SettingsWindow*`, `ImportWindow.cs`, `Dialogs.cs` | the windows |
 
 `packaginguild-release.ps1` builds the installer (`-Publish -Notes "…"` releases it). `dotnet run --project tests/MailLabs.Check` checks the spam filter, filters, Thunderbird prefs/filters/training import, vCard/iCalendar, search and the HTML safety rules and the update feed.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The bundled Fluent UI System Icons font is MIT too (Microsoft), see `src/MailLabs.Linux/Assets/LICENSE-FluentSystemIcons.txt`.
