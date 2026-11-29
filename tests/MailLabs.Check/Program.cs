@@ -218,6 +218,14 @@ DraftsCheck.Run(Check, db);
 // ---- the full local copy, the reader's own connection ----
 SyncCheck.Run(Check);
 
+// ---- the version the updater compares with ----
+{
+    var props = System.Xml.Linq.XDocument.Load(Path.Combine(StringsCheck.SourceFolders()[0], "..", "..", "Directory.Build.props"));
+    var want = Version.Parse(props.Descendants("Version").First().Value);
+    Check(Updater.Current == want && Updater.Current.Major == want.Major,
+          $"updater: the running version it compares is the app's ({Updater.Current}), not a library default (1.0.0 hid every update until 0.14.4)");
+}
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

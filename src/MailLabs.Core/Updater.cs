@@ -26,6 +26,8 @@ public static class Updater
 
     public record Release(Version Version, string Notes, string SetupName, long Size, string Sha256);
 
+    // The core library carries the app's version (Directory.Build.props). Until 0.14.4 it had none and read 1.0.0, so the
+    // installed app thought itself newer than every release and never offered one.
     public static Version Current => typeof(Updater).Assembly.GetName().Version is { } v ? new Version(v.Major, v.Minor, v.Build) : new Version(0, 0, 0);
     static Version? dismissed;   // deliberately not persisted
 

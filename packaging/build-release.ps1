@@ -5,13 +5,13 @@
 #   packaging\build-release.ps1 -Linux                ... and the Linux packages (needs the Mint, Fedora and CachyOS VMs)
 #   packaging\build-release.ps1 -Publish -Notes "…"   ... and publish everything as a GitHub release (tag v<version>)
 #
-# The version is <Version> in src\MailLabs\MailLabs.csproj. The first line of the notes is what the update bar shows.
+# The version is <Version> in Directory.Build.props (every project shares it). The first line of the notes is what the update bar shows.
 param([switch]$Publish, [switch]$Linux, [string]$Notes = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $repo = 'limburatorul/mail-labs'
-$version = ([xml](Get-Content "$root\src\MailLabs\MailLabs.csproj" -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-if (-not $version) { throw 'No <Version> in MailLabs.csproj' }
+$version = ([xml](Get-Content "$root\Directory.Build.props" -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+if (-not $version) { throw 'No <Version> in Directory.Build.props' }
 "Mail Labs $version"
 
 dotnet run --project "$root\tests\MailLabs.Check" | Select-Object -Last 1
