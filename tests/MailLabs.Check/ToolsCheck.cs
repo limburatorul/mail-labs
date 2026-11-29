@@ -271,5 +271,13 @@ static class ToolsCheck
            && !AccountSync.HasFiles(Sum(Part("text", "plain"), Part("application", "pgp-signature", name: "signature.asc", disposition: "attachment")))
            && !AccountSync.HasFiles(Sum(Part("text", "plain"))),
               "new mail: a file named only in Content-Type counts as an attachment; inline pictures and signatures don't");
+
+        // Saving an attachment leaves one file: on Windows the "downloaded from the internet" mark is a hidden NTFS
+        // stream; on Linux "name.pdf:Zone.Identifier" used to appear as a second file beside it.
+        var saveDir = Directory.CreateTempSubdirectory("maillabs-save-").FullName;
+        Files.Save(new MimeKit.MimePart("application", "pdf") { FileName = "a.pdf", Content = new MimeKit.MimeContent(new MemoryStream(new byte[] { 37, 80, 68, 70 })) }, Path.Combine(saveDir, "a.pdf"));
+        check(Directory.GetFiles(saveDir).Select(Path.GetFileName).SequenceEqual(["a.pdf"]) && File.ReadAllBytes(Path.Combine(saveDir, "a.pdf")).Length == 4,
+              "files: a saved attachment is the only file it leaves in the folder");
+        Directory.Delete(saveDir, true);
     }
 }

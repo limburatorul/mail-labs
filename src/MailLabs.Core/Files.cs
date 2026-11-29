@@ -29,6 +29,8 @@ public static class Files
             else if (part is MessagePart { Message: { } m }) m.WriteTo(f);
         }
         // Mark it as downloaded from the internet, like a browser does: Windows then warns before running it and Office opens it in Protected View.
+        // Windows only: the mark is an NTFS stream; elsewhere "name:Zone.Identifier" would be a second file beside the attachment.
+        if (!OperatingSystem.IsWindows()) return;
         try { File.WriteAllText(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n"); }
         catch (IOException) { }   // FAT/exFAT drives have no place for the mark
     }
