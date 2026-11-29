@@ -475,15 +475,10 @@ public partial class SettingsWindow : Window
 
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        // The signature in the editor is asked of its page first, which takes a moment: the window closes right after.
-        if (!closingAsked && signature is not null && signatureReady)
-        {
-            e.Cancel = true;
-            closingAsked = true;
-            await KeepSignature();
-            Close();
-            return;
-        }
+        // The signature in the editor is asked of its page, which takes a moment: everything else is saved now, the
+        // window closes right after the answer and saves again with it.
+        bool wait = !closingAsked && signature is not null && signatureReady;
+        if (wait) { e.Cancel = true; closingAsked = true; }
         foreach (var x in s.Signatures.Where(x => x.Name.Trim().Length == 0)) x.Name = Sig.UniqueName(s, "");
         s.SpamFilter = SpamOn.IsChecked == true;
         s.SpamThreshold = (int)Threshold.Value;
@@ -499,5 +494,8 @@ public partial class SettingsWindow : Window
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0); }
         s.Save();
+        if (!wait) return;
+        await KeepSignature();
+        Close();
     }
 }
