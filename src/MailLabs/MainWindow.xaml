@@ -1048,7 +1048,7 @@
                                     </DockPanel>
                                 </Button>
                                 <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding Color}" Value=""><Setter TargetName="Bar" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Color}" Value=""><Setter TargetName="Bar" Property="Fill" Value="{DynamicResource Accent}" /></DataTrigger>
                                     <DataTrigger Binding="{Binding Repeats}" Value="False"><Setter TargetName="Repeats" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>

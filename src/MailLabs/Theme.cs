@@ -114,7 +114,8 @@ public static class Theme
         r["OverlayCornerRadius"] = new CornerRadius(12);
         var field = C(t.Dark ? "#29FFFFFF" : "#21000000");
         foreach (var k in new[] { "TextControlElevationBorderBrush", "ControlElevationBorderBrush", "CircleElevationBorderBrush" }) B(k, field);
-        B("TextControlElevationBorderFocusedBrush", accent);
+        B("TextControlElevationBorderFocusedBrush", accent); B("TextControlBorderBrushFocused", accent);
+        r["TextControlBorderThemeThicknessFocused"] = new Thickness(1);   // the same 1 px edge, in the accent
         Changed?.Invoke();
     }
 

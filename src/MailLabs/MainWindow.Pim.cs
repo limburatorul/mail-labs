@@ -193,8 +193,8 @@ public partial class MainWindow
                 if (ev.IsOccurrence) label.Inlines.Add(new System.Windows.Documents.Run("\uE8EE ") { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 9 });
                 label.Inlines.Add((ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title);
                 var line = new DockPanel();
-                if (ColorBrush.Of(ev.Color) is { } dot)
-                    line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = dot, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+                // the accent when the calendar has no colour of its own, so every title starts at the same place
+                line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = ColorBrush.Of(ev.Color) ?? (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
                 line.Children.Add(label);
                 cell.Children.Add(new Border
                 {
