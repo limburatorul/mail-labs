@@ -20,7 +20,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <DockPanel>
-                            <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="11" Background="{DynamicResource Well}" Padding="3" Margin="0,0,0,6">
+                            <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="0,0,0,8">
                                 <TabPanel IsItemsHost="True" />
                             </Border>
                             <!-- By this name WPF finds the open tab's content for screen readers and UI Automation. -->
@@ -38,16 +38,17 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
                         <Grid>
-                            <Border x:Name="Lift" CornerRadius="8" Background="{DynamicResource Ground}" Effect="{StaticResource Contact1}" Visibility="Collapsed" />
-                            <Border x:Name="Bd" CornerRadius="8" Padding="16,6" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <Grid x:Name="Lift" Visibility="Collapsed">
+                                <Border CornerRadius="8" Background="{DynamicResource Raised}" Effect="{DynamicResource AmbientLift}" />
+                                <Border CornerRadius="8" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact1}" />
+                            </Grid>
+                            <Border x:Name="Bd" CornerRadius="8" Padding="16,6" Background="Transparent">
                                 <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" />
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text0}" /></Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CapsuleHover}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Hairline}" />
                                 <Setter TargetName="Lift" Property="Visibility" Value="Visible" />
                                 <Setter Property="Foreground" Value="{DynamicResource Text0}" />
                             </Trigger>
@@ -166,7 +167,7 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <ContentControl Style="{StaticResource Card}" Margin="12" Padding="14">
+    <ContentControl Style="{StaticResource Card}" Margin="12" Padding="16">
         <TabControl x:Name="Tabs" BorderThickness="0" Background="Transparent" SelectionChanged="Tabs_SelectionChanged">
             <!-- ============ Accounts: mail, calendar and contacts servers, encryption keys ============ -->
             <TabItem x:Name="AccountsTab" Header="{local:T 'Accounts'}">
@@ -537,7 +538,7 @@
                             </StackPanel>
                             <!-- The page is white in every theme, as mail is; the frame gives it the text boxes' rounded edge. -->
                             <Border x:Name="SignatureFrame" CornerRadius="10" Background="White" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4" Visibility="Hidden">
-                                <Border><wv2:WebView2 x:Name="SignatureEditor" DefaultBackgroundColor="White" Loaded="SignatureEditor_Loaded" /></Border>
+                                <Border><wv2:WebView2 x:Name="SignatureEditor" DefaultBackgroundColor="White" Loaded="SignatureEditor_Loaded" local:WebCorners.Radius="6" /></Border>
                             </Border>
                         </DockPanel>
                     </Grid>

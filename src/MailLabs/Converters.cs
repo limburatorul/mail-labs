@@ -47,6 +47,20 @@ public sealed class FolderIcon : System.Windows.Data.IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>
+/// A capsule's corner radius: half its shorter side (WPF draws a larger radius as an ellipse, not a capsule). One value
+/// (the height of a button) or several (width and height of a scroll thumb, which may stand either way).
+/// </summary>
+public sealed class Capsule : System.Windows.Data.IValueConverter, System.Windows.Data.IMultiValueConverter
+{
+    public static readonly Capsule Instance = new();
+    public object Convert(object value, Type t, object p, CultureInfo c) => new System.Windows.CornerRadius(value is double h ? h / 2 : 0);
+    public object Convert(object[] values, Type t, object p, CultureInfo c) =>
+        new System.Windows.CornerRadius(values.OfType<double>().DefaultIfEmpty(0).Min() / 2);
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+    public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>Visible when the value is there (the conversation count badge).</summary>
 public sealed class NotNull : System.Windows.Data.IValueConverter
 {

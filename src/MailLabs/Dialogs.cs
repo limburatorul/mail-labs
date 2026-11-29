@@ -16,7 +16,7 @@ public static class Dialogs
             Title = title, Owner = owner, Width = width, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
             FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13,
-            Content = new Border { Padding = new Thickness(20), Child = content },
+            Content = new ContentControl { Style = (Style)Application.Current.FindResource("Card"), Margin = new Thickness(12), Padding = new Thickness(20), Content = content },
         };
         w.SetResourceReference(Control.BackgroundProperty, "Ground");
         w.SetResourceReference(Control.ForegroundProperty, "Text0");
@@ -59,10 +59,10 @@ public static class Dialogs
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner, Topmost = owner is null,
             FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13.5,
         };
-        var card = new Grid { Margin = new Thickness(40, 24, 40, 56), MaxWidth = 440, MinWidth = 320 };   // room around it for the shadow
-        var glass = new Border { CornerRadius = new CornerRadius(18), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Ambient2") };
+        var card = new Grid { Margin = new Thickness(56, 36, 56, 84), MaxWidth = 440, MinWidth = 320 };   // room around it for the shadow (elevation 3)
+        var glass = new Border { CornerRadius = new CornerRadius(16), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Ambient3") };
         glass.SetResourceReference(Border.BackgroundProperty, "GlassStrong");
-        var ring = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Contact2") };
+        var ring = new Border { CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Contact3") };
         ring.SetResourceReference(Border.BorderBrushProperty, "ShadowRing");
         var body = new StackPanel { Margin = new Thickness(24, 22, 20, 18) };
         card.Children.Add(glass); card.Children.Add(ring); card.Children.Add(body);

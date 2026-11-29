@@ -49,31 +49,52 @@ public static class Theme
 
         B("Accent", accent);
         B("AccentHover", Mix(accent, Colors.White, 0.12));
-        B("AccentTint", WithAlpha(accent, (byte)(t.Dark ? 0x40 : 0x29)));
+        B("AccentPressed", Mix(accent, Colors.Black, 0.14));
+        B("AccentTint", WithAlpha(accent, (byte)(t.Dark ? 0x47 : 0x26)));
+        B("AccentTintHover", WithAlpha(accent, (byte)(t.Dark ? 0x5C : 0x38)));
         B("AccentText", Shade(t.Dark ? 0.35 : 0.25));
+        B("FocusBrush", WithAlpha(t.Dark ? Mix(accent, Colors.White, 0.25) : accent, 0xB3));
         B("Ground", ground);
         B("Glass", card);
-        B("ReaderCard", t.Dark ? WithAlpha(card, 0xF2) : C("#E6FFFFFF"));
+        B("ReaderCard", card);
         if (t.Dark)
         {
-            A("Text0", "#F2F2F7"); A("Text1", "#CCFFFFFF"); A("Text2", "#99FFFFFF"); A("Hairline", "#1FFFFFFF"); A("Muted", "#66FFFFFF");
-            A("RowHover", "#14FFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#1FFFFFFF"); A("CapsuleHover", "#33FFFFFF");
-            A("HoverFill", "#24FFFFFF"); A("PressFill", "#36FFFFFF"); A("PillHover", "#3DFFFFFF"); A("HoverRing", "#40FFFFFF");
-            B("GlassStrong", Mix(ground, Colors.White, 0.08)); A("ShadowRing", "#33000000");
-            A("Danger", "#FF453A"); A("DangerTint", "#26FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340"); A("AmberTint", "#24FFB340");
+            A("Text0", "#F5F5F7"); A("Text1", "#CCFFFFFF"); A("Text2", "#99FFFFFF"); A("Hairline", "#1AFFFFFF"); A("Muted", "#66FFFFFF");
+            A("RowHover", "#0FFFFFFF"); A("Well", "#14FFFFFF"); A("Capsule", "#1AFFFFFF"); A("CapsuleHover", "#29FFFFFF");
+            A("HoverFill", "#1FFFFFFF"); A("PressFill", "#33FFFFFF"); A("PillHover", "#29FFFFFF"); A("HoverRing", "#40FFFFFF");
+            B("GlassStrong", Mix(card, Colors.White, 0.07)); B("Raised", Mix(card, Colors.White, 0.2)); A("ShadowRing", "#59000000");
+            A("ScrollThumb", "#59FFFFFF"); A("ScrollThumbHover", "#8CFFFFFF");
+            A("Danger", "#FF453A"); A("DangerTint", "#29FF453A"); A("Success", "#32D74B"); A("Amber", "#FFB340"); A("AmberTint", "#24FFB340"); A("Star", "#FFB340");
         }
         else
         {
-            A("Text0", "#1D1D1F"); A("Text1", "#BD000000"); A("Text2", "#99000000"); A("Hairline", "#1A000000"); A("Muted", "#5C000000");
-            A("RowHover", "#0D000000"); A("Well", "#0F000000"); A("Capsule", "#C7FFFFFF"); A("CapsuleHover", "#F2FFFFFF");
-            A("HoverFill", "#17000000"); A("PressFill", "#26000000"); A("PillHover", "#FFFFFFFF"); A("HoverRing", "#29000000");
-            A("GlassStrong", "#FFF6F7FA"); A("ShadowRing", "#0D000000");
-            A("Danger", "#D70015"); A("DangerTint", "#1AD70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00"); A("AmberTint", "#1FE0A000");
+            A("Text0", "#1D1D1F"); A("Text1", "#BD000000"); A("Text2", "#99000000"); A("Hairline", "#17000000"); A("Muted", "#5C000000");
+            A("RowHover", "#0A000000"); A("Well", "#0F000000"); A("Capsule", "#0F000000"); A("CapsuleHover", "#1A000000");
+            A("HoverFill", "#14000000"); A("PressFill", "#24000000"); A("PillHover", "#1A000000"); A("HoverRing", "#29000000");
+            A("GlassStrong", "#FFFFFFFF"); A("Raised", "#FFFFFFFF"); A("ShadowRing", "#0F000000");
+            A("ScrollThumb", "#4D000000"); A("ScrollThumbHover", "#80000000");
+            A("Danger", "#D70015"); A("DangerTint", "#17D70015"); A("Success", "#1A7F37"); A("Amber", "#A05A00"); A("AmberTint", "#1FE0A000"); A("Star", "#E08A00");
         }
+        // Card edge: light catching the top of the surface; on dark grounds it is what separates a card from the window.
         var edge = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
-        edge.GradientStops.Add(new GradientStop(C(t.Dark ? "#26FFFFFF" : "#F2FFFFFF"), 0));
-        edge.GradientStops.Add(new GradientStop(C(t.Dark ? "#08FFFFFF" : "#66FFFFFF"), 1));
+        edge.GradientStops.Add(new GradientStop(C(t.Dark ? "#24FFFFFF" : "#00FFFFFF"), 0));
+        edge.GradientStops.Add(new GradientStop(C(t.Dark ? "#0DFFFFFF" : "#00FFFFFF"), 1));
         r["GlassEdge"] = Frozen(edge);
+
+        // Elevation (docs/design.md): a wide, soft ambient shadow plus a tight contact shadow, both black. Level 1: cards on
+        // the window. Level 2: floating chrome (popups, menus, the undo capsule). Level 3: dialogs. Black on a dark ground needs
+        // more opacity to read at all, so dark themes use stronger values and lean on the edge light.
+        double strength = t.Dark ? 3.6 : 1;
+        void Shadow(string name, double blur, double depth, double opacity) =>
+            r[name] = Frozen(new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = blur, ShadowDepth = depth, Direction = 270, Color = Colors.Black, Opacity = Math.Min(opacity * strength, 0.6),
+                RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance,
+            });
+        Shadow("Ambient1", 30, 8, 0.10); Shadow("Contact1", 3, 1, 0.10);
+        Shadow("Ambient2", 36, 12, 0.12); Shadow("Contact2", 5, 1, 0.10);
+        Shadow("Ambient3", 56, 20, 0.16); Shadow("Contact3", 8, 2, 0.12);
+        Shadow("AmbientLift", 8, 2, 0.10);   // the raised segment of a segmented control, with Contact1
 
         // Fluent's own controls (text boxes, check boxes, combo boxes) take the accent from these.
         r["SystemAccentColor"] = accent;
@@ -87,6 +108,13 @@ public static class Theme
         foreach (var k in new[] { "AccentFillColorDefaultBrush", "AccentFillColorSelectedTextBackgroundBrush", "TextControlFocusedBorderBrush", "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked" })
             B(k, accent);
         B("AccentTextFillColorPrimaryBrush", Shade(0.3));
+        // Fluent's text boxes and combo boxes in the same shape as ours: radius 8, a quiet hairline all round, the accent
+        // all round when focused (Fluent's default is a darker bottom line, a Windows tell).
+        r["ControlCornerRadius"] = new CornerRadius(8);
+        r["OverlayCornerRadius"] = new CornerRadius(12);
+        var field = C(t.Dark ? "#29FFFFFF" : "#21000000");
+        foreach (var k in new[] { "TextControlElevationBorderBrush", "ControlElevationBorderBrush", "CircleElevationBorderBrush" }) B(k, field);
+        B("TextControlElevationBorderFocusedBrush", accent);
         Changed?.Invoke();
     }
 

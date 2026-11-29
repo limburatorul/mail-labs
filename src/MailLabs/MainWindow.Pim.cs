@@ -188,15 +188,17 @@ public partial class MainWindow
             var todays = events.Where(ev => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d)).ToList();
             foreach (var ev in todays.Take(3))
             {
-                // A calendar with a colour of its own shows it as a bar at the pill's left edge; a repeat as a small icon.
+                // A calendar with a colour of its own shows it as a dot before the title (never a stripe); a repeat as a small icon.
                 var label = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") };
                 if (ev.IsOccurrence) label.Inlines.Add(new System.Windows.Documents.Run("\uE8EE ") { FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 9 });
                 label.Inlines.Add((ev.AllDay ? "" : ev.Start.ToString("t", culture) + " ") + ev.Title);
-                var bar = ColorBrush.Of(ev.Color);
+                var line = new DockPanel();
+                if (ColorBrush.Of(ev.Color) is { } dot)
+                    line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = dot, Margin = new Thickness(0, 0, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(label);
                 cell.Children.Add(new Border
                 {
-                    CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(0, 0, 0, 2),
-                    BorderBrush = bar, BorderThickness = new Thickness(bar is null ? 0 : 3, 0, 0, 0), Child = label,
+                    CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(6, 1, 6, 2), Margin = new Thickness(0, 0, 0, 2), Child = line,
                 });
             }
             if (todays.Count > 3) cell.Children.Add(new TextBlock { Text = T("+{0} more", todays.Count - 3), FontSize = 11, Foreground = (Brush)FindResource("Text2") });

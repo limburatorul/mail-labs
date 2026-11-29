@@ -5,6 +5,16 @@ using System.Windows;
 namespace MailLabs;
 
 /// <summary>
+/// Transition lengths (docs/design.md): short, eased out; zero when Windows' "Animation effects" is off. Read once, as
+/// <c>{x:Static local:Motion.Fast}</c> in XAML and from code, so every animation in the app follows the same setting.
+/// </summary>
+public static class Motion
+{
+    public static readonly Duration Fast = new(TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 120 : 0));
+    public static readonly Duration Base = new(TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 200 : 0));
+}
+
+/// <summary>
 /// One Mail Labs per Windows session (two would fight over the same cache and connections). Starting it again shows
 /// the running one; "MailLabs.exe mailto:ana@example.com" opens a new message there.
 /// </summary>

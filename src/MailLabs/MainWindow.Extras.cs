@@ -49,16 +49,16 @@ public partial class MainWindow
         UndoBar.BeginAnimation(OpacityProperty, null);
         if (UndoBar.Visibility == Visibility.Visible) return;
         UndoBar.Visibility = Visibility.Visible;
-        var ms = SystemParameters.ClientAreaAnimation ? 260 : 0;
+        var ms = SystemParameters.ClientAreaAnimation ? 200 : 0;
         ((System.Windows.Media.TranslateTransform)UndoBar.RenderTransform).BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,
-            new System.Windows.Media.Animation.DoubleAnimation(24, 0, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new System.Windows.Media.Animation.QuinticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+            new System.Windows.Media.Animation.DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(ms)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
         UndoBar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms / 2)));
     }
 
     void HideUndoBar()
     {
         if (UndoBar.Visibility != Visibility.Visible) return;
-        var fade = new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 180 : 0));
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 160 : 0));
         fade.Completed += (_, _) => { if (UndoBar.Opacity == 0) UndoBar.Visibility = Visibility.Collapsed; };
         UndoBar.BeginAnimation(OpacityProperty, fade);
     }

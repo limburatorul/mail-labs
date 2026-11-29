@@ -42,9 +42,9 @@ public sealed class ImportWindow : Window
         foreach (var f in found)
             if (s.Accounts.Any(a => Same(a, f.Account))) f.Selected = false;
 
-        var root = new DockPanel { Margin = new Thickness(22) };
+        var root = new DockPanel();
         var head = new StackPanel();
-        head.Children.Add(new TextBlock { Text = T("Import"), Style = (Style)FindResource("SectionTitle"), FontSize = 20 });
+        head.Children.Add(new TextBlock { Text = T("Import"), Style = (Style)FindResource("LargeTitle") });
         head.Children.Add(new TextBlock
         {
             Text = found.Count == 0 ? T("No Thunderbird, Outlook or eM Client accounts on this computer.")
@@ -103,10 +103,10 @@ public sealed class ImportWindow : Window
         }
         root.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(14), Background = (Brush)FindResource("Glass"), Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(10), Background = (Brush)FindResource("Well"), Padding = new Thickness(14, 12, 6, 4),
             Child = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         });
-        Content = root;
+        Content = new ContentControl { Style = (Style)FindResource("Card"), Margin = new Thickness(12), Padding = new Thickness(20), Content = root };
     }
 
     static bool Same(Account a, Account b) =>

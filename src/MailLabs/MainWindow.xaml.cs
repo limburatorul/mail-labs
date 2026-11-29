@@ -378,7 +378,7 @@ public partial class MainWindow : Window
 
     async Task InitWeb()
     {
-        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView2"));
+        var env = await WebEditor.Environment();
         await Web.EnsureCoreWebView2Async(env);
         var w = Web.CoreWebView2;
         w.Settings.IsScriptEnabled = false;   // mail never runs code
@@ -547,7 +547,6 @@ public partial class MainWindow : Window
     void PgpBannerLook(bool warn, string icon)
     {
         PgpBanner.SetResourceReference(Border.BackgroundProperty, warn ? "AmberTint" : "AccentTint");
-        PgpText.SetResourceReference(TextBlock.ForegroundProperty, warn ? "Amber" : "AccentText");
         PgpIcon.SetResourceReference(TextBlock.ForegroundProperty, warn ? "Amber" : "AccentText");
         PgpIcon.Text = icon;
     }

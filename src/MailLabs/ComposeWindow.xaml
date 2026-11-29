@@ -88,8 +88,8 @@
                     <TextBlock Text="{local:T 'Subject'}" Style="{StaticResource Field}" />
                     <TextBox x:Name="Subject" TextChanged="Subject_TextChanged" />
                 </DockPanel>
-                <Popup x:Name="Suggest" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
-                    <Border Background="{DynamicResource GlassStrong}" CornerRadius="10" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="4" MinWidth="320">
+                <Popup x:Name="Suggest" Placement="Bottom" HorizontalOffset="-16" StaysOpen="False" AllowsTransparency="True">
+                    <ContentControl Style="{StaticResource PopupSurface}" MinWidth="352">
                         <ListBox x:Name="SuggestList" BorderThickness="0" MaxHeight="240" ItemContainerStyle="{StaticResource SidebarItem}" PreviewMouseLeftButtonUp="SuggestList_Click">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -100,13 +100,13 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                    </Border>
+                    </ContentControl>
                 </Popup>
                 <ItemsControl x:Name="Files" Margin="0,0,0,6">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                            <Border CornerRadius="14" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />

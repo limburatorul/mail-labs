@@ -98,12 +98,16 @@ public static partial class Html
 
     public static bool HasRemote(string html) => Remote().IsMatch(html);
 
-    const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.5 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f;margin:18px 22px;word-wrap:break-word}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0}blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #c8d3e0;color:#555}a{color:#0068d9}</style>";
+    // The reading surface (docs/design.md): the system font of either platform, comfortable margins, plain text kept to a
+    // readable line length, quotes as a quiet tinted block (no side rule), links in the app's blue.
+    const string Font = "'Segoe UI Variable Text','Segoe UI',system-ui,Cantarell,'Noto Sans',sans-serif";
+    const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.55 " + Font + ";color:#1d1d1f;margin:20px 28px 32px;word-wrap:break-word;-webkit-font-smoothing:antialiased}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0;max-width:46em}blockquote{margin:10px 0;padding:8px 14px;border:0;border-radius:10px;background:rgba(0,0,0,.04);color:#48484a}a{color:#0068d9}</style>";
 
     /// <summary>
     /// The page for the reader. Inline (cid:) images are served by the window from the message itself. Notices (Safety's
-    /// warnings, later the signature's state) are banners above the message, coloured by level like the window's own:
-    /// blue for info, amber for a warning, red for danger. Styled inline, so the message's CSS can't hide them.
+    /// warnings, later the signature's state) are tinted rounded blocks above the message with an icon, the level shown
+    /// by the tint and the icon's colour, like the window's own: blue for info, amber for a warning, red for danger.
+    /// Styled inline, so the message's CSS can't hide them.
     /// </summary>
     public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null)
     {
@@ -118,11 +122,25 @@ public static partial class Html
         var sb = new StringBuilder();
         foreach (var (level, text) in notices)
         {
-            var (tint, edge) = level switch { Safety.Level.Danger => ("rgba(215,0,21,.08)", "#D70015"), Safety.Level.Warning => ("rgba(224,138,0,.08)", "#E08A00"), _ => ("rgba(0,104,217,.08)", "#0068D9") };
-            sb.Append($"<div role=\"{(level == Safety.Level.Info ? "note" : "alert")}\" style=\"display:block!important;visibility:visible!important;position:static!important;background:{tint};border-left:3px solid {edge};border-radius:10px;padding:8px 12px;margin:0 0 8px;font:13px/1.4 'Segoe UI Variable Text','Segoe UI',sans-serif;color:#1d1d1f\">")
-              .Append(Encode(text)).Append("</div>");
+            var (tint, ink) = level switch { Safety.Level.Danger => ("rgba(215,0,21,.08)", "#D70015"), Safety.Level.Warning => ("rgba(224,138,0,.11)", "#B86E00"), _ => ("rgba(0,104,217,.08)", "#0068D9") };
+            sb.Append($"<div role=\"{(level == Safety.Level.Info ? "note" : "alert")}\" style=\"display:flex!important;visibility:visible!important;position:static!important;align-items:flex-start;gap:10px;background:{tint};border:0;border-radius:12px;padding:10px 14px;margin:0 0 8px;font:13px/1.45 {Font};color:#1d1d1f\">")
+              .Append(NoticeIcon(level, ink))
+              .Append("<span style=\"flex:1;min-width:0\">").Append(Encode(text)).Append("</span></div>");
         }
         return sb.ToString();
+    }
+
+    // The level's symbol, drawn inline (no font needed, so the Linux app shows the same): an i in a circle, an exclamation
+    // in a triangle, an exclamation in a circle.
+    static string NoticeIcon(Safety.Level level, string ink)
+    {
+        var shape = level switch
+        {
+            Safety.Level.Danger => $"<circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"{ink}\"/><rect x=\"7.1\" y=\"3.6\" width=\"1.8\" height=\"5.6\" rx=\".9\" fill=\"#fff\"/><circle cx=\"8\" cy=\"11.6\" r=\"1.05\" fill=\"#fff\"/>",
+            Safety.Level.Warning => $"<path d=\"M6.7 1.9a1.5 1.5 0 0 1 2.6 0l5.9 10.4a1.5 1.5 0 0 1-1.3 2.2H2.1a1.5 1.5 0 0 1-1.3-2.2z\" fill=\"{ink}\"/><rect x=\"7.15\" y=\"5.2\" width=\"1.7\" height=\"4.8\" rx=\".85\" fill=\"#fff\"/><circle cx=\"8\" cy=\"12\" r=\"1\" fill=\"#fff\"/>",
+            _ => $"<circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"{ink}\"/><rect x=\"7.1\" y=\"6.8\" width=\"1.8\" height=\"5.6\" rx=\".9\" fill=\"#fff\"/><circle cx=\"8\" cy=\"4.5\" r=\"1.05\" fill=\"#fff\"/>",
+        };
+        return $"<svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" style=\"flex:none;margin-top:1px\">{shape}</svg>";
     }
 
     /// <summary>
@@ -186,7 +204,7 @@ public static partial class Html
 
     /// <summary>The compose editor: an editable page; the window drives formatting through ExecuteScriptAsync.</summary>
     public static string ComposePage(string bodyHtml) =>
-        "<!doctype html><html><head>" + Base.Replace("margin:18px 22px", "margin:0") +
+        "<!doctype html><html><head>" + Base.Replace("margin:20px 28px 32px", "margin:0") +
         "<style>#ed{min-height:calc(100vh - 32px);padding:16px 20px;outline:none}</style></head><body><div id=\"ed\" contenteditable=\"true\" spellcheck=\"true\">" +
         bodyHtml + "</div></body></html>";
 }

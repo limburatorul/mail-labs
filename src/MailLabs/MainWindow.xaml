@@ -74,12 +74,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="10" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
                             <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentTint}" /></Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions><Condition Property="IsSelected" Value="True" /><Condition Property="IsMouseOver" Value="True" /></MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentTintHover}" />
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -93,10 +97,15 @@
             </Style.Triggers>
         </Style>
 
+        <!-- The gap between two cards resizes them: the cursor says so, and a grip shows only while the pointer is there. -->
         <ControlTemplate x:Key="SplitterTemplate" TargetType="GridSplitter">
-            <Border Background="Transparent">
-                <Border Width="4" Height="56" CornerRadius="2" Background="{DynamicResource Muted}" Opacity="0.45" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Background="Transparent" Cursor="SizeWE">
+                <Border x:Name="Grip" Width="4" Height="40" CornerRadius="2" Background="{DynamicResource Muted}" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="0.6" /></Trigger>
+                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="0.9" /></Trigger>
+            </ControlTemplate.Triggers>
         </ControlTemplate>
 
         <!-- Disclosure chevron: points right, turns down when open; invisible on folders without subfolders. -->
@@ -115,8 +124,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="90" Duration="0:0:0.16" /></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.16" /></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="90" Duration="{x:Static local:Motion.Fast}"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                                <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="0" Duration="{x:Static local:Motion.Fast}"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -192,15 +201,9 @@
             <Setter Property="Background" Value="{DynamicResource Well}" />
             <Setter Property="Padding" Value="12,4" />
             <Setter Property="Margin" Value="0,0,6,6" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource HoverFill}" /></Trigger>
-            </Style.Triggers>
         </Style>
         <Style x:Key="WellDangerPill" TargetType="Button" BasedOn="{StaticResource WellPill}">
             <Setter Property="Foreground" Value="{DynamicResource Danger}" />
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource DangerTint}" /></Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="StateChip" TargetType="Border">
@@ -300,12 +303,12 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="64" />
+            <ColumnDefinition Width="68" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Rail: the three places, settings at the bottom. -->
-        <DockPanel Margin="10,14,0,14">
+        <DockPanel Margin="12,12,0,12">
             <Button DockPanel.Dock="Bottom" Content="&#xE713;" Style="{StaticResource ToolButton}" Width="44" Height="44" ToolTip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
             <Button DockPanel.Dock="Bottom" Content="&#xE896;" Style="{StaticResource ToolButton}" Width="44" Height="44" Margin="0,0,0,4" ToolTip="{local:T 'Import from Thunderbird, Outlook, eM Client, mbox or .eml'}" Click="Import_Click" />
             <StackPanel>
@@ -317,12 +320,12 @@
         </DockPanel>
 
         <!-- ================= Mail ================= -->
-        <Grid x:Name="MailView" Grid.Column="1" Margin="8,14,14,14">
+        <Grid x:Name="MailView" Grid.Column="1" Margin="0,12,12,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SideCol" Width="250" MinWidth="190" />
-                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition x:Name="ListCol" Width="400" MinWidth="300" />
-                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" MinWidth="360" />
             </Grid.ColumnDefinitions>
 
@@ -418,7 +421,7 @@
                         </StackPanel>
                     </DockPanel>
                     <!-- Inbox split by kind of mail; only when turned on in Settings. -->
-                    <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" Visibility="Collapsed">
+                    <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
                         <UniformGrid Rows="1">
                             <RadioButton x:Name="KindAll" Content="{local:T 'All'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" IsChecked="True" Checked="Kind_Checked" />
                             <RadioButton x:Name="KindPeople" Content="{local:T 'People'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
@@ -427,7 +430,7 @@
                         </UniformGrid>
                     </Border>
                     <!-- Senders: the order, as a segmented control. -->
-                    <Border x:Name="SenderSortBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="3" Margin="4,0,4,8" Visibility="Collapsed">
+                    <Border x:Name="SenderSortBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
                         <UniformGrid Rows="1">
                             <RadioButton Content="{local:T 'Messages'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" IsChecked="True" Tag="Count" Checked="SenderSort_Checked" />
                             <RadioButton Content="{local:T 'Unread'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Unread" Checked="SenderSort_Checked" />
@@ -504,19 +507,21 @@
                                             <RowDefinition />
                                             <RowDefinition />
                                         </Grid.RowDefinitions>
-                                        <!-- Colour rule: a thin bar on the row's left edge (the colour is the user's own, as for tags). -->
-                                        <Border Grid.RowSpan="3" Width="3" CornerRadius="1.5" Margin="-9,1,0,1" HorizontalAlignment="Left"
-                                                Background="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center"
                                                  Visibility="{Binding Unread, Converter={StaticResource BoolVis}}" />
                                         <DockPanel Grid.Column="1">
-                                            <Border DockPanel.Dock="Right" CornerRadius="7" Background="{DynamicResource Well}" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
+                                            <Border DockPanel.Dock="Right" CornerRadius="8" Background="{DynamicResource Well}" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center"
                                                     Visibility="{Binding Members, Converter={x:Static local:NotNull.Instance}}">
                                                 <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{DynamicResource Text1}" />
                                             </Border>
-                                            <TextBlock Text="{Binding Sender}" Style="{StaticResource Weighted}" FontSize="13.5" />
+                                            <TextBlock Text="{Binding Sender}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontSize="13.5" />
                                         </DockPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
+                                            <!-- Colour rule: a small dot by the time, as Apple Mail shows a flag's colour (the colour is the user's own, as for tags). -->
+                                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}"
+                                                     Visibility="{Binding Fill, RelativeSource={RelativeSource Self}, Converter={x:Static local:NotNull.Instance}}" />
+                                            <TextBlock Text="{Binding When}" FontSize="12" Foreground="{DynamicResource Text2}" />
+                                        </StackPanel>
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShownSubject}" Style="{StaticResource Weighted}" Margin="0,1,0,0" />
                                         <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
                                             <TextBlock Text="&#xE7ED;" Style="{StaticResource Icon}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" ToolTip="{local:T 'Muted'}"
@@ -527,7 +532,7 @@
                                                        Visibility="{Binding Answered, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="6,0,0,0"
                                                        Visibility="{Binding Clip, Converter={StaticResource BoolVis}}" />
-                                            <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="#E08A00" Margin="6,0,0,0"
+                                            <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Star}" Margin="6,0,0,0"
                                                        Visibility="{Binding Flagged, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE840;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="{local:T 'Pinned'}"
                                                        Visibility="{Binding Pinned, Converter={StaticResource BoolVis}}" />
@@ -537,7 +542,7 @@
                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border CornerRadius="6" Background="{Binding Converter={x:Static local:TagBrush.Instance}}" Padding="6,0" Margin="0,0,4,0">
+                                                        <Border CornerRadius="5" Background="{Binding Converter={x:Static local:TagBrush.Instance}}" Padding="6,0,6,1" Margin="0,0,6,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Converter={x:Static local:TagName.Instance}}" FontSize="11" Foreground="White" />
                                                         </Border>
                                                     </DataTemplate>
@@ -622,8 +627,8 @@
                              The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
                         <Grid x:Name="UndoBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
                             <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
-                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" Effect="{StaticResource Ambient2}" />
-                            <Border CornerRadius="24" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{StaticResource Contact2}" />
+                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" Effect="{DynamicResource Ambient2}" />
+                            <Border CornerRadius="24" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
                             <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" Padding="22,8,8,8">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
@@ -715,12 +720,12 @@
                                     </StackPanel>
                                 </StackPanel>
                             </DockPanel>
-                            <Popup x:Name="ContactPopup" PlacementTarget="{Binding ElementName=SenderButton}" Placement="Bottom" VerticalOffset="6" StaysOpen="False" AllowsTransparency="True">
-                                <Border Background="{DynamicResource GlassStrong}" CornerRadius="14" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Width="380">
+                            <Popup x:Name="ContactPopup" PlacementTarget="{Binding ElementName=SenderButton}" Placement="Bottom" HorizontalOffset="-16" VerticalOffset="2" StaysOpen="False" AllowsTransparency="True">
+                                <ContentControl Style="{StaticResource PopupSurface}" Padding="0" Width="412">
                                     <ScrollViewer MaxHeight="540" VerticalScrollBarVisibility="Auto">
-                                        <ContentControl x:Name="ContactCard" ContentTemplate="{StaticResource PersonTemplate}" Margin="18,16" Focusable="False" />
+                                        <ContentControl x:Name="ContactCard" ContentTemplate="{StaticResource PersonTemplate}" Margin="20,18" Focusable="False" />
                                     </ScrollViewer>
-                                </Border>
+                                </ContentControl>
                             </Popup>
                             <!-- The conversation: one quiet bar; opened, a short list that scrolls, so the message keeps its room. -->
                             <Border x:Name="ConversationBox" CornerRadius="10" Background="{DynamicResource Well}" Margin="0,12,0,0" Visibility="Collapsed">
@@ -766,51 +771,54 @@
                                     </ListBox>
                                 </StackPanel>
                             </Border>
-                            <!-- Banners -->
-                            <Border x:Name="ScreenerBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <!-- Notices: a tinted surface with an icon; severity is the tint and the icon's colour, never a stripe. -->
+                            <Border x:Name="ScreenerBanner" Style="{StaticResource Notice}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <Button Content="{local:T 'Allow'}" Style="{StaticResource Pill}" Padding="10,3" Click="ScreenerAllow_Click" />
-                                        <Button Content="{local:T 'Block'}" Style="{StaticResource DangerPill}" Padding="10,3" Margin="6,0,0,0" Click="ScreenerBlock_Click" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{local:T 'Allow'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="ScreenerAllow_Click" />
+                                        <Button Content="{local:T 'Block'}" Style="{StaticResource DangerPill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="6,0,0,0" Click="ScreenerBlock_Click" />
                                     </StackPanel>
-                                    <TextBlock Text="&#xEA18;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                                    <TextBlock Text="{local:T 'Waiting for your decision'}" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="&#xEA18;" Style="{StaticResource NoticeIcon}" />
+                                    <TextBlock Text="{local:T 'Waiting for your decision'}" Style="{StaticResource NoticeText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="RemoteBanner" CornerRadius="10" Background="#14E08A00" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border x:Name="RemoteBanner" Style="{StaticResource Notice}" Background="{DynamicResource AmberTint}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                        <Button Content="{local:T 'Load images'}" Style="{StaticResource Pill}" Padding="10,3" Click="LoadRemote_Click" />
-                                        <Button x:Name="TrustButton" Content="{local:T 'Always from this sender'}" Style="{StaticResource Pill}" Padding="10,3" Margin="6,0,0,0" Click="TrustSender_Click" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{local:T 'Load images'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="LoadRemote_Click" />
+                                        <Button x:Name="TrustButton" Content="{local:T 'Always from this sender'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="6,0,0,0" Click="TrustSender_Click" />
                                     </StackPanel>
-                                    <TextBlock Text="{local:T 'Images from the web are blocked.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Amber}" />
+                                    <TextBlock Text="&#xEB9F;" Style="{StaticResource NoticeIcon}" Foreground="{DynamicResource Amber}" />
+                                    <TextBlock Text="{local:T 'Images from the web are blocked.'}" Style="{StaticResource NoticeText}" />
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="SpamBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border x:Name="SpamBanner" Style="{StaticResource Notice}" Background="{DynamicResource DangerTint}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="{local:T 'Not spam'}" Style="{StaticResource Pill}" Padding="10,3" Click="NotSpam_Click" />
-                                    <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Not spam'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" VerticalAlignment="Center" Click="NotSpam_Click" />
+                                    <TextBlock Text="&#xE7BA;" Style="{StaticResource NoticeIcon}" Foreground="{DynamicResource Danger}" />
+                                    <TextBlock Text="{local:T 'Spam. Links and images are turned off.'}" Style="{StaticResource NoticeText}" />
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="LinksBanner" CornerRadius="10" Background="{DynamicResource DangerTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border x:Name="LinksBanner" Style="{StaticResource Notice}" Background="{DynamicResource DangerTint}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="{local:T 'Show anyway'}" Style="{StaticResource Pill}" Padding="10,3" Click="LinksOn_Click" />
-                                    <TextBlock Text="{local:T 'Links in this message are turned off.'}" Style="{StaticResource Hint}" VerticalAlignment="Center" Foreground="{DynamicResource Danger}" />
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Show anyway'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" VerticalAlignment="Center" Click="LinksOn_Click" />
+                                    <TextBlock Text="&#xE71B;" Style="{StaticResource NoticeIcon}" Foreground="{DynamicResource Danger}" />
+                                    <TextBlock Text="{local:T 'Links in this message are turned off.'}" Style="{StaticResource NoticeText}" />
                                 </DockPanel>
                             </Border>
                             <!-- OpenPGP: the passphrase wasn't given (Try again), or a key came attached (Import). The state itself is a notice on the page. -->
-                            <Border x:Name="PgpBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border x:Name="PgpBanner" Style="{StaticResource Notice}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button x:Name="PgpButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" Click="PgpBanner_Click" />
-                                    <TextBlock x:Name="PgpIcon" Text="&#xE72E;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                                    <TextBlock x:Name="PgpText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button x:Name="PgpButton" DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="8,0,0,0" VerticalAlignment="Center" Click="PgpBanner_Click" />
+                                    <TextBlock x:Name="PgpIcon" Text="&#xE72E;" Style="{StaticResource NoticeIcon}" />
+                                    <TextBlock x:Name="PgpText" Style="{StaticResource NoticeText}" />
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="InviteBanner" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border x:Name="InviteBanner" Style="{StaticResource Notice}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Padding="10,3" Click="AddInvite_Click" />
-                                    <TextBlock Text="&#xE787;" Style="{StaticResource Icon}" Foreground="{DynamicResource AccentText}" Margin="0,0,8,0" />
-                                    <TextBlock x:Name="InviteText" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <Button DockPanel.Dock="Right" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" VerticalAlignment="Center" Click="AddInvite_Click" />
+                                    <TextBlock Text="&#xE787;" Style="{StaticResource NoticeIcon}" />
+                                    <TextBlock x:Name="InviteText" Style="{StaticResource NoticeText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </Border>
                             <!-- The private note on this message: a yellow slip; click to change it. -->
@@ -851,32 +859,40 @@
                             </ItemsControl>
                             <Border Height="1" Background="{DynamicResource Hairline}" Margin="-22,6,-16,0" />
                         </StackPanel>
-                        <Border CornerRadius="0,0,18,18" ClipToBounds="True">
-                            <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" />
-                        </Border>
+                        <!-- The page is a window of its own drawn over WPF, so the card cannot clip it: it is cut to a rounded shape
+                             (WebCorners) a little inside a white rounded backing, whose smooth edge is what shows at the corners. -->
+                        <Grid>
+                            <Border CornerRadius="0,0,16,16" Background="White" />
+                            <Border><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" local:WebCorners.Radius="0,0,18,18" /></Border>
+                        </Grid>
                     </DockPanel>
                 </Grid>
             </ContentControl>
         </Grid>
 
         <!-- ================= Contacts ================= -->
-        <Grid x:Name="ContactsView" Grid.Column="1" Margin="8,14,14,14" Visibility="Collapsed">
+        <Grid x:Name="ContactsView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="360" />
-                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <ContentControl Style="{StaticResource Card}" Padding="10">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="4,2,4,10">
-                        <TextBlock Text="{local:T 'Contacts'}" Style="{StaticResource SectionTitle}" FontSize="18" VerticalAlignment="Center" />
+                        <TextBlock Text="{local:T 'Contacts'}" Style="{StaticResource LargeTitle}" VerticalAlignment="Center" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="&#xE896;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Import vCard (.vcf)'}" Click="ContactsImport_Click" />
                             <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Export all as vCard (.vcf)'}" Click="ContactsExport_Click" />
                             <Button Content="&#xE710;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'New contact'}" Click="ContactNew_Click" />
                         </StackPanel>
                     </DockPanel>
-                    <TextBox x:Name="ContactSearch" DockPanel.Dock="Top" Margin="4,0,4,8" TextChanged="ContactSearch_TextChanged" ToolTip="{local:T 'Search contacts'}" />
+                    <Grid DockPanel.Dock="Top" Margin="4,0,4,8">
+                        <TextBox x:Name="ContactSearch" Padding="34,7,10,7" TextChanged="ContactSearch_TextChanged" ToolTip="{local:T 'Search contacts'}" AutomationProperties.Name="{local:T 'Search contacts'}" />
+                        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
+                        <TextBlock Text="{local:T 'Search contacts'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Text.IsEmpty, ElementName=ContactSearch, Converter={StaticResource BoolVis}}" />
+                    </Grid>
                     <!-- With calendar accounts: which address book the list shows. -->
                     <ComboBox x:Name="ContactBooks" DockPanel.Dock="Top" Margin="4,0,4,8" Visibility="Collapsed" SelectionChanged="ContactBooks_SelectionChanged"
                               AutomationProperties.Name="{local:T 'Address book'}" />
@@ -928,12 +944,12 @@
         </Grid>
 
         <!-- ================= Tasks ================= -->
-        <Grid x:Name="TasksView" Grid.Column="1" Margin="8,14,14,14" Visibility="Collapsed">
+        <Grid x:Name="TasksView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
             <ContentControl Style="{StaticResource Card}" Padding="22" MaxWidth="760" HorizontalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
                         <CheckBox x:Name="ShowDone" DockPanel.Dock="Right" Content="{local:T 'Show completed'}" VerticalAlignment="Center" Click="ShowDone_Click" />
-                        <TextBlock Text="{local:T 'Tasks'}" Style="{StaticResource SectionTitle}" FontSize="20" />
+                        <TextBlock Text="{local:T 'Tasks'}" Style="{StaticResource LargeTitle}" />
                     </DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
                         <TextBox x:Name="NewTask" Padding="34,8,10,8" KeyDown="NewTask_KeyDown" />
@@ -981,10 +997,10 @@
         </Grid>
 
         <!-- ================= Calendar ================= -->
-        <Grid x:Name="CalendarView" Grid.Column="1" Margin="8,14,14,14" Visibility="Collapsed">
+        <Grid x:Name="CalendarView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="320" />
             </Grid.ColumnDefinitions>
             <ContentControl Style="{StaticResource Card}" Padding="14">
@@ -992,7 +1008,7 @@
                     <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
                         <Button Content="&#xE76B;" Style="{StaticResource ToolButton}" Click="MonthPrev_Click" ToolTip="{local:T 'Previous month'}" />
                         <Button Content="&#xE76C;" Style="{StaticResource ToolButton}" Click="MonthNext_Click" ToolTip="{local:T 'Next month'}" />
-                        <TextBlock x:Name="MonthTitle" Style="{StaticResource SectionTitle}" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <TextBlock x:Name="MonthTitle" Style="{StaticResource LargeTitle}" VerticalAlignment="Center" Margin="10,0,0,0" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="{local:T 'Today'}" Style="{StaticResource Pill}" Click="Today_Click" />
                             <Button Content="&#xE896;" Style="{StaticResource ToolButton}" Margin="6,0,0,0" ToolTip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
@@ -1016,12 +1032,12 @@
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="Bd" CornerRadius="10" Background="{DynamicResource AccentTint}" Padding="12,8" Margin="0,0,0,6"><ContentPresenter /></Border>
                                             <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#400068D9" /></Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentTintHover}" /></Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Button.Template>
                                     <DockPanel>
-                                        <Border x:Name="Bar" Width="3" CornerRadius="1.5" Margin="-4,1,9,1" Background="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
+                                        <Ellipse x:Name="Bar" Width="8" Height="8" Margin="0,6,8,0" VerticalAlignment="Top" Fill="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" /><!-- the calendar's own colour: a dot, never a stripe -->
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentText}" />
                                             <TextBlock FontSize="12" Foreground="{DynamicResource Text1}"><Run Text="{Binding Time, Mode=OneWay}" /> <Run Text="{Binding Location, Mode=OneWay}" /></TextBlock>

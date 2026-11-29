@@ -10,6 +10,59 @@ using static MailLabs.Strings;
 
 namespace MailLabs;
 
+/// <summary>
+/// Rounded corners for a WebView2. Its page is a window of its own drawn over WPF (airspace), so no WPF clip or rounded
+/// card cuts it: its window gets a region with the corners cut round, in device pixels, made again on every size or DPI
+/// change. A region's edge is not antialiased, so the radius is set a little larger than the card's and a white rounded
+/// backing sits behind (MainWindow's reader): the smooth corner that shows is WPF's.
+/// <c>local:WebCorners.Radius="0,0,18,18"</c> in XAML.
+/// </summary>
+public static class WebCorners
+{
+    public static readonly DependencyProperty RadiusProperty = DependencyProperty.RegisterAttached("Radius", typeof(CornerRadius), typeof(WebCorners),
+        new PropertyMetadata(new CornerRadius(), (d, _) =>
+        {
+            if (d is not WebView2 v) return;
+            v.SizeChanged -= Changed; v.SizeChanged += Changed;
+            v.DpiChanged -= Changed; v.DpiChanged += Changed;
+            v.Loaded -= Changed; v.Loaded += Changed;
+            v.CoreWebView2InitializationCompleted -= Changed; v.CoreWebView2InitializationCompleted += Changed;
+            Apply(v);
+        }));
+    public static CornerRadius GetRadius(DependencyObject d) => (CornerRadius)d.GetValue(RadiusProperty);
+    public static void SetRadius(DependencyObject d, CornerRadius r) => d.SetValue(RadiusProperty, r);
+
+    static void Changed(object? sender, EventArgs e) { if (sender is WebView2 v) Apply(v); }
+
+    static void Apply(WebView2 v)
+    {
+        if (v.Handle == IntPtr.Zero || v.ActualWidth <= 0 || v.ActualHeight <= 0) return;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(v);
+        int w = (int)Math.Round(v.ActualWidth * dpi.DpiScaleX), h = (int)Math.Round(v.ActualHeight * dpi.DpiScaleY);
+        var r = GetRadius(v);
+        var rgn = CreateRectRgn(0, 0, w, h);
+        void Cut(double radius, int x, int y, int cx, int cy)   // (x, y): the corner; (cx, cy): which way is inside
+        {
+            int d = (int)Math.Round(radius * dpi.DpiScaleX);
+            if (d <= 0) return;
+            int x0 = cx > 0 ? x : x - d, y0 = cy > 0 ? y : y - d;
+            var square = CreateRectRgn(x0, y0, x0 + d, y0 + d);
+            var round = CreateEllipticRgn(cx > 0 ? x : x - 2 * d, cy > 0 ? y : y - 2 * d, cx > 0 ? x + 2 * d + 1 : x + 1, cy > 0 ? y + 2 * d + 1 : y + 1);
+            CombineRgn(square, square, round, 4);   // RGN_DIFF: what lies outside the curve
+            CombineRgn(rgn, rgn, square, 4);
+            DeleteObject(square); DeleteObject(round);
+        }
+        Cut(r.TopLeft, 0, 0, 1, 1); Cut(r.TopRight, w, 0, -1, 1); Cut(r.BottomRight, w, h, -1, -1); Cut(r.BottomLeft, 0, h, 1, -1);
+        if (SetWindowRgn(v.Handle, rgn, true) == 0) DeleteObject(rgn);   // on success the window owns the region
+    }
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern IntPtr CreateEllipticRgn(int l, int t, int r, int b);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern int CombineRgn(IntPtr dest, IntPtr a, IntPtr b, int mode);
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr hwnd, IntPtr rgn, bool redraw);
+}
+
 /// <summary>What the compose window and the signature editor in Settings share: the editable page in a WebView2 and its toolbar's commands.</summary>
 static class WebEditor
 {
@@ -20,7 +73,7 @@ static class WebEditor
     /// </summary>
     public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed)
     {
-        var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView2"));
+        var env = await Environment();
         await view.EnsureCoreWebView2Async(env);
         var w = view.CoreWebView2;
         w.Settings.AreDevToolsEnabled = false;
@@ -38,6 +91,14 @@ static class WebEditor
     }
 
     public const string Page = "https://mail.local/compose";
+
+    /// <summary>
+    /// The browser every WebView2 of the app shares (one data folder, so one set of options for all): thin overlay scroll
+    /// bars, as the window's own, instead of Chromium's classic ones with arrows.
+    /// </summary>
+    public static Task<CoreWebView2Environment> Environment() =>
+        CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView2"),
+            new CoreWebView2EnvironmentOptions { ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay });
 
     /// <summary>
     /// WebView2 runs in processes of its own, and they can die (a crash, the Edge runtime updating itself, low memory).
@@ -62,6 +123,7 @@ static class WebEditor
         for (int i = 0; ; i++)
         {
             var fresh = new WebView2 { DefaultBackgroundColor = old.DefaultBackgroundColor };
+            WebCorners.SetRadius(fresh, WebCorners.GetRadius(old));
             if (old.Parent is Decorator d) d.Child = fresh;
             old.Dispose();
             try { await start(fresh); return fresh; }
