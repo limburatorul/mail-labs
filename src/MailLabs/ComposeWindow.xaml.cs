@@ -27,6 +27,7 @@ public partial class ComposeWindow : Window
     readonly string messageId;
     string body = "";
     bool sent, changed;
+    bool saved;   // it is in Drafts as it stands: closing doesn't ask about a draft again
     bool signaturePicked;   // a signature was chosen by hand in this message: changing From no longer swaps it
     TextBox? suggestFor;
 
@@ -304,6 +305,7 @@ public partial class ComposeWindow : Window
         RemoveOldDrafts(includeOriginal: true);
         var up = Mailer.SaveCopy(a, m, "drafts", MF.Seen | MF.Draft);
         changed = false;
+        saved = true;
         // On an IMAP account it is on disk now and on the server a moment later, or when the account next connects: say which.
         Status.Text = up is null ? T("Draft saved {0:t}", DateTime.Now) : T("Draft saved on this computer. It will be uploaded when the account connects.");
         if (up is not null) ShowUploaded(up, m.Subject ?? "");
@@ -324,7 +326,7 @@ public partial class ComposeWindow : Window
 
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (sent || !(changed || Subject.Text.Length > 0 && mode == ComposeMode.New)) return;
+        if (sent || !(changed || !saved && Subject.Text.Length > 0 && mode == ComposeMode.New)) return;
         var r = Dialogs.Ask(this, T("Keep this message as a draft?"), [T("Save draft"), T("Discard"), T("Keep writing")]);
         if (r is 2 or -1) { e.Cancel = true; return; }
         if (r == 0)
