@@ -32,15 +32,13 @@ public partial class App : Application
             catch (CryptographicException) { return null; }
         };
         // The command line (Automation.cs): no window, an answer on stdout/stderr and an exit code. This is a windowed
-        // program, so it has no console of its own: output redirected by the caller (Cron Labs, a script) arrives as it
-        // is; started from cmd or PowerShell without redirection, it borrows that console.
-        if (e.Args is ["--do", ..] or ["--version"])
+        // program, so it has no console of its own: output redirected by the caller (Cron Labs, Stash) arrives as it
+        // is; started from cmd or PowerShell without redirection it borrows that console, but the shell doesn't wait
+        // for it. In a console the program to use is mail-labs.exe, next to this one (src\MailLabs.Cli).
+        if (Automation.IsCommandLine(e.Args))
         {
             if (GetStdHandle(-11) is 0 or -1 || GetStdHandle(-12) is 0 or -1) AttachConsole(-1);
-            int code = 0;
-            if (e.Args[0] == "--version") Automation.Print(Automation.Version, error: false);
-            else code = Automation.Cli(e.Args[1..]);
-            Environment.Exit(code);
+            Environment.Exit(Automation.CommandLine(e.Args));
         }
         bool tray = e.Args.Contains("--tray");   // in the notification area, without showing the window
         var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));

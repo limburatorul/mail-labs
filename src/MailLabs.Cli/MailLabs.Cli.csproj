@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- mail-labs.exe: Mail Labs' command line as a console program (Windows). MailLabs.exe is a windowed program, which
+       PowerShell and cmd neither wait for nor show the output of. Referenced by src\MailLabs, so it is built and
+       published into the app's folder with the same settings and runs on the runtime that is there: it adds only
+       itself (the libraries it uses are the app's). The Linux app is its own console program, also called mail-labs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>mail-labs</AssemblyName>
+    <RootNamespace>MailLabs</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>../../assets/maillabs.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MailLabs.Core\MailLabs.Core.csproj" />
+  </ItemGroup>
+
+</Project>

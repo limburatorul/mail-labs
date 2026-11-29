@@ -10,7 +10,7 @@ namespace MailLabs;
 /// Mail Labs among the other Protagonist Labs apps (Windows): each app leaves its card in
 /// %APPDATA%\ProtagonistLabs\apps\&lt;id&gt;.json and shares what it has in data\&lt;id&gt;.&lt;kind&gt;.json. Nothing is sent anywhere.
 ///
-///   apps\maillabs.json           that Mail Labs is here, where its program is, how to call it
+///   apps\maillabs.json           that Mail Labs is here, where its programs are (exe, and console: mail-labs.exe), how to call them
 ///   data\maillabs.info.json      names only (accounts, Quick Steps, filters, saved searches, templates), for pickers
 ///   data\maillabs.newmail.json   the last 200 messages that arrived, only while Cron Labs is installed
 ///
@@ -48,11 +48,12 @@ public static class Family
         ["name"] = "Mail Labs",
         ["version"] = version,
         ["exe"] = exe,
+        ["console"] = Path.Combine(Path.GetDirectoryName(exe) ?? "", "mail-labs.exe"),   // the same command line for a console: a shell waits for it
         ["data"] = Path.GetFullPath(data),
         ["edition"] = "free",
         ["paid"] = false,
         ["page"] = "https://protagonistlabs.app/maillabs/",
-        ["commands"] = new JsonObject { ["compose"] = new JsonArray("mailto:{address}"), ["cli"] = new JsonArray("--do", "{command}", "…") },
+        ["commands"] = new JsonObject { ["compose"] = new JsonArray("mailto:{address}"), ["cli"] = new JsonArray("--do", "{command}", "…"), ["console"] = new JsonArray("--do", "{command}", "…") },
     };
 
     internal static JsonObject Info(Settings s) => new()

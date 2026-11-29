@@ -14,8 +14,10 @@ using MimeKit.Utils;
 namespace MailLabs;
 
 /// <summary>
-/// The command line: <c>MailLabs.exe --do &lt;command&gt; [options]</c> (Linux: <c>mail-labs --do …</c>), what Cron Labs,
-/// Stash and scripts call. One Mail Labs per user owns the connections and the cache, so a command is carried out by
+/// The command line: <c>mail-labs --do &lt;command&gt; [options]</c>, what Cron Labs, Stash and scripts call. On Windows
+/// mail-labs.exe is the console program next to the app (src\MailLabs.Cli): a shell waits for it and shows what it
+/// prints; MailLabs.exe, a windowed program, takes the same arguments for programs that capture the output.
+/// One Mail Labs per user owns the connections and the cache, so a command is carried out by
 /// the running app: the short-lived program that was started sends it over a local pipe (this user only), started in
 /// the notification area first when it isn't running, prints the answer and ends with its exit code:
 /// 0 done, 1 done with something to report (nothing matched, something skipped), 2 failed.
@@ -33,7 +35,8 @@ public static partial class Automation
     const StringComparison ic = StringComparison.OrdinalIgnoreCase;
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static string Version => (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(Automation).Assembly).GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
+    /// <summary>The app's version: the program's own. mail-labs.exe sets it to that of the MailLabs.exe it stands next to.</summary>
+    public static string Version { get; set; } = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(Automation).Assembly).GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
 
     // ---------- names: one Mail Labs per user, per data folder ----------
 
@@ -45,8 +48,8 @@ public static partial class Automation
     public static readonly string Suffix = Environment.GetEnvironmentVariable("MAILLABS_DATA") is { Length: > 0 } dir
         ? "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(dir).TrimEnd('\\', '/').ToUpperInvariant())))[..10] : "";
 
-    /// <summary>Held by the running app. Windows: per session; Linux: a plain name is per process session, so Global\ with the user's name.</summary>
-    public static readonly string MutexName = OperatingSystem.IsWindows() ? @"Local\MailLabs.Single" + Suffix : @"Global\mail-labs-" + Environment.UserName + Suffix;
+    /// <summary>Held by the running app. Windows: per session; Linux: a plain name is per process session, so Global\ with the user's name. The check program gives it another name.</summary>
+    public static string MutexName { get; internal set; } = OperatingSystem.IsWindows() ? @"Local\MailLabs.Single" + Suffix : @"Global\mail-labs-" + Environment.UserName + Suffix;
     /// <summary>"Show your window": an event on Windows, a pipe on Linux.</summary>
     public static readonly string ShowName = OperatingSystem.IsWindows() ? @"Local\MailLabs.Show" + Suffix : "mail-labs-show-" + Environment.UserName + Suffix;
     /// <summary>The check program gives its own pipe another name, so it can never be the real app's.</summary>
@@ -82,13 +85,55 @@ public static partial class Automation
 
     // ---------- arguments ----------
 
-    public const string Usage = "Usage: --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, empty, quit, status, export-secrets, import-secrets. Dates are local time in the plain list, UTC (ISO 8601) with --json. See the README (\"Command line and automation\").";
+    public const string Usage = "Usage: mail-labs --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, empty, quit, status, export-secrets, import-secrets. mail-labs --help lists their options.";
+
+    /// <summary>--help: the README's command table as text.</summary>
+    public const string Help = """
+        Usage: mail-labs --do <command> [options]
+               mail-labs --version
+               mail-labs --help
+        Windows: MailLabs.exe takes the same arguments, for programs that capture its output.
+
+        A command is carried out by the Mail Labs that is running; if it isn't running it is started in the
+        notification area first. Text on standard output (--json where noted), errors on standard error.
+        Exit codes: 0 done, 1 done with something to report (nothing matched, something skipped), 2 failed.
+        Options take their value as the next argument. --timeout <seconds> (default 120) bounds the wait.
+
+        Which messages ("selection"): --id <n> (repeatable), or --search "<text>" or --saved-search "<name>";
+        narrowed by --account <name or address>, --folder <name or path> (default: every folder but Spam and
+        Trash), --unread, --attachments, --since <yyyy-MM-dd or 7d>; at most --limit <n> (500).
+
+        send              Sends a message and waits until the server took it.
+                          --account, --from <identity address>, --to --cc --bcc (repeatable or comma-separated),
+                          --subject, --body <text> or --body-file <path> (UTF-8; - reads standard input), --html,
+                          --attach <path> (repeatable), --template "<name>", --signature "<name>" or
+                          --no-signature, --sign, --encrypt
+        check             Checks the accounts for new mail now and waits for it.  --account
+        list              Lists the messages: id, date, from, subject, separated by tabs; 1 when none.
+                          selection, --json (dates in UTC)
+        save-attachments  Saves the attached files into a folder; never overwrites.
+                          selection, --to <folder>, --types pdf,xlsx, --name "{date}-{from}-{subject}-{name}",
+                          --mark-read
+        export            Writes the messages as files.
+                          selection, --to <folder or file>, --format eml (default) or mbox (--to is the file)
+        apply             Runs a Quick Step, or a filter's actions, on the messages.
+                          selection (required), --quick-step "<name>" or --filter "<name>"
+        mark              Marks the messages.
+                          selection (required), one of --read --unread --star --unstar
+        empty             Empties Trash and/or Spam, for good.  --trash, --spam, --account
+        status            Whether Mail Labs is running, its version, data folder and accounts. Doesn't start it.
+                          --json
+        quit              Closes Mail Labs completely and returns once it is gone. Doesn't start it.
+        export-secrets    Writes the accounts' passwords as readable JSON. Works without the app.  --to <file>
+        import-secrets    Stores the passwords from such a file and deletes it. Mail Labs must not be running.
+                          --from <file>
+        """;
 
     static readonly string[] SelectValues = ["id", "search", "account", "folder", "since", "saved-search", "limit"];
     static readonly string[] SelectFlags = ["unread", "attachments"];
 
     /// <summary>Each command's options: the ones that take a value (the next argument) and the switches.</summary>
-    static readonly Dictionary<string, (string[] Values, string[] Flags)> Commands = new()
+    internal static readonly Dictionary<string, (string[] Values, string[] Flags)> Commands = new()
     {
         ["send"] = (["account", "from", "to", "cc", "bcc", "subject", "body", "body-file", "attach", "template", "signature"], ["html", "sign", "encrypt", "no-signature"]),
         ["check"] = (["account"], []),
@@ -127,7 +172,11 @@ public static partial class Automation
         public List<string> List(string name) => [.. All(name).SelectMany(v => v.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))];
     }
 
-    /// <summary>The arguments after --do. Anything unknown is refused: a mistyped option must not quietly mean "everything".</summary>
+    /// <summary>
+    /// The arguments after --do. Anything unknown is refused: a mistyped option must not quietly mean "everything".
+    /// Everything that can be said about them without the app is said here (<see cref="Validate"/>), so the program
+    /// that was started refuses a mistake before it connects to anything or starts Mail Labs.
+    /// </summary>
     internal static Args Parse(IReadOnlyList<string> args, string cwd)
     {
         if (args.Count == 0) throw new Fail("No command given.");
@@ -144,10 +193,72 @@ public static partial class Automation
             if (name == "timeout") a.Timeout = int.TryParse(args[i], CultureInfo.InvariantCulture, out var t) && t is > 0 and <= 86400 ? t : throw new Fail("--timeout takes seconds, 1 to 86400.");
             else { if (!a.Values.TryGetValue(name, out var list)) a.Values[name] = list = []; list.Add(args[i]); }
         }
+        Validate(a);
         return a;
     }
 
+    /// <summary>What is wrong with a command's options whatever the mail: names (accounts, folders, templates) and files are the running app's to look up.</summary>
+    static void Validate(Args a)
+    {
+        foreach (var (name, values) in a.Values)
+            if (values.Count > 1 && !(name is "id" or "attach" or "types" || a.Command == "send" && name is "to" or "cc" or "bcc")) throw new Fail($"--{name} was given more than once.");
+        if (Commands[a.Command].Values.Contains("id"))   // the commands that take a selection
+        {
+            if ((a.Values.ContainsKey("id") ? 1 : 0) + (a.Values.ContainsKey("search") ? 1 : 0) + (a.Values.ContainsKey("saved-search") ? 1 : 0) > 1) throw new Fail("Use one of --id, --search and --saved-search.");
+            Ids(a);
+            Limit(a);
+            if (a.One("since") is { } since) Since(since);
+        }
+        switch (a.Command)
+        {
+            case "send":
+                if (a.Values.ContainsKey("body") && a.Values.ContainsKey("body-file")) throw new Fail("Use --body or --body-file, not both.");
+                if (a.Values.ContainsKey("signature") && a.Has("no-signature")) throw new Fail("Use --signature or --no-signature, not both.");
+                var all = new InternetAddressList();
+                foreach (var what in new[] { "to", "cc", "bcc" }) Recipients(all, a.List(what), what);
+                if (all.Count == 0 && !a.Values.ContainsKey("template")) throw new Fail("Nobody to send to: --to, --cc or --bcc.");   // a template may bring its own
+                break;
+            case "mark":
+                // --unread is this command's own switch (mark as unread); next to --read it can only mean "the unread ones".
+                if ((a.Has("read") ? 1 : 0) + (a.Has("unread") && !a.Has("read") ? 1 : 0) + (a.Has("star") ? 1 : 0) + (a.Has("unstar") ? 1 : 0) != 1) throw new Fail("mark takes one of --read, --unread, --star, --unstar.");
+                NeedSelection(a);
+                break;
+            case "apply":
+                if (a.Values.ContainsKey("quick-step") == a.Values.ContainsKey("filter")) throw new Fail("apply takes --quick-step or --filter, with its name.");
+                NeedSelection(a);
+                break;
+            case "empty":
+                if (!a.Has("trash") && !a.Has("spam")) throw new Fail("empty takes --trash and/or --spam.");
+                break;
+            case "save-attachments": a.Need("to"); break;
+            case "export":
+                a.Need("to");
+                if ((a.One("format") ?? "eml").ToLowerInvariant() is not ("eml" or "mbox")) throw new Fail("--format is eml or mbox.");
+                break;
+            case "export-secrets": a.Need("to"); break;
+            case "import-secrets": a.Need("from"); break;
+        }
+    }
+
     // ---------- the program that was started with --do ----------
+
+    /// <summary>Whether a program was started for its command line, not to open the app.</summary>
+    public static bool IsCommandLine(string[] args) => args is ["--do" or "--version" or "--help", ..];
+
+    /// <summary>
+    /// The whole command line: --version, --help, --do …; anything else is answered with the usage and exit 2
+    /// (mail-labs.exe never opens the app; the apps come here only when <see cref="IsCommandLine"/>).
+    /// </summary>
+    public static int CommandLine(string[] args)
+    {
+        switch (args)
+        {
+            case ["--version"]: Print(Version, error: false); return 0;
+            case ["--help"] or ["--do", "help" or "--help"]: Print(Help, error: false); return 0;
+            case ["--do", ..]: return Cli(args[1..]);
+            default: Print(Usage, error: true); return 2;
+        }
+    }
 
     /// <summary>
     /// Everything after --do: carries the command out (here for the few that work without the app, else in the running
@@ -177,7 +288,11 @@ public static partial class Automation
         else (error ? Console.Error : Console.Out).Write(text);
     }
 
-    static async Task<Result> Client(string[] args, string cwd)
+    /// <summary>Starts the app when a command needs it and it isn't running. The check program counts the calls instead.</summary>
+    internal static Action StartApp = StartInTray;
+
+    /// <summary>Wrong arguments end here, with the usage, before the app is looked for, asked or started.</summary>
+    internal static async Task<Result> Client(string[] args, string cwd)
     {
         Args a;
         try { a = Parse(args, cwd); }
@@ -204,7 +319,7 @@ public static partial class Automation
         }
         catch (Fail f) { return new(2, "", f.Message); }
 
-        if (!running) StartInTray();
+        if (!running) StartApp();
         var r = await Ask(args, cwd, a.Timeout, running ? "Mail Labs is running but doesn't answer." : "Mail Labs couldn't start.");
         if (a.Command != "quit" || r.Code != 0) return r;
 
@@ -241,7 +356,9 @@ public static partial class Automation
     /// </summary>
     static void StartInTray()
     {
-        var exe = Environment.ProcessPath ?? throw new IOException("Mail Labs couldn't start: its program isn't known.");
+        // Windows: MailLabs.exe in this program's folder, which is that program itself or the console's mail-labs.exe.
+        var exe = OperatingSystem.IsWindows() ? Path.Combine(AppContext.BaseDirectory, "MailLabs.exe")
+            : Environment.ProcessPath ?? throw new IOException("Mail Labs couldn't start: its program isn't known.");
         ProcessStartInfo psi;
         if (OperatingSystem.IsWindows()) psi = new ProcessStartInfo(exe, "--tray") { UseShellExecute = true };
         else
@@ -373,10 +490,9 @@ public static partial class Automation
     /// </summary>
     internal static List<Msg> Select(Args a, bool unreadIsFilter = true)
     {
-        var ids = a.All("id");
+        var ids = Ids(a);
         string? search = a.One("search"), saved = a.One("saved-search"), folder = a.One("folder");
-        if ((ids.Count > 0 ? 1 : 0) + (search is null ? 0 : 1) + (saved is null ? 0 : 1) > 1) throw new Fail("Use one of --id, --search and --saved-search.");
-        int limit = a.One("limit") is not { } lim ? 500 : int.TryParse(lim, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : throw new Fail("--limit takes a number above 0.");
+        int limit = Limit(a);
         DateTimeOffset? since = a.One("since") is { } sv ? Since(sv) : null;
         var quick = (unreadIsFilter && a.Has("unread") ? Store.Quick.Unread : 0) | (a.Has("attachments") ? Store.Quick.Attachments : 0);
 
@@ -392,8 +508,7 @@ public static partial class Automation
 
         IEnumerable<Msg> list;
         if (ids.Count > 0)
-            list = ids.Select(t => long.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : throw new Fail($"--id takes a message's number, not {t}"))
-                .Distinct().Select(Store.Message).OfType<Msg>().Where(m => !scoped || scope.Contains(m.Folder));
+            list = ids.Select(Store.Message).OfType<Msg>().Where(m => !scoped || scope.Contains(m.Folder));
         else if (saved is not null)
             list = (Mailer.S.SavedSearches.ToArray().FirstOrDefault(x => x.Name.Equals(saved, ic)) ?? throw new Fail($"No such saved search: {saved}"))
                 .Run(200_000).Where(m => !scoped || scope.Contains(m.Folder));
@@ -406,6 +521,10 @@ public static partial class Automation
         if (quick.HasFlag(Store.Quick.Attachments)) list = list.Where(m => m.HasAttachments && Family.Attachments(m) > 0);
         return [.. list.Take(limit)];
     }
+
+    static List<long> Ids(Args a) => [.. a.All("id").Select(t => long.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : throw new Fail($"--id takes a message's number, not {t}")).Distinct()];
+
+    static int Limit(Args a) => a.One("limit") is not { } lim ? 500 : int.TryParse(lim, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : throw new Fail("--limit takes a number above 0.");
 
     /// <summary>Commands that change mail want to be told which: with no selection at all they would act on the newest 500 messages everywhere.</summary>
     static void NeedSelection(Args a)
@@ -445,10 +564,7 @@ public static partial class Automation
 
     static Result Mark(Args a)
     {
-        // --unread is this command's own switch (mark as unread); next to --read it can only mean "the unread ones".
-        bool read = a.Has("read"), unread = a.Has("unread") && !read, star = a.Has("star"), unstar = a.Has("unstar");
-        if ((read ? 1 : 0) + (unread ? 1 : 0) + (star ? 1 : 0) + (unstar ? 1 : 0) != 1) throw new Fail("mark takes one of --read, --unread, --star, --unstar.");
-        NeedSelection(a);
+        bool read = a.Has("read"), unread = a.Has("unread") && !read, star = a.Has("star");   // exactly one of the four: Validate
         var msgs = Select(a, unreadIsFilter: read);
         Mailer.SetFlag(msgs, read || unread ? MF.Seen : MF.Flagged, read || star);
         return Count(msgs.Count, "marked");
@@ -457,10 +573,8 @@ public static partial class Automation
     static async Task<Result> Apply(Args a)
     {
         string? step = a.One("quick-step"), filter = a.One("filter");
-        if ((step is null) == (filter is null)) throw new Fail("apply takes --quick-step or --filter, with its name.");
         var quick = step is null ? null : Mailer.S.QuickSteps.ToArray().FirstOrDefault(q => q.Name.Equals(step, ic)) ?? throw new Fail($"No such Quick Step: {step}");
         var rule = filter is null ? null : Mailer.S.Rules.ToArray().FirstOrDefault(r => r.Name.Equals(filter, ic)) ?? throw new Fail($"No such filter: {filter}");
-        NeedSelection(a);
         var msgs = Select(a);
         if (quick is not null) await quick.Apply(msgs);
         else
@@ -472,7 +586,6 @@ public static partial class Automation
     static Result Empty(Args a)
     {
         var roles = new[] { "trash", "spam" }.Where(a.Has).ToList();
-        if (roles.Count == 0) throw new Fail("empty takes --trash and/or --spam.");
         var only = a.One("account") is { } acc ? Account(acc).Id : null;
         int n = 0;
         foreach (var x in Mailer.S.Accounts.ToArray().Where(x => only is null || x.Id == only))
@@ -567,7 +680,6 @@ public static partial class Automation
     static async Task<Result> Export(Args a, CancellationToken ct)
     {
         var format = (a.One("format") ?? "eml").ToLowerInvariant();
-        if (format is not ("eml" or "mbox")) throw new Fail("--format is eml or mbox.");
         string to = format == "eml" ? Folder(a, "to") : a.PathOf(a.Need("to"));
         if (format == "mbox")
         {
@@ -657,7 +769,6 @@ public static partial class Automation
         string? body = a.One("body");
         if (a.One("body-file") is { } bf)
         {
-            if (body is not null) throw new Fail("Use --body or --body-file, not both.");
             var file = a.PathOf(bf);
             if (!File.Exists(file)) throw new Fail($"--body-file not found: {file}");
             body = File.ReadAllText(file, Encoding.UTF8);
@@ -665,7 +776,6 @@ public static partial class Automation
         var html = body is null ? t?.Body ?? "" : a.Has("html") ? body : Html.Encode(body).Replace("\r\n", "\n").Replace("\n", "<br>");
         // The address's signature for new messages, unless another is asked for by name, or none.
         var named = a.One("signature");
-        if (named is not null && a.Has("no-signature")) throw new Fail("Use --signature or --no-signature, not both.");
         var sig = a.Has("no-signature") ? null : named is null ? Sig.Default(s, me, reply: false) : Sig.ByName(s, named) ?? throw new Fail($"No such signature: {named}");
         if (sig is not null) html += "<br><br>" + Sig.Block(sig);
 

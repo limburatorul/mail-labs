@@ -1,4 +1,4 @@
-; Inno Setup script for Mail Labs. Build it through build-release.ps1, which publishes the app first and passes the version in.
+﻿; Inno Setup script for Mail Labs. Build it through build-release.ps1, which publishes the app first and passes the version in.
 
 #define AppName "Mail Labs"
 #define AppExe "MailLabs.exe"
@@ -35,6 +35,8 @@ SetupIconFile=..\assets\maillabs.ico
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+; The "path" task changes this user's PATH: Windows is told when Setup or the uninstaller ends, so new consoles see it.
+ChangesEnvironment=yes
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -50,6 +52,19 @@ Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; mail-labs.exe, the command line for a console, is installed either way; this only makes it found by its short name.
+Name: "path"; Description: "{cm:AddToPath}"; Flags: unchecked
+
+[CustomMessages]
+en.AddToPath=Add mail-labs to PATH (for scripts)
+de.AddToPath=mail-labs zu PATH hinzufügen (für Skripte)
+es.AddToPath=Añadir mail-labs a PATH (para scripts)
+fr.AddToPath=Ajouter mail-labs à PATH (pour les scripts)
+it.AddToPath=Aggiungi mail-labs a PATH (per gli script)
+ja.AddToPath=mail-labs を PATH に追加する (スクリプト用)
+pl.AddToPath=Dodaj mail-labs do zmiennej PATH (dla skryptów)
+ru.AddToPath=Добавить mail-labs в PATH (для скриптов)
+tr.AddToPath=mail-labs'i PATH'e ekle (betikler için)
 
 [Files]
 ; Self-contained: nothing else to install first. WebView2, which shows the mail, comes with Windows 10 and 11.
@@ -83,7 +98,7 @@ procedure StopApp();
 var
   ResultCode: Integer;
 begin
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#AppExe} /IM mail-labs.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(800);
 end;
 
@@ -97,4 +112,61 @@ function InitializeUninstall(): Boolean;
 begin
   StopApp();
   Result := True;
+end;
+
+{ "Add mail-labs to PATH": the app's folder in this user's own PATH (HKCU\Environment), never the machine's.
+  Put there once however often Setup runs (every update runs it again), taken out by the uninstaller. The value is
+  written only when it has to change, keeps its type, and is left alone when it can't be read as text. }
+procedure UserPath(Add: Boolean);
+var
+  Dir, Old, Rest, Item, Kept: String;
+  P: Integer;
+  Found: Boolean;
+begin
+  Dir := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+  Old := '';
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Old) then
+  begin
+    if RegValueExists(HKEY_CURRENT_USER, 'Environment', 'Path') then Exit;
+    Old := '';
+  end;
+  Rest := Old;
+  Kept := '';
+  Found := False;
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then P := Length(Rest) + 1;
+    Item := Copy(Rest, 1, P - 1);
+    Rest := Copy(Rest, P + 1, MaxInt);
+    if CompareText(RemoveBackslashUnlessRoot(Trim(Item)), Dir) = 0 then
+      Found := True
+    else if Trim(Item) <> '' then
+    begin
+      if Kept <> '' then Kept := Kept + ';';
+      Kept := Kept + Item;
+    end;
+  end;
+  if Add = Found then Exit;
+  if Add then
+  begin
+    if Kept <> '' then Kept := Kept + ';';
+    Kept := Kept + Dir;
+  end;
+  if Kept = '' then
+    RegDeleteValue(HKEY_CURRENT_USER, 'Environment', 'Path')
+  else if Old = '' then
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Kept)
+  else
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Kept);   { stays REG_EXPAND_SZ when it was }
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('path') then UserPath(True);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then UserPath(False);
 end;

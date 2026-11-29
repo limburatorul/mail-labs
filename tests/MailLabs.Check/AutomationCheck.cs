@@ -58,8 +58,8 @@ static class AutomationCheck
         long inbox = Store.FolderByRole("AU1", "inbox")!.Id, trash = Store.FolderByRole("AU1", "trash")!.Id;
 
         // ---- arguments ----
-        var a = Automation.Parse(["LIST", "--search", "from:sofia menu", "--id", "3", "--id", "4", "--unread", "--timeout", "7"], tmp);
-        check(a is { Command: "list", Timeout: 7 } && a.One("search") == "from:sofia menu" && a.All("id") is ["3", "4"] && a.Has("unread") && !a.Has("json"),
+        var a = Automation.Parse(["LIST", "--folder", "Sofia's menus", "--id", "3", "--id", "4", "--unread", "--timeout", "7"], tmp);
+        check(a is { Command: "list", Timeout: 7 } && a.One("folder") == "Sofia's menus" && a.All("id") is ["3", "4"] && a.Has("unread") && !a.Has("json"),
             "cli: a command, its options with values, repeated ones, switches, --timeout");
         check(Do("frobnicate") is { Code: 2 } u1 && u1.Err.Contains("Usage") && Do("list", "--bogus") is { Code: 2 } u2 && u2.Err.Contains("--bogus") && u2.Err.Contains("Usage")
             && Do("list", "--search") is { Code: 2 } && Do("list", "stray") is { Code: 2 } && Do() is { Code: 2 } && Do("list", "--timeout", "0") is { Code: 2 },
@@ -208,6 +208,37 @@ static class AutomationCheck
         check(viaPipe.Code == 0 && JsonDocument.Parse(viaPipe.Out).RootElement[0].GetProperty("subject").GetString() == "Menu boards" && bad.Code == 2 && bad.Err.Contains("Usage")
             && both.All(r => r.Code == 0), "cli: a command sent over the pipe comes back with its exit code and text; two at once are both answered");
 
+        // ---- the program that was started: a mistake never reaches the app ----
+        // "Not running" (a mutex nobody holds), starting the app is counted, and the pipe is one nobody answers: a
+        // mistake that got past the arguments would start the app, wait 30 s for it and come back without the usage.
+        Automation.MutexName += "-check-" + Guid.NewGuid().ToString("N");
+        int started = 0;
+        Automation.StartApp = () => started++;
+        Automation.Result Client(params string[] a) => Automation.Client(a, tmp).GetAwaiter().GetResult();
+        string[][] wrong =
+        [
+            [], ["frobnicate"], ["list", "--bogus"], ["list", "stray"], ["list", "--limit"], ["list", "--limit", "0"], ["list", "--id", "x"], ["list", "--since", "soon"],
+            ["list", "--id", "1", "--search", "x"], ["list", "--search", "a", "--search", "b"], ["status", "--timeout", "0"], ["quit", "--now"],
+            ["mark"], ["mark", "--read"], ["mark", "--id", "1"], ["mark", "--id", "1", "--read", "--star"],
+            ["apply", "--id", "1"], ["apply", "--quick-step", "a"], ["apply", "--id", "1", "--quick-step", "a", "--filter", "b"],
+            ["empty"], ["empty", "--account", "Studio"], ["save-attachments", "--id", "1"], ["export", "--id", "1"], ["export", "--to", "x", "--format", "zip"],
+            ["send"], ["send", "--subject", "x"], ["send", "--to", "nobody"], ["send", "--to", "a@x.example", "--body", "a", "--body-file", "-"],
+            ["send", "--to", "a@x.example", "--signature", "a", "--no-signature"], ["export-secrets"], ["import-secrets"], ["import-secrets", "--to", "x"],
+        ];
+        var served = Automation.PipeName;
+        Automation.PipeName = "mail-labs-check-nobody-" + Guid.NewGuid().ToString("N");
+        var clock = Stopwatch.StartNew();
+        var refused = wrong.Select(Client).ToList();
+        check(refused.All(r => r.Code == 2 && r.Err.Contains("Usage: ")) && started == 0 && clock.Elapsed < TimeSpan.FromSeconds(10),
+            $"cli: wrong arguments are refused by the program that was started, exit 2 with the usage: the app is neither started nor asked ({refused.Count(r => r.Code == 2 && r.Err.Contains("Usage: "))}/{wrong.Length}, started {started}, {clock.ElapsedMilliseconds} ms)");
+        Automation.PipeName = served;
+        var asked = Client("list", "--id", m1.ToString());
+        check(asked.Code == 0 && asked.Out.Contains("Menu boards") && started == 1, "cli: a right command starts the app when it isn't running, once, and asks it");
+        check(Automation.IsCommandLine(["--do"]) && Automation.IsCommandLine(["--version", "x"]) && Automation.IsCommandLine(["--help"])
+            && !Automation.IsCommandLine([]) && !Automation.IsCommandLine(["--tray"]) && !Automation.IsCommandLine(["mailto:ana@northfield.example"])
+            && Automation.Commands.Keys.All(c => Automation.Help.Contains("\n" + c + " ")) && Automation.Commands.Keys.All(Automation.Usage.Contains),
+            "cli: --do, --version and --help are the command line, anything else opens the app; --help and the usage name every command");
+
         // ---- portable passwords ----
         var (oldSave, oldLoad) = (Secrets.Save, Secrets.Load);
         Secrets.Save = (id, _, pw) => "enc:" + id + ":" + pw;                       // stands for DPAPI or the keyring
@@ -267,12 +298,12 @@ static class AutomationCheck
         (Secrets.Save, Secrets.Load, Secrets.Durable) = (oldSave, oldLoad, _ => true);
 
         // ---- the card and the shared files ----
-        var card = JsonDocument.Parse(Family.Card("0.14.0", @"C:\Apps\MailLabs.exe", tmp).ToJsonString()).RootElement;
+        var card = JsonDocument.Parse(Family.Card("0.14.0", Path.Combine(tmp, "MailLabs.exe"), tmp).ToJsonString()).RootElement;
         check(card.GetProperty("schema").GetInt32() == 1 && card.GetProperty("id").GetString() == "maillabs" && card.GetProperty("name").GetString() == "Mail Labs" && card.GetProperty("version").GetString() == "0.14.0"
-            && card.GetProperty("exe").GetString() == @"C:\Apps\MailLabs.exe" && card.GetProperty("data").GetString() == tmp && card.GetProperty("edition").GetString() == "free" && !card.GetProperty("paid").GetBoolean()
+            && card.GetProperty("exe").GetString() == Path.Combine(tmp, "MailLabs.exe") && card.GetProperty("console").GetString() == Path.Combine(tmp, "mail-labs.exe") && card.GetProperty("data").GetString() == tmp && card.GetProperty("edition").GetString() == "free" && !card.GetProperty("paid").GetBoolean()
             && card.GetProperty("page").GetString() == "https://protagonistlabs.app/maillabs/" && card.GetProperty("updated").GetString()!.EndsWith('Z')
-            && card.GetProperty("commands").GetProperty("compose")[0].GetString() == "mailto:{address}" && card.GetProperty("commands").GetProperty("cli").EnumerateArray().Select(x => x.GetString()).SequenceEqual(["--do", "{command}", "…"]),
-            "family: the card has the fields the other apps read");
+            && card.GetProperty("commands").GetProperty("compose")[0].GetString() == "mailto:{address}" && new[] { "cli", "console" }.All(k => card.GetProperty("commands").GetProperty(k).EnumerateArray().Select(x => x.GetString()).SequenceEqual(["--do", "{command}", "…"])),
+            "family: the card has the fields the other apps read: exe is MailLabs.exe, console the mail-labs.exe next to it");
         s.MessageTemplates.Clear();
         s.MessageTemplates.Add(new MessageTemplate { Name = "Offer" });
         var info = JsonDocument.Parse(Family.Info(s).ToJsonString()).RootElement;

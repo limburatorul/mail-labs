@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <!-- Only for the notification-area icon and its new-mail notifications; part of Windows Desktop, nothing to install. -->
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>0.14.0</Version>
+    <Version>0.14.1</Version>
     <ApplicationIcon>../../assets/maillabs.ico</ApplicationIcon>
     <AssemblyTitle>Mail Labs</AssemblyTitle>
     <Product>Mail Labs</Product>
@@ -31,6 +31,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MailLabs.Core\MailLabs.Core.csproj" />
+    <!-- mail-labs.exe, the command line for a console: built and published next to MailLabs.exe, on the same runtime. -->
+    <ProjectReference Include="..\MailLabs.Cli\MailLabs.Cli.csproj" />
   </ItemGroup>
 
 </Project>

@@ -21,8 +21,7 @@ static class Program
     {
         LinuxSecrets.Use();
         // The command line (Automation.cs): no window, an answer on stdout/stderr and an exit code.
-        if (args is ["--version"]) { Automation.Print(Automation.Version, error: false); return 0; }
-        if (args is ["--do", ..]) return Automation.Cli(args[1..]);
+        if (Automation.IsCommandLine(args)) return Automation.CommandLine(args);
         App.Hidden = args.Contains("--tray");   // in the notification area, without showing the window
         var mailto = args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
         using var single = new Mutex(true, Automation.MutexName, out bool first);

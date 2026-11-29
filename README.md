@@ -90,7 +90,19 @@ Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packagin
 
 ## Command line and automation
 
-`MailLabs.exe --do <command> [options]` (Linux: `mail-labs --do …`) does things without opening a window: it is what Cron Labs, Stash and scripts call. The command is carried out by the Mail Labs that is running (over a local pipe only your user can open); if it isn't running it is started in the notification area first. The answer is plain UTF-8 text on stdout (`--json` where noted), errors on stderr, in English whatever the app's language.
+`mail-labs --do <command> [options]` does things without opening a window, the same on Windows and Linux: it is what scripts, Cron Labs and Stash call. The command is carried out by the Mail Labs that is running (over a local pipe only your user can open); if it isn't running it is started in the notification area first. The answer is plain UTF-8 text on stdout (`--json` where noted), errors on stderr, in English whatever the app's language.
+
+```
+mail-labs --do status
+mail-labs --do list --unread --since 7d
+mail-labs --do send --to ana@northfield.example --subject "Report" --body-file report.txt
+Get-Content report.txt | mail-labs --do send --to ana@northfield.example --subject "Report" --body-file -
+mail-labs --help
+```
+
+On Windows `mail-labs.exe` is a small console program installed next to the app, in `%LOCALAPPDATA%\Programs\ProtagonistLabs\Mail Labs`: PowerShell and cmd wait for it, show what it prints and get its exit code (`$LASTEXITCODE`, `%ERRORLEVEL%`). Call it by its full path (`& "$env:LOCALAPPDATA\Programs\ProtagonistLabs\Mail Labs\mail-labs.exe" --do status`), or tick **Add mail-labs to PATH** in Setup (off unless you tick it; your own PATH only, taken out again by the uninstaller) and open a new console. `MailLabs.exe` itself still accepts `--do …` with the same arguments, for programs that start it and capture its output (Cron Labs, Stash); typed into a console it returns at once, because Windows doesn't make a shell wait for a windowed program. On Linux `mail-labs` is the app itself, on the path.
+
+Wrong arguments (an unknown command or option, a missing value, no selection where one is required, two options that exclude each other) are refused at once with exit 2 and a usage line: Mail Labs is not started for them. `mail-labs --help` (or `--do help`) prints the table below; `mail-labs --version` prints the version, nothing else. `mail-labs.exe` with anything else prints the usage and exits 2: it never opens the window.
 
 Exit codes: **0** done, **1** done with something to report (nothing matched, something skipped), **2** failed (bad arguments, no such account, not sent, Mail Labs couldn't start). Options take their value as the next argument. `--timeout <seconds>` (default 120) bounds the wait.
 
@@ -111,7 +123,7 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 | `export-secrets` | Writes the passwords of the mail and calendar accounts as readable JSON. Works without the app. | `--to <file>` | 0; 1 when no account has one |
 | `import-secrets` | Reads such a file, stores each password the way this computer keeps them (Windows: encrypted for your user; Linux: the keyring), matched by account id, and deletes the file. Mail Labs must not be running. | `--from <file>` | the count; 2 on a damaged file (nothing changed) |
 
-`MailLabs.exe --version` prints the version; `MailLabs.exe --tray` starts Mail Labs in the notification area without showing its window. Problems nobody was there to see (a Cron Labs job that didn't start, passwords that couldn't be imported) are written to `automation.log` in the data folder.
+`MailLabs.exe --tray` (Linux: `mail-labs --tray`) starts Mail Labs in the notification area without showing its window. Problems nobody was there to see (a Cron Labs job that didn't start, passwords that couldn't be imported) are written to `automation.log` in the data folder.
 
 ## Works with Stash and Cron Labs
 
@@ -147,6 +159,7 @@ On Windows, Mail Labs leaves its card and two small files next to the other Prot
 | `Html.cs` | previews, search text, the reader page and its security policy, quoting |
 | `Theme.cs`, `Updater.cs` | the themes; self-update from GitHub releases |
 | `Automation.cs`, `Family.cs` | the command line (`--do`), the pipe to the running app, portable passwords; the card and files shared with the other Protagonist Labs apps, starting Cron Labs jobs |
+| `src/MailLabs.Cli` | `mail-labs.exe`, the command line as a console program (Windows): built and published into the app's folder, on the app's runtime |
 | `MainWindow*`, `ComposeWindow*`, `SettingsWindow*`, `ImportWindow.cs`, `Dialogs.cs` | the windows |
 
 `packaginguild-release.ps1` builds the installer (`-Publish -Notes "…"` releases it). `dotnet run --project tests/MailLabs.Check` checks the spam filter, filters, Thunderbird prefs/filters/training import, vCard/iCalendar, search and the HTML safety rules, the update feed, and the command line and shared files.
