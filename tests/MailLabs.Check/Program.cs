@@ -215,6 +215,9 @@ SignaturesCheck.Run(Check);
 // ---- drafts saved while the server can't be reached ----
 DraftsCheck.Run(Check, db);
 
+// ---- the full local copy, the reader's own connection ----
+SyncCheck.Run(Check);
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

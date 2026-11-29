@@ -65,13 +65,13 @@ public sealed class TaskItem : Notify
 }
 
 /// <summary>
-/// The local cache: every folder and message header, bodies once read or prefetched, full-text search, contacts,
+/// The local cache: every folder and message, with its body (downloaded in the background), full-text search, contacts,
 /// calendar, spam training. SQLite in WAL mode, so the sync threads write while the window reads without waiting.
 /// </summary>
 public static partial class Store
 {
     public static readonly string DbPath = Path.Combine(Settings.Folder, "mail.db");
-    static string cs = "";
+    static string cs = "", file = DbPath;
 
     /// <summary>Something changed in these folders (0 = folder list or counts): the window refreshes what it shows.</summary>
     public static event Action<long>? Changed;
@@ -80,6 +80,7 @@ public static partial class Store
     public static void Init(string? path = null)
     {
         path ??= DbPath;
+        file = path;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         cs = new SqliteConnectionStringBuilder { DataSource = path, DefaultTimeout = 30, Pooling = true }.ToString();
         using var c = Open();
@@ -136,7 +137,9 @@ public static partial class Store
         c.Open();
         // A connection handed back to the pool by a write that threw may still be inside its BEGIN: end it.
         if (SQLitePCL.raw.sqlite3_get_autocommit(c.Handle) == 0) Exec(c, "ROLLBACK");
-        Exec(c, "PRAGMA synchronous=NORMAL;");
+        // A write that meets another (the background download saving bodies) waits inside SQLite, a few milliseconds at a
+        // time, instead of Microsoft.Data.Sqlite's 150 ms retry: the window's own writes (marking read) don't stall it.
+        Exec(c, "PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=30000;");
         return c;
     }
 
@@ -275,6 +278,7 @@ public static partial class Store
     public static List<long> Insert(long folder, IReadOnlyList<NewMsg> msgs, IReadOnlyList<byte[]?>? raws = null)
     {
         var ids = new List<long>(msgs.Count);
+        var parsed = raws?.Select(Html.TryParse).ToList();   // before the write lock: parsing takes time others shouldn't wait for
         using var c = Open();
         Exec(c, "BEGIN IMMEDIATE");
         using var ins = Cmd(c, $"INSERT OR IGNORE INTO messages(folder, uid, msgid, thread, subject, from_name, from_addr, to_addr, cc, date, flags, size, preview, attach, category) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id", new object?[15]);
@@ -287,10 +291,11 @@ public static partial class Store
             ids.Add(id);
             if (id == 0) continue;
             var raw = raws?[i];
+            var mime = parsed?[i];
             Exec(c, "INSERT INTO fts(rowid, subject, sender, recipients, body) VALUES($1,$2,$3,$4,$5)", id, Fold(m.Subject), Fold(m.FromName + " " + m.FromAddr), Fold(m.To + " " + m.Cc),
-                Fold(raw is null ? m.Preview : Html.TextOf(raw)));
+                Fold(raw is null ? m.Preview : mime is null ? "" : Html.TextOf(mime)));
             if (raw is not null) Exec(c, "INSERT OR REPLACE INTO bodies(id, raw) VALUES($1,$2)", id, raw);
-            ToolsOnBody(c, id, raw, fresh: true);   // attachments index (StoreTools.cs)
+            ToolsOnBody(c, id, mime, fresh: true);   // attachments index (StoreTools.cs)
         }
         Exec(c, "COMMIT");
         return ids;
@@ -335,20 +340,38 @@ public static partial class Store
 
     public static byte[]? Body(long id) => Scalar("SELECT raw FROM bodies WHERE id=$1", id) as byte[];
 
+    public static bool HasBody(long id) => Scalar("SELECT 1 FROM bodies WHERE id=$1", id) is not null;
+
     public static void SaveBody(long id, byte[] raw, string? preview = null)
     {
+        // Parsed before the write lock is taken: the window's own writes (marking read) don't wait for a big message.
+        var mime = Html.TryParse(raw);
+        var text = Fold(mime is null ? "" : Html.TextOf(mime));
         using var c = Open();
         Exec(c, "BEGIN IMMEDIATE");
-        Exec(c, "INSERT OR REPLACE INTO bodies(id, raw) VALUES($1,$2)", id, raw);
-        Exec(c, "UPDATE fts SET body=$2 WHERE rowid=$1", id, Fold(Html.TextOf(raw)));
-        if (preview is not null) Exec(c, "UPDATE messages SET preview=$2 WHERE id=$1", id, preview);
-        ToolsOnBody(c, id, raw, fresh: false);   // attachments index (StoreTools.cs)
+        // Deleted (here, or expunged on the server) while its body was on the way: no body without its row, which the
+        // next message given the same id would show.
+        if (Exec(c, "INSERT OR REPLACE INTO bodies(id, raw) SELECT $1,$2 WHERE EXISTS(SELECT 1 FROM messages WHERE id=$1)", id, raw) > 0)
+        {
+            Exec(c, "UPDATE fts SET body=$2 WHERE rowid=$1", id, text);
+            if (preview is not null) Exec(c, "UPDATE messages SET preview=$2 WHERE id=$1", id, preview);
+            ToolsOnBody(c, id, mime, fresh: false);   // attachments index (StoreTools.cs)
+        }
         Exec(c, "COMMIT");
     }
 
-    public static List<long> WithoutBody(long folder, int limit) =>
-        Query("SELECT m.id FROM messages m LEFT JOIN bodies b ON b.id=m.id WHERE m.folder=$1 AND b.id IS NULL AND m.uid > 0 ORDER BY m.date DESC LIMIT $2",
-            r => r.GetInt64(0), folder, limit);
+    /// <summary>A folder's messages whose body isn't here yet, newest first.</summary>
+    public static List<(long Id, long Uid, long Size)> WithoutBody(long folder, int limit) =>
+        Query("SELECT m.id, m.uid, m.size FROM messages m WHERE m.folder=$1 AND m.uid > 0 AND NOT EXISTS(SELECT 1 FROM bodies b WHERE b.id=m.id) ORDER BY m.date DESC LIMIT $2",
+            r => (r.GetInt64(0), r.GetInt64(1), r.GetInt64(2)), folder, limit);
+
+    /// <summary>An account's messages on its server, and how many of them have their body here.</summary>
+    public static (int Total, int Here) BodyCounts(string account) =>
+        Query("SELECT count(*), count(b.id) FROM messages m JOIN folders f ON f.id=m.folder LEFT JOIN bodies b ON b.id=m.id WHERE f.account=$1 AND m.uid > 0 AND f.role NOT IN ('all','flagged')",
+            r => (r.GetInt32(0), r.GetInt32(1)), account)[0];
+
+    /// <summary>The cache's size on disk (mail.db and its write-ahead log).</summary>
+    public static long DiskSize() => new[] { file, file + "-wal" }.Where(File.Exists).Sum(p => new FileInfo(p).Length);
 
     [Flags] public enum Quick { None = 0, Unread = 1, Flagged = 2, Attachments = 4 }
 

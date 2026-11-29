@@ -18,17 +18,14 @@ public static partial class Store
 
     /// <summary>
     /// A row id SQLite hands out again (the newest message was deleted) must not inherit the old message's held mark or
-    /// attachments; and a body arriving is indexed. Called inside Insert's and SaveBody's transaction.
+    /// attachments; and a body arriving is indexed (<paramref name="m"/>: the body, parsed before the transaction began;
+    /// null when there is none, or it isn't MIME). Called inside Insert's and SaveBody's transaction.
     /// </summary>
-    static void ToolsOnBody(SqliteConnection c, long id, byte[]? raw, bool fresh)
+    static void ToolsOnBody(SqliteConnection c, long id, MimeMessage? m, bool fresh)
     {
         if (fresh) Exec(c, "DELETE FROM held WHERE id=$1", id);
         Exec(c, "DELETE FROM attachments WHERE msg=$1", id);
-        if (raw is null) return;
-        // ponytail: parses the body a second time (Html.TextOf did once for the index); share one parse if imports get slow.
-        MimeMessage m;
-        try { m = Html.Parse(raw); }
-        catch (FormatException) { return; }   // not MIME at all: nothing to index
+        if (m is null) return;
         foreach (var a in AttachmentIndex.PartsOf(m))
             Exec(c, "INSERT OR REPLACE INTO attachments(msg, part, name, mime, size, cid, inline, kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
                 id, a.Part, a.Name, a.Mime, a.Size, a.Cid, a.Inline ? 1 : 0, (int)a.Kind);
@@ -45,7 +42,7 @@ public static partial class Store
             var rows = Query(c, "SELECT id, raw FROM bodies WHERE id > $1 ORDER BY id LIMIT 200", r => (Id: r.GetInt64(0), Raw: (byte[])r.GetValue(1)), last);
             if (rows.Count == 0) break;
             Exec(c, "BEGIN IMMEDIATE");
-            foreach (var (id, raw) in rows) ToolsOnBody(c, id, raw, fresh: false);
+            foreach (var (id, raw) in rows) ToolsOnBody(c, id, Html.TryParse(raw), fresh: false);
             last = rows[^1].Id;
             Exec(c, "INSERT OR REPLACE INTO kv(key, value) VALUES('attachments.backfill', $1)", last.ToString());
             Exec(c, "COMMIT");

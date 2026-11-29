@@ -67,7 +67,7 @@ public partial class SettingsWindow : Window
         TrustedList.ItemsSource = s.TrustedSenders.ToList();
         CloseToTray.IsChecked = s.CloseToTray;
         SyncMinutes.Text = s.SyncMinutes.ToString();
-        DataPath.Text = Settings.Folder;
+        DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
         BuildThemePicker();
         InboxCategories.IsChecked = s.InboxCategories;

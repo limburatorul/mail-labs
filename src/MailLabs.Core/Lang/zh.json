@@ -763,5 +763,7 @@
   "The editor stopped and was started again. The last few seconds of typing may be missing.": "编辑器已停止并重新启动。最后几秒输入的内容可能丢失。",
   "Draft saved on this computer. It will be uploaded when the account connects.": "草稿已保存在这台计算机上。帐户连接后将会上传。",
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} 保留在这台计算机上；服务器未接受：{1}",
-  "The server has no folder for it.": "服务器上没有对应的文件夹。"
+  "The server has no folder for it.": "服务器上没有对应的文件夹。",
+  "Downloading messages… {0:N0} of {1:N0}": "正在下载邮件… {0:N0} / {1:N0}",
+  "Mail stored on this computer: {0}": "存储在这台计算机上的邮件：{0}"
 }

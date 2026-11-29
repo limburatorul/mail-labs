@@ -763,5 +763,7 @@
   "The editor stopped and was started again. The last few seconds of typing may be missing.": "Düzenleyici durdu ve yeniden başlatıldı. Son birkaç saniyede yazdıklarınız eksik olabilir.",
   "Draft saved on this computer. It will be uploaded when the account connects.": "Taslak bu bilgisayara kaydedildi. Hesap bağlandığında karşıya yüklenecek.",
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} bu bilgisayarda tutuluyor; sunucu kabul etmedi: {1}",
-  "The server has no folder for it.": "Sunucuda bunun için bir klasör yok."
+  "The server has no folder for it.": "Sunucuda bunun için bir klasör yok.",
+  "Downloading messages… {0:N0} of {1:N0}": "İletiler indiriliyor… {0:N0} / {1:N0}",
+  "Mail stored on this computer: {0}": "Bu bilgisayarda depolanan postalar: {0}"
 }

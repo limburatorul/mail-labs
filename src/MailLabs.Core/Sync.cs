@@ -128,6 +128,32 @@ public static class Mailer
         }
     }
 
+    /// <summary>
+    /// The reader opening unread mail: read on screen at once; the cache and the server are told off the window's thread,
+    /// because a big body being saved holds the cache's write lock for a moment. Each step looks at the message's flags
+    /// as they are by then, so marking it unread again right away is never undone by this.
+    /// </summary>
+    public static void MarkRead(IReadOnlyList<Msg> msgs)
+    {
+        var unread = msgs.Where(m => !m.Flags.HasFlag(MF.Seen)).ToList();
+        if (unread.Count == 0) return;
+        foreach (var m in unread) m.Flags |= MF.Seen;
+        var servers = unread.GroupBy(m => m.Folder).Select(g => IsImap(g.Key, out var sync, out var row) ? (sync, row, g.ToList()) : default).Where(x => x.sync is not null).ToList();
+        _ = Task.Run(() =>
+        {
+            Store.SetFlags(unread.Select(m => (m.Id, m.Flags)));   // read inside the transaction: the flags as they are now
+            Store.Touch(0);
+            foreach (var (sync, row, list) in servers)
+                sync.Enqueue(async (c, ct) =>
+                {
+                    var uids = list.Where(m => m.Uid > 0 && m.Flags.HasFlag(MF.Seen)).Select(m => new UniqueId((uint)m.Uid)).ToList();
+                    if (uids.Count == 0) return;
+                    var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+                    await f.StoreAsync(uids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Seen) { Silent = true }, ct);
+                });
+        });
+    }
+
     public static void SetTag(IReadOnlyList<Msg> msgs, string tag, bool on)
     {
         foreach (var m in msgs)
@@ -235,19 +261,41 @@ public static class Mailer
             if (Store.Folder(g.Key) is { } row && Store.FolderByRole(row.Account, "archive") is { } dest) Move(g.ToList(), dest.Id);
     }
 
-    /// <summary>The whole message: from the cache, or fetched now ahead of everything else the account is doing.</summary>
+    /// <summary>
+    /// The whole message: from the cache (read and parsed off the caller's thread), or fetched now on the account's
+    /// reader connection, which nothing else uses (AccountSync.FetchNow). Null when it can't be had now (offline, gone).
+    /// </summary>
     public static async Task<MimeMessage?> LoadBody(Msg m)
     {
-        if (await Task.Run(() => Store.Body(m.Id)) is { } raw) return Html.Parse(raw);
+        if (await Task.Run(() => Cached(m.Id)) is { } cached) return cached;
         if (!IsImap(m.Folder, out var sync, out var row) || m.Uid <= 0) return null;
-        var done = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        sync.Enqueue(async (c, ct) =>
+        try { if (!await sync.FetchNow(row.Path, [(m.Id, m.Uid)], urgent: true)) return null; }
+        catch (Exception e) when (Unreachable(e)) { return null; }
+        return await Task.Run(() => Cached(m.Id));
+    }
+
+    static MimeMessage? Cached(long id) => Store.Body(id) is { } raw ? Html.Parse(raw) : null;
+
+    static bool Unreachable(Exception e) => e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException
+        or TimeoutException or AuthenticationException or ServiceNotConnectedException or OperationCanceledException or MessageNotFoundException or FolderNotFoundException;
+
+    /// <summary>
+    /// Messages the window may show next (the shown one's neighbours in the list): those whose body isn't here yet are
+    /// fetched now, one at a time, while the reader connection has nothing else to do. Small ones only: a click must
+    /// never wait long behind them.
+    /// </summary>
+    public static void Prefetch(IEnumerable<Msg> msgs)
+    {
+        var wanted = new List<(AccountSync Sync, string Path, long Id, long Uid)>();
+        foreach (var m in msgs)
+            if (m.Uid > 0 && m.OutboxId == 0 && m.Size < 1 << 20 && IsImap(m.Folder, out var sync, out var row)) wanted.Add((sync, row.Path, m.Id, m.Uid));
+        if (wanted.Count == 0) return;
+        _ = Task.Run(async () =>
         {
-            try { done.TrySetResult(await sync.Fetch(c, row.Path, m.Id, (uint)m.Uid, ct)); }
-            catch (Exception e) when (e is MessageNotFoundException or ImapCommandException or FolderNotFoundException) { done.TrySetResult(null); }
-        }, onFail: e => done.TrySetException(e));
-        var raw2 = await done.Task;
-        return raw2 is null ? null : Html.Parse(raw2);
+            foreach (var (sync, path, id, uid) in wanted)
+                try { if (!Store.HasBody(id) && !await sync.FetchNow(path, [(id, uid)], urgent: false)) return; }
+                catch (Exception e) when (Unreachable(e)) { return; }
+        });
     }
 
     // ---------- sending ----------
@@ -483,11 +531,14 @@ public static class Mailer
     internal static SecureSocketOptions Options(Sec s) => Opt(s);
 }
 
-/// <summary>One account's connection: a work loop (folder sync, jobs, prefetch) and, for IMAP, a second connection idling on the inbox.</summary>
+/// <summary>
+/// One account's connection: a work loop (folder sync, jobs, then downloading every body); for IMAP also a second
+/// connection idling on the inbox, and a third, opened after the first check, that fetches only what the reader asks for.
+/// </summary>
 public sealed class AccountSync(Account account)
 {
     public Account Account { get; } = account;
-    readonly Channel<(Func<ImapClient, CancellationToken, Task> Job, Action<Exception>? Fail)> jobs = Channel.CreateUnbounded<(Func<ImapClient, CancellationToken, Task>, Action<Exception>?)>();
+    readonly Channel<Func<ImapClient, CancellationToken, Task>> jobs = Channel.CreateUnbounded<Func<ImapClient, CancellationToken, Task>>();
     readonly SemaphoreSlim wake = new(0);
     readonly CancellationTokenSource cts = new();
     volatile bool fullDue = true;
@@ -495,9 +546,17 @@ public sealed class AccountSync(Account account)
     string delimiter = "/";
     HashSet<string> onServer = [];   // the folders the server listed at the last full check
     string problem = "";             // something the server refused that is still waiting here: stays under the account's name
+    readonly HashSet<long> unfetchable = [];   // the server sent no body for these (gone meanwhile): not asked again until the next full check
+    int bodiesTotal = -1, bodiesHere;          // for "Downloading messages… 1,240 of 8,500"; -1: to be counted
+    DateTime lastFull;
 
     public void Start() => _ = Task.Run(Loop);
-    public void Stop() { cts.Cancel(); wake.Release(); CheckFailed("stopped"); }
+
+    public void Stop()
+    {
+        cts.Cancel(); wake.Release(); CheckFailed("stopped");
+        _ = Task.Run(async () => { await readerLock.WaitAsync(); reader?.Dispose(); reader = null; readerLock.Release(); });
+    }
 
     // "Check now and tell me when it's done" (the command line's check): asked before a full sync starts, answered when
     // that sync ends, with null or what went wrong.
@@ -517,9 +576,9 @@ public sealed class AccountSync(Account account)
     static void Checked(List<TaskCompletionSource<string?>> who, string? problem) { foreach (var t in who) t.TrySetResult(problem); }
     void CheckFailed(string problem) { Checked(checking, problem); Checked(Waiting(), problem); }
 
-    public void Enqueue(Func<ImapClient, CancellationToken, Task> job, Action<Exception>? onFail = null)
+    public void Enqueue(Func<ImapClient, CancellationToken, Task> job)
     {
-        jobs.Writer.TryWrite((job, onFail));
+        jobs.Writer.TryWrite(job);
         wake.Release();
     }
 
@@ -556,6 +615,7 @@ public sealed class AccountSync(Account account)
                             checking = Waiting();
                             await SyncAll(c, ct);
                             Checked(checking, null);
+                            if (idler is null) _ = WarmReader();
                             idler ??= c.Capabilities.Contains(ImapCapability.Idle) ? Task.Run(() => Idle(linked.Token)) : null;
                             continue;
                         }
@@ -565,7 +625,7 @@ public sealed class AccountSync(Account account)
                         foreach (var p in paths)
                             if (Store.FolderByPath(Account.Id, p) is { } row) await SyncFolder(c, row, ct);
                         if (paths.Length > 0) continue;
-                        if (await Prefetch(c, ct)) continue;
+                        if (await Download(c, ct)) continue;
                         Mailer.Report(Account, problem, problem.Length > 0);
                         await Wait(ct);
                     }
@@ -596,9 +656,9 @@ public sealed class AccountSync(Account account)
         if (await wake.WaitAsync(TimeSpan.FromMinutes(Math.Max(1, Mailer.S.SyncMinutes)), ct) is false) fullDue = true;
     }
 
-    async Task<ImapClient> Connect(CancellationToken ct)
+    async Task<ImapClient> Connect(CancellationToken ct, bool report = true)
     {
-        Mailer.Report(Account, T("Connecting…"));
+        if (report) Mailer.Report(Account, T("Connecting…"));
         var c = new ImapClient { Timeout = 60_000 };
         try
         {
@@ -613,10 +673,9 @@ public sealed class AccountSync(Account account)
     {
         while (jobs.Reader.TryRead(out var j))
         {
-            try { await j.Job(c, ct); }
+            try { await j(c, ct); }
             catch (Exception e) when (e is ImapCommandException or FolderNotFoundException or MessageNotFoundException)
             {
-                j.Fail?.Invoke(e);
                 Mailer.Report(Account, e.Message, true);
             }
             catch (Exception e) when (!c.IsConnected || e is IOException or ProtocolException)
@@ -669,6 +728,124 @@ public sealed class AccountSync(Account account)
         return raw;
     }
 
+    /// <summary>
+    /// The bodies of several messages of one folder in one FETCH (BODY.PEEK[]: nothing is marked read), each saved as
+    /// it arrives. Returns the ids saved; a message the server sent nothing for (expunged meanwhile) isn't among them.
+    /// </summary>
+    internal static async Task<HashSet<long>> FetchMany(IMailFolder f, IReadOnlyList<(long Id, long Uid)> msgs, CancellationToken ct)
+    {
+        var byUid = msgs.ToDictionary(m => (uint)m.Uid, m => m.Id);
+        var got = new HashSet<long>();
+        await ((ImapFolder)f).GetStreamsAsync([.. msgs.Select(m => new UniqueId((uint)m.Uid))], async (_, _, uid, stream, token) =>
+        {
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms, token);
+            if (!byUid.TryGetValue(uid.Id, out var id)) return;
+            Store.SaveBody(id, ms.ToArray());
+            got.Add(id);
+        }, ct);
+        return got;
+    }
+
+    // The reader's own connection: what the window opens is fetched at once, never queued behind the work loop's sync
+    // or download. Opened after the first check (WarmReader), then kept; a dropped one is opened again.
+    ImapClient? reader;
+    readonly SemaphoreSlim readerLock = new(1, 1);
+
+    /// <summary>
+    /// Fetches these messages of one folder on the reader connection, unless their bodies are here already. Urgent (the
+    /// message being shown) waits for the connection; otherwise (its neighbours) it is fetched only if the connection is
+    /// free, else false. True when the bodies are here.
+    /// </summary>
+    public async Task<bool> FetchNow(string path, IReadOnlyList<(long Id, long Uid)> msgs, bool urgent)
+    {
+        if (Account.Password is null || cts.IsCancellationRequested) return false;
+        if (urgent) await readerLock.WaitAsync(cts.Token);
+        else if (!await readerLock.WaitAsync(0)) return false;
+        try
+        {
+            msgs = [.. msgs.Where(m => !Store.HasBody(m.Id))];   // came meanwhile (the download, a neighbour's fetch)
+            if (msgs.Count == 0) return true;
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    if (reader is not { IsConnected: true, IsAuthenticated: true })
+                    {
+                        reader?.Dispose();
+                        reader = null;
+                        reader = await Connect(cts.Token, report: false);
+                    }
+                    var f = await Open(reader, path, FolderAccess.ReadOnly, cts.Token);
+                    return (await FetchMany(f, msgs, cts.Token)).Count == msgs.Count;
+                }
+                // The server closed the connection while it waited (servers drop quiet ones): once more, on a new one.
+                catch (Exception e) when (attempt == 0 && !cts.IsCancellationRequested && e is IOException or ProtocolException or ServiceNotConnectedException)
+                {
+                    reader?.Dispose();
+                    reader = null;
+                }
+            }
+        }
+        finally { readerLock.Release(); }
+    }
+
+    /// <summary>The reader connection opened ahead, after the first check: the first message opened doesn't wait for a login.</summary>
+    async Task WarmReader()
+    {
+        if (!await readerLock.WaitAsync(0)) return;
+        try { reader ??= await Connect(cts.Token, report: false); }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException
+                                  or TimeoutException or AuthenticationException or OperationCanceledException) { }   // FetchNow tries again when it is needed
+        finally { readerLock.Release(); }
+    }
+
+    /// <summary>Folders in the order their bodies are downloaded: inbox, sent, the rest, Spam and Trash last. Gmail's "All Mail" and "Starred" repeat the others (and aren't synced).</summary>
+    internal static List<Store.FolderRow> DownloadOrder(IEnumerable<Store.FolderRow> folders) =>
+        [.. folders.Where(f => f.Role is not ("all" or "flagged"))
+            .OrderBy(f => f.Role switch { "inbox" => 0, "sent" => 1, "drafts" => 2, "" => 3, "archive" => 4, "spam" => 6, "trash" => 7, _ => 5 })
+            .ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase)];
+
+    internal const int BatchCount = 25;
+    internal const long BatchBytes = 8 << 20;
+
+    /// <summary>How many of these messages (their sizes, in order) go in one FETCH: up to 25 and about 8 MB; a bigger one goes alone.</summary>
+    internal static int BatchSize(IReadOnlyList<long> sizes)
+    {
+        int n = 0;
+        long bytes = 0;
+        while (n < sizes.Count && n < BatchCount && (n == 0 || bytes + sizes[n] <= BatchBytes)) bytes += sizes[n++];
+        return n;
+    }
+
+    /// <summary>
+    /// The full local copy: one batch of bodies that aren't here yet, from the first folder in DownloadOrder that has
+    /// any, newest first. False when every message has its body. The loop runs jobs between batches; the reader never
+    /// waits for it (FetchNow has its own connection).
+    /// </summary>
+    async Task<bool> Download(ImapClient c, CancellationToken ct)
+    {
+        if (DateTime.UtcNow - lastFull > TimeSpan.FromMinutes(Math.Max(1, Mailer.S.SyncMinutes))) { fullDue = true; return true; }   // a long download doesn't put off the periodic check
+        foreach (var row in DownloadOrder(Store.Folders(Account.Id)))
+        {
+            if (!onServer.Contains(row.Path)) continue;
+            var want = Store.WithoutBody(row.Id, BatchCount + unfetchable.Count).Where(w => !unfetchable.Contains(w.Id)).ToList();
+            if (want.Count == 0) continue;
+            var batch = want.Take(BatchSize([.. want.Select(w => w.Size)])).ToList();
+            // While the reader fetches a message the user is waiting for, the line is its own.
+            if (readerLock.CurrentCount == 0) { await readerLock.WaitAsync(ct); readerLock.Release(); }
+            if (bodiesTotal < 0) (bodiesTotal, bodiesHere) = Store.BodyCounts(Account.Id);
+            Mailer.Report(Account, T("Downloading messages… {0:N0} of {1:N0}", Math.Min(bodiesHere, bodiesTotal), bodiesTotal));
+            HashSet<long> got;
+            try { got = await FetchMany(await Open(c, row.Path, FolderAccess.ReadOnly, ct), [.. batch.Select(b => (b.Id, b.Uid))], ct); }
+            catch (Exception e) when (e is ImapCommandException or FolderNotFoundException) { got = []; }   // refused: tried again after the next full check
+            bodiesHere += got.Count;
+            foreach (var b in batch) if (!got.Contains(b.Id)) unfetchable.Add(b.Id);
+            return true;
+        }
+        return false;
+    }
+
     static string RoleOf(IMailFolder f, IMailFolder inbox)
     {
         if (f == inbox || f.FullName.Equals("INBOX", StringComparison.OrdinalIgnoreCase)) return "inbox";
@@ -719,6 +896,9 @@ public sealed class AccountSync(Account account)
             await RunJobs(c, ct);
             await SyncFolder(c, row, ct);
         }
+        lastFull = DateTime.UtcNow;
+        unfetchable.Clear();
+        bodiesTotal = -1;
         Mailer.Report(Account, problem, problem.Length > 0);
     }
 
@@ -796,6 +976,7 @@ public sealed class AccountSync(Account account)
             }
             var ids = Store.Insert(row.Id, rows);
             Store.Touch(row.Id); Store.Touch(0);
+            bodiesTotal = -1;   // more to download: counted again
             if (!fresh && row.Role == "inbox")
                 for (int k = 0; k < rows.Count; k++)
                     if (ids[k] > 0 && !rows[k].Flags.HasFlag(MF.Seen)) arrived.Add((Store.Message(ids[k])!, (uint)rows[k].Uid));
@@ -847,24 +1028,6 @@ public sealed class AccountSync(Account account)
             }
             Mailer.Announce(Account, notify);
         }
-    }
-
-    /// <summary>Downloads the newest inbox and sent bodies when there is nothing else to do, so they open instantly and work offline.</summary>
-    async Task<bool> Prefetch(ImapClient c, CancellationToken ct)
-    {
-        foreach (var role in new[] { "inbox", "sent" })
-        {
-            if (Store.FolderByRole(Account.Id, role) is not { } row) continue;
-            var ids = Store.WithoutBody(row.Id, 300);
-            if (ids.Count == 0) continue;
-            foreach (var id in ids.Take(10))
-            {
-                if (jobs.Reader.Count > 0) return true;
-                if (Store.Message(id) is { } m) await Fetch(c, row.Path, id, (uint)m.Uid, ct);
-            }
-            return true;
-        }
-        return false;
     }
 
     /// <summary>A second connection waits on the inbox (IMAP IDLE): new mail shows up within seconds instead of at the next check.</summary>

@@ -463,7 +463,7 @@ public partial class MainWindow : Window
         Attachments.ItemsSource = null;
         ShowTools(m);   // Screener bar, note (MainWindow.Tools.cs)
         var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
-        if (unread.Count > 0) { Mailer.SetFlag(unread, MF.Seen, true); m.Refresh(); }
+        if (unread.Count > 0) { Mailer.MarkRead(unread); m.Refresh(); }
 
         if (Grouped)
         {
@@ -483,6 +483,9 @@ public partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or MailKit.CommandException or OperationCanceledException)
         { mime = null; }
         if (current != m) return;
+        // The next few and the previous two, so moving through the list finds them here (after this one: it goes first).
+        if (Messages.ItemsSource is List<Msg> list && list.IndexOf(m) is var at and >= 0)
+            Mailer.Prefetch([.. list.Skip(at + 1).Take(3), .. list.Skip(Math.Max(0, at - 2)).Take(Math.Min(at, 2))]);
         if (mime is null)
         {
             currentMime = new MimeMessage { Body = new TextPart("plain") { Text = m.Preview + "\n\n" + T("(The full message couldn't be downloaded. It will be when the account is back online.)") } };

@@ -763,5 +763,7 @@
   "The editor stopped and was started again. The last few seconds of typing may be missing.": "エディターが停止したため、再起動しました。直前の数秒間の入力が失われている可能性があります。",
   "Draft saved on this computer. It will be uploaded when the account connects.": "下書きをこのコンピューターに保存しました。アカウントが接続されるとアップロードされます。",
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} はこのコンピューターに保存されています。サーバーが受け付けませんでした: {1}",
-  "The server has no folder for it.": "サーバーに該当するフォルダーがありません。"
+  "The server has no folder for it.": "サーバーに該当するフォルダーがありません。",
+  "Downloading messages… {0:N0} of {1:N0}": "メッセージをダウンロード中… {0:N0} / {1:N0}",
+  "Mail stored on this computer: {0}": "このコンピューターに保存されているメール: {0}"
 }

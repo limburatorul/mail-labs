@@ -112,7 +112,7 @@ public partial class SettingsWindow : Window
         UndoSeconds.ItemsSource = undo;
         UndoSeconds.SelectedItem = undo.FirstOrDefault(c => (int)c.Value == s.UndoSeconds) ?? undo[2];
         SyncMinutes.Text = s.SyncMinutes.ToString();
-        DataPath.Text = Settings.Folder;
+        DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions are announced from github.com/limburatorul/mail-labs.", Updater.Current);
         QuickTextList.ItemsSource = s.Templates.ToList();
         StepList.ItemsSource = s.QuickSteps.ToList();

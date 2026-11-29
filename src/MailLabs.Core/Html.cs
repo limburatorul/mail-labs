@@ -54,20 +54,26 @@ public static partial class Html
     }
 
     /// <summary>What full-text search indexes for a whole message: its text, capped so one huge newsletter can't bloat the index.</summary>
-    public static string TextOf(byte[] raw)
+    public static string TextOf(byte[] raw) => TryParse(raw) is { } m ? TextOf(m) : "";
+
+    public static string TextOf(MimeMessage m)
     {
-        try
-        {
-            var t = BodyText(Parse(raw));
-            return t.Length > 100_000 ? t[..100_000] : t;
-        }
-        catch (FormatException) { return ""; }
+        var t = BodyText(m);
+        return t.Length > 100_000 ? t[..100_000] : t;
     }
 
     public static MimeMessage Parse(byte[] raw)
     {
         using var s = new MemoryStream(raw);
         return MimeMessage.Load(s);
+    }
+
+    /// <summary>Null when it isn't MIME at all.</summary>
+    public static MimeMessage? TryParse(byte[]? raw)
+    {
+        if (raw is null) return null;
+        try { return Parse(raw); }
+        catch (FormatException) { return null; }
     }
 
     public static byte[] Bytes(MimeMessage m)

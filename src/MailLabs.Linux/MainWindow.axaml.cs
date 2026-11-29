@@ -388,7 +388,7 @@ public partial class MainWindow : Window
         ShowTools(m);
         Attachments.ItemsSource = null;
         var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
-        if (unread.Count > 0) { Mailer.SetFlag(unread, MF.Seen, true); m.Refresh(); }
+        if (unread.Count > 0) { Mailer.MarkRead(unread); m.Refresh(); }
 
         if (Grouped && m.OutboxId == 0)
         {
@@ -407,6 +407,9 @@ public partial class MainWindow : Window
         try { mime = await Mailer.LoadBody(m); }
         catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or MailKit.CommandException or OperationCanceledException) { mime = null; }
         if (current != m) return;
+        // The next few and the previous two, so moving through the list finds them here (after this one: it goes first).
+        if (Messages.ItemsSource is List<Msg> list && list.IndexOf(m) is var at and >= 0)
+            Mailer.Prefetch([.. list.Skip(at + 1).Take(3), .. list.Skip(Math.Max(0, at - 2)).Take(Math.Min(at, 2))]);
         if (mime is not null)
         {
             // Decrypted and checked off the UI thread; the passphrase, when needed, is asked in a dialog. What is shown

@@ -763,5 +763,7 @@
   "The editor stopped and was started again. The last few seconds of typing may be missing.": "Редактор остановился и был запущен снова. Текст, набранный за последние секунды, мог не сохраниться.",
   "Draft saved on this computer. It will be uploaded when the account connects.": "Черновик сохранен на этом компьютере. Он будет отправлен на сервер, когда учетная запись подключится.",
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} остается на этом компьютере; сервер не принял сообщение: {1}",
-  "The server has no folder for it.": "На сервере нет подходящей папки."
+  "The server has no folder for it.": "На сервере нет подходящей папки.",
+  "Downloading messages… {0:N0} of {1:N0}": "Загрузка сообщений… {0:N0} из {1:N0}",
+  "Mail stored on this computer: {0}": "Почта на этом компьютере: {0}"
 }

@@ -763,5 +763,7 @@
   "The editor stopped and was started again. The last few seconds of typing may be missing.": "Der Editor wurde beendet und neu gestartet. Die letzten Sekunden Ihrer Eingabe fehlen möglicherweise.",
   "Draft saved on this computer. It will be uploaded when the account connects.": "Entwurf auf diesem Computer gespeichert. Er wird hochgeladen, sobald das Konto verbunden ist.",
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} bleibt auf diesem Computer; der Server hat die Nachricht nicht angenommen: {1}",
-  "The server has no folder for it.": "Auf dem Server gibt es keinen Ordner dafür."
+  "The server has no folder for it.": "Auf dem Server gibt es keinen Ordner dafür.",
+  "Downloading messages… {0:N0} of {1:N0}": "Nachrichten werden heruntergeladen… {0:N0} von {1:N0}",
+  "Mail stored on this computer: {0}": "Auf diesem Computer gespeicherte E-Mails: {0}"
 }
