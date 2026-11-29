@@ -7,6 +7,8 @@
   <Window.Styles>
     <Style Selector="TextBox"><Setter Property="Margin" Value="0,0,0,10" /></Style>
     <Style Selector="ComboBox"><Setter Property="Margin" Value="0,0,0,10" /><Setter Property="HorizontalAlignment" Value="Stretch" /></Style>
+    <!-- Settings lists are denser than the message list. -->
+    <Style Selector="ListBox.rows > ListBoxItem"><Setter Property="Padding" Value="12,5" /></Style>
   </Window.Styles>
   <Border Classes="card" Margin="12" Padding="14">
     <DockPanel>
@@ -178,7 +180,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:Rule">
                   <DockPanel>
-                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" VerticalAlignment="Center" />
+                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
                 </DataTemplate>
@@ -241,7 +243,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="local:ColorRule">
                   <DockPanel>
-                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" VerticalAlignment="Center" />
+                    <CheckBox IsChecked="{Binding Enabled}" Margin="0,0,6,0" MinWidth="0" MinHeight="0" Padding="0" VerticalAlignment="Center" />
                     <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center" Fill="{Binding Color, Converter={x:Static local:Conv.RuleColor}}" />
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
