@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
     string folderSignature = "";
     public bool Quitting { get; set; }
+    bool ending;
 
     const long AllInboxes = -1, AllUnread = -2, AllStarred = -3, Scheduled = -4, Snoozed = -5, Waiting = -6;
     // The mail tools (MainWindow.Tools.cs): saved search i is SearchBase - i.
@@ -914,6 +915,9 @@ public partial class MainWindow : Window
             Hide();
             return;
         }
+        // Shutdown closes the windows, which comes back here: once is enough (a window never shown, after --tray, would go round for ever).
+        if (ending) return;
+        ending = true;
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d) d.Shutdown();
     }
 

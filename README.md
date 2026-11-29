@@ -87,9 +87,48 @@ The app goes to `/opt/mail-labs` with `mail-labs` on the path and a menu entry. 
 
 Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packaging/linux/build-packages.sh` on a VM of each distribution.
 
+## Command line and automation
+
+`MailLabs.exe --do <command> [options]` (Linux: `mail-labs --do …`) does things without opening a window: it is what Cron Labs, Stash and scripts call. The command is carried out by the Mail Labs that is running (over a local pipe only your user can open); if it isn't running it is started in the notification area first. The answer is plain UTF-8 text on stdout (`--json` where noted), errors on stderr, in English whatever the app's language.
+
+Exit codes: **0** done, **1** done with something to report (nothing matched, something skipped), **2** failed (bad arguments, no such account, not sent, Mail Labs couldn't start). Options take their value as the next argument. `--timeout <seconds>` (default 120) bounds the wait.
+
+Which messages (shared by several commands): `--id <n>` (repeatable), or `--search "<text>"` (the search box's syntax: words, `from:` `to:` `subject:` `body:`) or `--saved-search "<name>"`; narrowed by `--account <name or address>`, `--folder <name or path>` (default: every folder but Spam and Trash), `--unread`, `--attachments`, `--since <yyyy-MM-dd or 7d>`; at most `--limit <n>` (500).
+
+| Command | Does | Options | Prints / exit |
+|---|---|---|---|
+| `send` | Sends a message as Send does: signature, a copy in Sent, no Undo delay. Waits until the server took it. | `--account`, `--from <identity address>`, `--to` `--cc` `--bcc` (repeatable or comma-separated), `--subject`, `--body <text>` or `--body-file <path>` (UTF-8; `-` reads standard input), `--html`, `--attach <path>` (repeatable), `--template "<name>"`, `--sign`, `--encrypt`, `--no-signature` | `Sent to …`; 2 with the reason when it wasn't. Nothing is queued for a retry. With `--sign`/`--encrypt` a missing key or a passphrase not typed in this run is exit 2: it is never sent unprotected instead. |
+| `check` | Checks the accounts for new mail now and waits for it. | `--account` | `N new messages`; 1 when some accounts couldn't be checked, 2 when none could |
+| `list` | Lists the messages. | selection, `--json` | `id<TAB>date<TAB>from<TAB>subject` per line, the date in local time (`yyyy-MM-dd HH:mm`); `--json`: id, date (UTC, `2026-11-29T10:00:05Z`), account, folder, from, fromName, to, subject, unread, attachments (files that can be saved: a signature isn't one); 1 when none |
+| `save-attachments` | Saves the attached files into a folder (downloading the message if needed). | selection, `--to <folder>`, `--types pdf,xlsx`, `--name "{date}-{from}-{name}"` (also `{subject}`), `--mark-read` | one saved path per line; never overwrites (adds ` (2)`); 1 when nothing matched |
+| `export` | Writes the messages as files. | selection, `--to <folder or file>`, `--format eml` (one `date-subject.eml` each) or `mbox` (`--to` is the file; messages are added to its end) | the count; 1 when none |
+| `apply` | Runs a Quick Step, or a filter's actions, on the messages. | selection (required), `--quick-step "<name>"` or `--filter "<name>"` | the count; 1 when none; 2 when there is no such name |
+| `mark` | Marks the messages. | selection (required), one of `--read` `--unread` `--star` `--unstar` | the count |
+| `empty` | Empties Trash and/or Spam, for good. | `--trash`, `--spam`, `--account` | the count |
+| `status` | Whether Mail Labs is running, its version, data folder and number of accounts. Doesn't start it. | `--json` | 0 |
+| `quit` | Closes Mail Labs completely and returns once the process is gone: `mail.db-wal` is merged, the data folder is plain files. Doesn't start it. | | 0 (also when it wasn't running); 2 if it didn't close in time |
+| `export-secrets` | Writes the passwords of the mail and calendar accounts as readable JSON. Works without the app. | `--to <file>` | 0; 1 when no account has one |
+| `import-secrets` | Reads such a file, stores each password the way this computer keeps them (Windows: encrypted for your user; Linux: the keyring), matched by account id, and deletes the file. Mail Labs must not be running. | `--from <file>` | the count; 2 on a damaged file (nothing changed) |
+
+`MailLabs.exe --version` prints the version; `MailLabs.exe --tray` starts Mail Labs in the notification area without showing its window. Problems nobody was there to see (a Cron Labs job that didn't start, passwords that couldn't be imported) are written to `automation.log` in the data folder.
+
+## Works with Stash and Cron Labs
+
+**Stash (backup).** Passwords don't travel with a copy of the data folder: Windows encrypts them for your user, Linux keeps them in the keyring. A backup that should restore on another computer carries them in one extra file, `secrets.portable.json`, inside the data folder: Stash runs `--do quit`, `--do export-secrets --to "<data folder>\secrets.portable.json"`, copies the folder (without `WebView2`), deletes the file and starts Mail Labs again with `--tray`. After a restore nothing else is needed: at its next start Mail Labs finds the file, stores the passwords the way this computer keeps them and deletes it. A damaged file is left alone and reported, and the start goes on. Such a backup contains your mail passwords in readable form: protect it with Stash's backup password. OpenPGP secret keys (`pgp\secring.gpg`) are already protected by their passphrase and travel as files.
+
+**Cron Labs (automation).** Cron Labs' Mail Labs tasks call the commands above. The other way round, filters and Quick Steps have a **Start a Cron Labs job** action when Cron Labs is installed: Mail Labs starts Cron Labs' command line (`cronlabs run <job id> MailId=… MailFrom=… MailFromName=… MailTo=… MailSubject=… MailAccount=… MailFolder=… MailDate=… MailAttachments=… MailPreview=…`, each value its own argument, never through a shell). Those values are whatever the sender wrote: in the job, don't put them unquoted into a command line or script. If the job can't be started (unknown job, service stopped, an account that may not use Cron Labs), what the command line answered is shown under the account and written to `automation.log`; the mail itself is never held up.
+
+On Windows, Mail Labs leaves its card and two small files next to the other Protagonist Labs apps, in `%APPDATA%\ProtagonistLabs` (nothing is sent anywhere, and none of it is written when `MAILLABS_DATA` points elsewhere):
+
+| File | What is in it |
+|---|---|
+| `apps\maillabs.json` | that Mail Labs is installed: version, program, data folder, how to call it; written at every start |
+| `data\maillabs.info.json` | names only (accounts, Quick Steps, filters, saved searches, templates) for the other apps' pickers; rewritten when one changes |
+| `data\maillabs.newmail.json` | the last 200 messages that arrived (id, the time it arrived on this computer in UTC, account, folder, sender, recipients, subject, the first 200 characters, number of attachments, the filters that matched), for Cron Labs' "new mail" trigger. Written only while Cron Labs is installed. Not listed: mail found at an account's first sync, mail in Spam or Trash, from blocked senders, in muted conversations, or held by the Screener |
+
 ## Not yet
 
-- OAuth sign-in for Gmail / Outlook.com: use an app password for now.
+- OAuth sign-in. Gmail, Yahoo and iCloud work with an app password. Outlook.com, Hotmail and Microsoft 365 accept only Microsoft sign-in (OAuth2) for IMAP, POP and SMTP since September 2024, so those accounts can't be added yet.
 - Google calendars and contacts: Google requires OAuth for CalDAV/CardDAV, which Mail Labs doesn't do yet.
 - On Linux: messages can't be dragged onto folders yet (use Move to), Outlook import is Windows only, and updates are installed by hand.
 - eM Client's storage isn't documented and wasn't available to test against; its import reads what looks like account rows from its SQLite files. Outlook PST files and Exchange accounts aren't imported (add Exchange/Outlook.com by address).
@@ -105,9 +144,10 @@ Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packagin
 | `Import.cs`, `Pim.cs` | Thunderbird / Outlook / eM Client / mbox / eml; vCard and iCalendar |
 | `Html.cs` | previews, search text, the reader page and its security policy, quoting |
 | `Theme.cs`, `Updater.cs` | the themes; self-update from GitHub releases |
+| `Automation.cs`, `Family.cs` | the command line (`--do`), the pipe to the running app, portable passwords; the card and files shared with the other Protagonist Labs apps, starting Cron Labs jobs |
 | `MainWindow*`, `ComposeWindow*`, `SettingsWindow*`, `ImportWindow.cs`, `Dialogs.cs` | the windows |
 
-`packaginguild-release.ps1` builds the installer (`-Publish -Notes "…"` releases it). `dotnet run --project tests/MailLabs.Check` checks the spam filter, filters, Thunderbird prefs/filters/training import, vCard/iCalendar, search and the HTML safety rules and the update feed.
+`packaginguild-release.ps1` builds the installer (`-Publish -Notes "…"` releases it). `dotnet run --project tests/MailLabs.Check` checks the spam filter, filters, Thunderbird prefs/filters/training import, vCard/iCalendar, search and the HTML safety rules, the update feed, and the command line and shared files.
 
 ## Licence
 

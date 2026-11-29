@@ -73,11 +73,10 @@ public static class Family
     {
         if (Root is not { } root) return;
         var info = Info(s);
-        var updated = info["updated"];
-        info.Remove("updated");
-        var text = info.ToJsonString();
+        var same = info.DeepClone().AsObject();
+        same.Remove("updated");
+        var text = same.ToJsonString();
         lock (gate) { if (text == lastInfo) return; lastInfo = text; }
-        info["updated"] = updated;
         _ = Task.Run(() => Write(Path.Combine(root, "data", "maillabs.info.json"), info));
     }
 
@@ -145,9 +144,13 @@ public static class Family
     /// <summary>"Inbox" for every account's inbox (IMAP calls it INBOX), else the folder's path.</summary>
     internal static string FolderName(Store.FolderRow f) => f.Role == "inbox" ? "Inbox" : f.Path;
 
-    /// <summary>How many files a message carries: from the attachments index once its body is here, else what the server's summary said.</summary>
+    /// <summary>
+    /// How many files a message carries. Once its body is here the attachments index says (a signature or an encrypted
+    /// body is not a file, though the server's summary counts it); before that, what the server's summary said: 1 or 0.
+    /// </summary>
     internal static int Attachments(Msg m) =>
-        Store.Scalar("SELECT count(*) FROM attachments WHERE msg=$1 AND inline=0", m.Id) is long n and > 0 ? (int)n : m.HasAttachments ? 1 : 0;
+        Store.Scalar("SELECT CASE WHEN EXISTS(SELECT 1 FROM bodies WHERE id=$1) THEN (SELECT count(*) FROM attachments WHERE msg=$1 AND inline=0) ELSE -1 END", m.Id) is long n and >= 0
+            ? (int)n : m.HasAttachments ? 1 : 0;
 
     // ---------- Cron Labs ----------
 

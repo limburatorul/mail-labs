@@ -109,6 +109,14 @@ static class AutomationCheck
             && json.GetProperty("from").GetString() == "billing@shop.example" && json.GetProperty("to").GetString() == "me@northfield.example" && json.GetProperty("unread").GetBoolean()
             && json.GetProperty("attachments").GetInt32() == 1 && json.GetProperty("date").GetString()!.EndsWith('Z') && json.TryGetProperty("fromName", out _) && json.TryGetProperty("subject", out _),
             "cli: list --json has id, date, account, folder, from, fromName, to, subject, unread, attachments");
+        // A signed message: the server's summary gave it a paperclip for its signature, the body has nothing to save.
+        var signedRaw = Html.Bytes(Mail("victor@fernfield.example", "Signed, no files"));
+        long signed = Store.Insert(inbox, [NewMsg.From(Html.Parse(signedRaw), Store.NextLocalUid(inbox), MF.Seen, signedRaw.Length) with { Attach = true }], [signedRaw])[0];
+        long unfetched = Store.Insert(inbox, [NewMsg.From(Mail("victor@fernfield.example", "Not downloaded yet"), Store.NextLocalUid(inbox), MF.Seen, 10) with { Attach = true }])[0];
+        var withFiles = Ids("--attachments");
+        check(!withFiles.Contains(signed) && withFiles.Contains(unfetched) && withFiles.Contains(m3) && Do("list", "--json", "--id", signed.ToString()).Out.Contains("\"attachments\": 0")
+            && Do("save-attachments", "--id", signed.ToString(), "--to", "none") is { Code: 1 }, "cli: --attachments, the attachments count and save-attachments agree: a signature's paperclip is not a file");
+        Store.DeleteMessages([signed, unfetched]);
         check(Do("list", "--search", "zzzznothing") is { Code: 1, Out: "" } && Do("list", "--json", "--search", "zzzznothing") is { Code: 1 } none && none.Out.Trim() == "[]", "cli: nothing matched is exit 1");
 
         // ---- save-attachments ----
@@ -262,7 +270,9 @@ static class AutomationCheck
         s.Rules.Add(new Rule { Name = "To Projects", Conds = [new Cond { Field = Field.Subject, Op = Op.Contains, Value = "project" }], Actions = [new RuleAction { Kind = Act.Move, Value = "AU1|Projects" }] });
         Store.EnsureFolder("AU1", "Projects", "Projects", "");
         s.Blocked.Add("@blocked.example");
-        var arrived = Arrive(WithFile("Sofia Radu <sofia@harborcoffee.example>", "Receipt for the menu boards", "r.pdf", new string('p', 10)));
+        var lastWeek = WithFile("Sofia Radu <sofia@harborcoffee.example>", "Receipt for the menu boards", "r.pdf", new string('p', 10));
+        lastWeek.Date = DateTimeOffset.Now.AddDays(-7);   // what the sender's clock said; the file says when it got here
+        var arrived = Arrive(lastWeek);
         Arrive(Mail("promo@lotto.example", "You won the lottery"));        // a filter deletes it: Trash
         Arrive(Mail("anyone@blocked.example", "Blocked sender"));         // blocked
         var thread = Arrive(Mail("chatty@list.example", "Endless thread"));
@@ -285,6 +295,7 @@ static class AutomationCheck
             && fe.GetProperty("folder").GetString() == "Inbox" && fe.GetProperty("from").GetString() == "sofia@harborcoffee.example" && fe.GetProperty("fromName").GetString() == "Sofia Radu"
             && fe.GetProperty("to").GetString() == "me@northfield.example" && fe.GetProperty("preview").GetString() == "see attached" && fe.GetProperty("attachments").GetInt32() == 1
             && Strs(fe, "filters") is ["Receipts"] && fe.GetProperty("time").GetString()!.EndsWith('Z'), "family: an entry has id, time, account, folder, from, to, subject, preview, attachments and the filters that matched");
+        check(Math.Abs((DateTimeOffset.Parse(fe.GetProperty("time").GetString()!) - DateTimeOffset.UtcNow).TotalMinutes) < 5, "family: time is when the message arrived on this computer, not its Date header");
         check(entries[2].GetProperty("folder").GetString() == "Projects" && Strs(entries[2], "filters") is ["To Projects"] && entries[2].GetProperty("preview").GetString()!.Length == 200 && entries[2].GetProperty("id").GetInt64() == moved.Id,
             "family: a message a filter moved is listed in its new folder; the preview is 200 characters at most");
         s.Rules.Clear();
@@ -329,6 +340,8 @@ static class AutomationCheck
         var shell = OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "cmd.exe") : "/bin/sh";
         string[] failing = OperatingSystem.IsWindows() ? ["/c", "echo Cron Labs is not installed for this account. 1>&2 & exit 1"] : ["-c", "echo Cron Labs is not installed for this account. >&2; exit 1"];
         var why = Family.RunCli(shell, failing).GetAwaiter().GetResult();
+        var three = Family.RunCli(shell, OperatingSystem.IsWindows() ? ["/c", "echo cannot read its token & exit 3"] : ["-c", "echo cannot read its token; exit 3"]).GetAwaiter().GetResult();
+        check(three is not null && three.Contains("cannot read its token") && three.Contains("exit code 3"), "family: any exit code but 0 is a failure, with what was said on stdout too");
         check(why is not null && why.Contains("Cron Labs is not installed for this account.") && why.Contains("exit code 1")
             && Family.RunCli(shell, OperatingSystem.IsWindows() ? ["/c", "echo Started."] : ["-c", "echo Started."]).GetAwaiter().GetResult() is null
             && Family.RunCli(Path.Combine(root, "gone.exe"), []).GetAwaiter().GetResult() is { Length: > 0 }, "family: what the command line answers with a non-zero exit is kept, with its exit code; 0 is quiet; a missing program is said");

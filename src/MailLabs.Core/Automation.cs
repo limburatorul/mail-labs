@@ -82,7 +82,7 @@ public static partial class Automation
 
     // ---------- arguments ----------
 
-    public const string Usage = "Usage: --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, empty, quit, status, export-secrets, import-secrets. See the README (\"Command line and automation\").";
+    public const string Usage = "Usage: --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, empty, quit, status, export-secrets, import-secrets. Dates are local time in the plain list, UTC (ISO 8601) with --json. See the README (\"Command line and automation\").";
 
     static readonly string[] SelectValues = ["id", "search", "account", "folder", "since", "saved-search", "limit"];
     static readonly string[] SelectFlags = ["unread", "attachments"];
@@ -401,8 +401,9 @@ public static partial class Automation
             list = scope.Count == 0 ? [] : Store.List(scope, search ?? "", quick, limit: since is null ? limit : 200_000);
 
         if (quick.HasFlag(Store.Quick.Unread)) list = list.Where(m => !m.Flags.HasFlag(MF.Seen));
-        if (quick.HasFlag(Store.Quick.Attachments)) list = list.Where(m => m.HasAttachments);
         if (since is { } from) list = list.Where(m => m.Date >= from);
+        // The same answer list, the "attachments" count and save-attachments give: files that can be saved, not the server's paperclip (which a signature also sets).
+        if (quick.HasFlag(Store.Quick.Attachments)) list = list.Where(m => m.HasAttachments && Family.Attachments(m) > 0);
         return [.. list.Take(limit)];
     }
 
