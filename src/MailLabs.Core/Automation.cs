@@ -48,8 +48,12 @@ public static partial class Automation
     public static readonly string Suffix = Environment.GetEnvironmentVariable("MAILLABS_DATA") is { Length: > 0 } dir
         ? "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(dir).TrimEnd('\\', '/').ToUpperInvariant())))[..10] : "";
 
-    /// <summary>Held by the running app. Windows: per session; Linux: a plain name is per process session, so Global\ with the user's name. The check program gives it another name.</summary>
-    public static string MutexName { get; internal set; } = OperatingSystem.IsWindows() ? @"Local\MailLabs.Single" + Suffix : @"Global\mail-labs-" + Environment.UserName + Suffix;
+    /// <summary>
+    /// Held by the running app: Global\ with the user's name on both systems. Windows' Local\ is per logon session, so a
+    /// scheduled task or a service in another session (Stash's scheduled backups) didn't see the running app and was told it
+    /// wasn't running; on Linux a plain name is per process session. The check program gives it another name.
+    /// </summary>
+    public static string MutexName { get; internal set; } = OperatingSystem.IsWindows() ? @"Global\MailLabs.Single-" + Environment.UserName + Suffix : @"Global\mail-labs-" + Environment.UserName + Suffix;
     /// <summary>"Show your window": an event on Windows, a pipe on Linux.</summary>
     public static readonly string ShowName = OperatingSystem.IsWindows() ? @"Local\MailLabs.Show" + Suffix : "mail-labs-show-" + Environment.UserName + Suffix;
     /// <summary>The check program gives its own pipe another name, so it can never be the real app's.</summary>
@@ -58,10 +62,31 @@ public static partial class Automation
     /// <summary>Whether a Mail Labs of this user (on this data folder) is running or starting: its mutex is taken.</summary>
     public static bool Running()
     {
-        using var m = new Mutex(false, MutexName);
-        try { if (!m.WaitOne(0)) return true; }
-        catch (AbandonedMutexException) { }   // it crashed: not running, and the mutex is ours now
-        m.ReleaseMutex();
+        using (var m = new Mutex(false, MutexName))
+        {
+            try { if (!m.WaitOne(0)) return true; }
+            catch (AbandonedMutexException) { }   // it crashed: not running, and the mutex is ours now
+            m.ReleaseMutex();
+        }
+        return Suffix.Length == 0 && AppProcessRunning();
+    }
+
+    /// <summary>
+    /// Windows, ordinary data folder: a second opinion from the running processes, a MailLabs.exe of this user started
+    /// from this installation (one from before 0.15.2 holds the old, per-session mutex name). Test runs on another folder
+    /// don't look, so they never take the installed app for theirs. Linux's mutex was always per user, not per session.
+    /// </summary>
+    static bool AppProcessRunning()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } self) return false;
+        var app = Path.Combine(Path.GetDirectoryName(self)!, "MailLabs.exe");
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("MailLabs"))
+            using (p)
+            {
+                if (p.Id == Environment.ProcessId) continue;
+                try { if (string.Equals(p.MainModule?.FileName, app, StringComparison.OrdinalIgnoreCase)) return true; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { }   // another user's, or gone
+            }
         return false;
     }
 
