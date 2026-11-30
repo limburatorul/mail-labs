@@ -122,11 +122,11 @@ public static partial class Html
     /// <summary>
     /// The reader's skeleton (docs/design.md), shown when a message is slow to come: a few lines of text as soft grey
     /// capsules with a light band drifting across, still when the system turns animations off. Screen readers hear
-    /// <paramref name="label"/>. Served with <see cref="LoadingCsp"/>.
+    /// <paramref name="label"/>. Nothing in it runs or is fetched (its rules are in the page, for the Linux app's browser).
     /// </summary>
     public static string LoadingPage(string label)
     {
-        var sb = new StringBuilder(Base);
+        var sb = new StringBuilder("<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"" + LoadingCsp + "\">").Append(Base);
         sb.Append("<style>.l{height:10px;border-radius:5px;margin:12px 0;background:linear-gradient(100deg,rgba(0,0,0,.09) 40%,rgba(0,0,0,.045) 50%,rgba(0,0,0,.09) 60%) fixed 0 0/200% 100%}")
           .Append(".g{height:14px}@keyframes ml-shine{from{background-position:100% 0}to{background-position:0 0}}@keyframes ml-in{from{opacity:0}}")
           .Append("@media (prefers-reduced-motion:no-preference){.l{animation:ml-shine 1.6s linear infinite}:root{animation:ml-in .12s ease-out}}</style>")
@@ -169,9 +169,9 @@ public static partial class Html
     /// The reader page as one self-contained document, for a browser with no server behind it (the Linux app): inline
     /// pictures as data: URIs and the security rules as a meta tag, so nothing runs and nothing is fetched unless allowed.
     /// </summary>
-    public static string StandalonePage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null) =>
+    public static string StandalonePage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false) =>
         "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"" + Csp(remote).Replace("https://mail.local", "") + "\">" +
-        WithDataImages(m, ReaderPage(m, remote, notices).Replace("https://mail.local/cid/", "cid:")) + "</html>";
+        WithDataImages(m, ReaderPage(m, remote, notices, fadeIn).Replace("https://mail.local/cid/", "cid:")) + "</html>";
 
     /// <summary>cid: pictures of the message as data: URIs.</summary>
     public static string WithDataImages(MimeMessage m, string html)

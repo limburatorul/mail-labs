@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     {
         s = settings;
         InitializeComponent();
+        ReaderSkeleton.Appeared += ReaderSkeleton_Appeared;
         MailView.ColumnDefinitions[0].Width = new GridLength(s.SidebarWidth);
         MailView.ColumnDefinitions[2].Width = new GridLength(s.ListWidth);
         Store.Changed += id => Dispatcher.UIThread.Post(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
@@ -221,6 +222,7 @@ public partial class MainWindow : Window
         var version = ++listVersion;
         var search = searched = (Search.Text ?? "").Trim();
         if (folder?.Id is SendersView or FilesView) return;   // tool views refresh themselves
+        if (!keep && Messages.ItemCount == 0) { ListEmpty.IsVisible = false; ListSkeleton.Show(); }   // rows in the shape of mail, after 150 ms
         List<Msg> list;
         bool grouped = Grouped;
         if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or SearchesHeader or <= SearchBase)
@@ -289,6 +291,7 @@ public partial class MainWindow : Window
         Messages.SelectionChanged += Messages_SelectionChanged;
         if (sv is not null && select is not null) Dispatcher.UIThread.Post(() => sv.Offset = offset, DispatcherPriority.Loaded);
         ListEmpty.IsVisible = list.Count == 0;
+        ListSkeleton.Hide(Messages);
         if (keepSel.Count == 0 && current is not null && !list.Contains(current)) ShowNothing();
         if (pendingSelect != 0 && list.FirstOrDefault(r => (r.Members ?? [r]).Any(x => x.Id == pendingSelect)) is { } hit)
         {
@@ -370,6 +373,8 @@ public partial class MainWindow : Window
         current = m;
         ReaderEmpty.IsVisible = false;
         Reader.IsVisible = true;
+        pageWanted = skeletonPage = false;
+        ReaderSkeleton.Show();   // seen only if the page takes longer than 150 ms
         RSubject.Text = m.ShownSubject;
         RFromName.Text = m.Sender;
         RFromAddr.Text = m.FromName.Length > 0 ? m.FromAddr : "";
@@ -401,6 +406,7 @@ public partial class MainWindow : Window
         if (m.OutboxId > 0)
         {
             if (Store.Outgoing(m.OutboxId) is { } o) Render(m, Html.Parse(o.Raw));
+            else ReaderSkeleton.Hide();
             return;
         }
         MimeMessage? mime;
@@ -497,6 +503,12 @@ public partial class MainWindow : Window
             };
             web.NewWindowRequested += (_, e) => { e.Handled = true; if (e.Request is { } u) OpenLink(u.AbsoluteUri); };
             web.ProcessTerminated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(ShowPage);   // WebKit's process died: the message is shown again
+            web.NavigationCompleted += (_, _) =>
+            {
+                if (!pageWanted) return;
+                pageWanted = false;
+                ReaderSkeleton.Hide();
+            };
             WebHost.Content = web;
             return web;
         }
@@ -505,7 +517,22 @@ public partial class MainWindow : Window
     void ShowPage()
     {
         if (currentMime is null) return;
-        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices), new Uri("https://mail.local/"));
+        pageWanted = true;
+        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage), new Uri("https://mail.local/"));
+    }
+
+    bool pageWanted;     // the message's page was asked for and hasn't come yet
+    bool skeletonPage;   // the skeleton stands in the page's place: the message's page fades in over it
+
+    /// <summary>
+    /// A message slow to come, past 150 ms: the skeleton on the backing shows while there is no web view yet; once there
+    /// is one, nothing can be drawn over it, so the skeleton becomes its page.
+    /// </summary>
+    void ReaderSkeleton_Appeared()
+    {
+        if (pageWanted || web is null) return;
+        skeletonPage = true;
+        web.NavigateToString(Html.LoadingPage(T("Loading…")), new Uri("https://mail.local/loading"));
     }
 
     static string Label(MimeEntity a)

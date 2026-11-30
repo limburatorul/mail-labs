@@ -485,12 +485,14 @@ public partial class MainWindow
         var acc = AccountOf(SendersAccount);
         var sort = senderSort;
         var keep = (SendersList.SelectedItem as SenderRow)?.S.Address;
+        if (SendersList.ItemCount == 0) { SendersEmpty.IsVisible = false; SendersSkeleton.Show(); }
         var rows = await Task.Run(() => Senders.List(acc, sort).Select(x => new SenderRow(x)).ToList());
         if (v != sendersVersion) return;
         SendersList.ItemsSource = rows;
         SendersList.SelectedItem = keep is null ? null : rows.FirstOrDefault(r => r.S.Address.Equals(keep, StringComparison.OrdinalIgnoreCase));
         SendersCount.Text = N(rows.Count, "{0:N0} sender", "{0:N0} senders");
         SendersEmpty.IsVisible = rows.Count == 0;
+        SendersSkeleton.Hide(SendersList);
         UpdateSenderBar();
     }
 

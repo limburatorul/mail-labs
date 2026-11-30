@@ -66,12 +66,22 @@
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
               <TreeDataTemplate x:DataType="local:FolderNode" ItemsSource="{Binding Children}">
-                <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" Background="Transparent">
+                <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto" Background="Transparent">
                   <TextBlock Classes="icon" Text="{Binding Role, Converter={x:Static local:Conv.FolderGlyph}}" Opacity="0.7" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="{Binding IsAccount, Converter={x:Static local:Conv.Bold}}" />
                   <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" FontSize="11" TextTrimming="CharacterEllipsis"
                              Foreground="{Binding StatusError, Converter={x:Static local:Conv.StatusBrush}}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <!-- A new account before the server has listed its folders. -->
+                  <local:Skeleton Grid.Row="2" Grid.ColumnSpan="3" Kind="Folders">
+                    <local:Skeleton.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsAccount" />
+                        <Binding Path="!Children.Count" />
+                        <Binding Path="!StatusError" />
+                      </MultiBinding>
+                    </local:Skeleton.IsVisible>
+                  </local:Skeleton>
                 </Grid>
               </TreeDataTemplate>
             </TreeView.ItemTemplate>
@@ -196,6 +206,7 @@
               </ListBox.ItemTemplate>
             </ListBox>
             <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+            <local:Skeleton x:Name="ListSkeleton" Kind="List" />
             <!-- Undo send: a floating capsule on the popup surface; it rises 16 px and fades in. -->
             <Border x:Name="UndoBar" Classes="popup" CornerRadius="24" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Padding="22,8,8,8" IsVisible="False">
               <Border.Transitions>
@@ -392,9 +403,11 @@
               <Border Height="1" Background="{DynamicResource Hairline}" Margin="-22,6,-16,0" />
             </StackPanel>
             <!-- The page is a native window over the card (WebKitGTK), which the card's rounded clip cannot cut: it stops a
-                 radius short of the bottom, over a white backing whose own rounded corners are what shows there. -->
+                 radius short of the bottom, over a white backing whose own rounded corners are what shows there. Nothing
+                 can be drawn over it: a slow message's skeleton is on the backing until the web view exists, a page after. -->
             <Grid>
               <Border CornerRadius="0,0,16,16" Background="White" />
+              <local:Skeleton x:Name="ReaderSkeleton" Kind="Page" />
               <ContentControl x:Name="WebHost" Margin="0,0,0,16" />
             </Grid>
           </DockPanel>
@@ -536,6 +549,7 @@
                 </ListBox.ItemTemplate>
               </ListBox>
               <TextBlock x:Name="SendersEmpty" Text="{local:T 'Nothing here'}" Classes="hint" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="False" />
+              <local:Skeleton x:Name="SendersSkeleton" Kind="List" />
             </Grid>
           </DockPanel>
 

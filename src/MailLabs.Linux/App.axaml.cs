@@ -18,6 +18,160 @@ public static class Motion
     public static readonly TimeSpan Base = TimeSpan.FromMilliseconds(Desktop.Animations ? 200 : 0);
 }
 
+/// <summary>
+/// A placeholder in the shape of what is loading (docs/design.md, Skeletons): soft capsules in the Hairline tone that
+/// pulse gently, still when the desktop turns animations off. Made visible when a wait starts, it shows itself only
+/// after 150 ms, so a fast load never flickers; <see cref="Hide"/> cross-fades it to the content. Screen readers hear
+/// "Loading…"; it never takes focus or clicks.
+/// </summary>
+public sealed class Skeleton : Avalonia.Controls.Decorator
+{
+    public enum Shape { List, Page, Folders }
+    public Shape Kind { get; set; }
+    /// <summary>The wait passed 150 ms and the placeholder shows (the reader then puts the same skeleton on its page, as nothing can be drawn over a web view).</summary>
+    public event Action? Appeared;
+
+    readonly Avalonia.Threading.DispatcherTimer wait = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    CancellationTokenSource? pulse;
+    bool appeared, leaving;
+
+    public Skeleton()
+    {
+        Focusable = false;
+        IsHitTestVisible = false;
+        IsVisible = false;
+        Opacity = 0;
+        Avalonia.Automation.AutomationProperties.SetName(this, T("Loading…"));
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(this, Avalonia.Automation.AutomationLiveSetting.Polite);
+        Avalonia.Automation.AutomationProperties.SetControlTypeOverride(this, Avalonia.Automation.Peers.AutomationControlType.ProgressBar);
+        Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = Motion.Fast, Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        wait.Tick += (_, _) => { wait.Stop(); Appear(); };
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Child = Build();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != IsVisibleProperty) return;
+        pulse?.Cancel();
+        appeared = leaving = false;
+        Opacity = 0;
+        if (IsVisible) wait.Start(); else wait.Stop();
+    }
+
+    /// <summary>A wait starts: shown after 150 ms unless <see cref="Hide"/> comes first.</summary>
+    public void Show()
+    {
+        if (leaving) { leaving = false; Opacity = 1; }   // back before it was gone
+        IsVisible = true;
+    }
+
+    /// <summary>The content is here: the placeholder fades out as <paramref name="content"/> fades in; at once with animations off.</summary>
+    public void Hide(Control? content = null)
+    {
+        if (!IsVisible || leaving) return;
+        if (!appeared || Motion.Fast == TimeSpan.Zero) { IsVisible = false; return; }
+        leaving = true;
+        Opacity = 0;
+        Avalonia.Threading.DispatcherTimer.RunOnce(() => { if (leaving) IsVisible = false; }, Motion.Fast);
+        if (content is not null) _ = Fade(0, 1, Motion.Base, 1).RunAsync(content);
+    }
+
+    static Avalonia.Animation.Animation Fade(double from, double to, TimeSpan length, int times) => new()
+    {
+        Duration = length,
+        IterationCount = times == 0 ? Avalonia.Animation.IterationCount.Infinite : new Avalonia.Animation.IterationCount((ulong)times),
+        PlaybackDirection = times == 0 ? Avalonia.Animation.PlaybackDirection.Alternate : Avalonia.Animation.PlaybackDirection.Normal,
+        Easing = new Avalonia.Animation.Easings.CubicEaseOut(),
+        Children =
+        {
+            new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(0), Setters = { new Avalonia.Styling.Setter(OpacityProperty, from) } },
+            new Avalonia.Animation.KeyFrame { Cue = new Avalonia.Animation.Cue(1), Setters = { new Avalonia.Styling.Setter(OpacityProperty, to) } },
+        },
+    };
+
+    void Appear()
+    {
+        appeared = true;
+        Opacity = 1;
+        if (Motion.Fast != TimeSpan.Zero && Child is { } bars)
+        {
+            pulse = new CancellationTokenSource();
+            _ = Fade(1, 0.55, TimeSpan.FromMilliseconds(900), 0).RunAsync(bars, pulse.Token);
+        }
+        Appeared?.Invoke();
+    }
+
+    // ---------- the shapes ----------
+
+    /// <summary>A bar <paramref name="part"/> of the width it is given, rounded as a capsule.</summary>
+    Control Bar(double part, double height, Thickness margin)
+    {
+        var g = new Grid { Margin = margin, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        g.ColumnDefinitions.Add(new ColumnDefinition(part, GridUnitType.Star));
+        g.ColumnDefinitions.Add(new ColumnDefinition(1 - part, GridUnitType.Star));
+        var pill = Pill(height);
+        pill.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        g.Children.Add(pill);
+        return g;
+    }
+
+    Border Pill(double height, double width = double.NaN)
+    {
+        var b = new Border { Height = height, Width = width, CornerRadius = new CornerRadius(height / 2), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        // The reader's page is white in every theme: its lines take the light tone, the rest follow the theme.
+        if (Kind == Shape.Page) b.Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(0x17, 0, 0, 0));
+        else b.Bind(Border.BackgroundProperty, b.GetResourceObservable("Hairline"));
+        return b;
+    }
+
+    Control Build()
+    {
+        var stack = new StackPanel();
+        switch (Kind)
+        {
+            case Shape.List:   // rows as the message list draws them: sender and time, subject, preview
+                double[] sender = [0.42, 0.3, 0.5, 0.36, 0.46, 0.28, 0.4, 0.34, 0.48], subject = [0.78, 0.62, 0.7, 0.84, 0.58, 0.74, 0.66, 0.8, 0.6];
+                for (int i = 0; i < sender.Length; i++)
+                {
+                    var row = new Grid { Margin = new Thickness(26, 11, 12, 11), RowDefinitions = new RowDefinitions("19,19,17") };
+                    row.Children.Add(Bar(sender[i], 10, new Thickness(0, 0, 56, 0)));
+                    var time = Pill(8, 34);
+                    time.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+                    row.Children.Add(time);
+                    var s = Bar(subject[i], 9, new Thickness(0)); Grid.SetRow(s, 1); row.Children.Add(s);
+                    var p = Bar(0.92, 8, new Thickness(0)); Grid.SetRow(p, 2); row.Children.Add(p);
+                    stack.Children.Add(row);
+                }
+                break;
+            case Shape.Page:   // a few paragraphs of text, at the page's margins and line height
+                stack.Margin = new Thickness(28, 26, 28, 0);
+                foreach (var w in new[] { 0.34, 0, 0.96, 1, 0.9, 0.62, 0, 0.98, 0.86, 0.44 })
+                    stack.Children.Add(w == 0 ? new Control { Height = 14 } : Bar(w, 10, new Thickness(0, 6, 0, 6)));
+                break;
+            case Shape.Folders:   // the folders an account is about to list: icon and name
+                stack.Margin = new Thickness(18, 4, 0, 2);
+                foreach (var w in new[] { 0.5, 0.38, 0.44, 0.32 })
+                {
+                    var row = new DockPanel { Height = 27 };
+                    var dot = Pill(14, 14);
+                    dot.Margin = new Thickness(0, 0, 10, 0);
+                    dot.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                    row.Children.Add(dot);
+                    row.Children.Add(Bar(w, 9, new Thickness(0)));
+                    stack.Children.Add(row);
+                }
+                break;
+        }
+        return stack;
+    }
+}
+
 public partial class App : Application
 {
     public static Settings S { get; set; } = new();
