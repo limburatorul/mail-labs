@@ -73,9 +73,13 @@ static class WebEditor
     /// </summary>
     public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed)
     {
+        // Hidden until its page is there: a WebView2 that has drawn nothing yet shows a black box.
+        view.Visibility = Visibility.Hidden;
         var env = await Environment();
         await view.EnsureCoreWebView2Async(env);
         var w = view.CoreWebView2;
+        w.NavigationCompleted += (_, _) => view.Visibility = Visibility.Visible;   // first, so the caller's handler finds it shown
+        w.Settings.IsReputationCheckingRequired = false;   // SmartScreen's look-up of mail.local cost each load about 2 s (see the reader)
         w.Settings.AreDevToolsEnabled = false;
         w.Settings.AreHostObjectsAllowed = false;
         w.Settings.IsWebMessageEnabled = false;

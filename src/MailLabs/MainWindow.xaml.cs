@@ -51,7 +51,16 @@ public partial class MainWindow : Window
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
         Mailer.Status += (id, text, error) => Dispatcher.BeginInvoke(() => ShowStatus(id, text, error));
         Mailer.NewMail += (account, items) => Dispatcher.BeginInvoke(() => Notify(account, items));
-        Loaded += async (_, _) => await InitWeb();
+        // The browser starts once the window is on screen, so the first message opens at once. A message slow to come
+        // shows the skeleton: on the page once it is there (a web view hidden and shown again would show its old frame
+        // first), on the backing beneath while the browser is still starting.
+        ContentRendered += async (_, _) => await InitWeb();
+        ReaderSkeleton.Appeared += () =>
+        {
+            if (pageWanted || Web.Visibility != Visibility.Visible || Web.CoreWebView2 is not { } w) return;
+            skeletonPage = true;
+            w.Navigate("https://mail.local/loading");
+        };
         SetupTray();
         BuildFolders();
         InitPim();
@@ -229,6 +238,7 @@ public partial class MainWindow : Window
         var version = ++listVersion;
         var search = Search.Text.Trim();
         if (ReloadTool(version, ref search)) return;   // Senders, Attachments (MainWindow.Tools.cs)
+        if (!keep) ListLoading();
         List<Msg> list;
         if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView)
         {
@@ -280,7 +290,17 @@ public partial class MainWindow : Window
         Messages.SelectionChanged += Messages_SelectionChanged;
         if (sv is not null && select is not null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => sv.ScrollToVerticalOffset(offset));
         ListEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ListSkeleton.Hide(Messages);
         if (Messages.SelectedItems.Count == 0 && current is not null && !list.Contains(current)) ShowNothing();
+    }
+
+    /// <summary>Something loads into an empty list (the first folder, a search, Senders): rows in the shape of mail meanwhile, after 150 ms.</summary>
+    void ListLoading()
+    {
+        ItemsControl shown = toolView == SendersView ? SenderList : toolView == AttachmentsView ? AttachList : Messages;
+        if (shown.Items.Count > 0) return;
+        ListEmpty.Visibility = Visibility.Collapsed;
+        ListSkeleton.Show();
     }
 
     static ScrollViewer? FindScroll(DependencyObject d)
@@ -388,6 +408,9 @@ public partial class MainWindow : Window
         w.Settings.IsStatusBarEnabled = true;   // shows where a link really goes before you click it
         w.Settings.IsGeneralAutofillEnabled = false;
         w.Settings.IsPasswordAutosaveEnabled = false;
+        // SmartScreen would look up every page's address, and mail.local is no site it knows: each message waited about
+        // 2 s for that answer. The page only ever shows mail.local (links go to the browser, which checks them itself).
+        w.Settings.IsReputationCheckingRequired = false;
         w.AddWebResourceRequestedFilter("https://mail.local/*", CoreWebView2WebResourceContext.All);
         w.WebResourceRequested += (_, e) => Serve(env, e);
         w.NavigationStarting += (_, e) =>
@@ -397,6 +420,14 @@ public partial class MainWindow : Window
             OpenLink(e.Uri);
         };
         w.NewWindowRequested += (_, e) => { e.Handled = true; OpenLink(e.Uri); };
+        // The page asked for by Render is there: the web view shows (hidden until its first page, or while a slow one came).
+        w.NavigationCompleted += (_, _) =>
+        {
+            if (!pageWanted) return;
+            pageWanted = false;
+            Web.Visibility = Visibility.Visible;
+            ReaderSkeleton.Hide();
+        };
         // WebView2's process died: the message is shown again, in a new control when this one is no longer valid.
         WebEditor.OnFailure(Web, async gone =>
         {
@@ -404,15 +435,26 @@ public partial class MainWindow : Window
             else Web.CoreWebView2.Reload();
         });
         if (current is not null && currentMime is not null) Render(current, currentMime);
+        else w.Navigate("https://mail.local/blank");   // a first page while nobody looks, so the first message's is quick
     }
+
+    bool pageWanted;     // Render asked for a message's page and it hasn't come yet
+    bool skeletonPage;   // the skeleton stands in the page's place: the message's page fades in over it
 
     void Serve(CoreWebView2Environment env, CoreWebView2WebResourceRequestedEventArgs e)
     {
         var uri = new Uri(e.Request.Uri);
+        if (uri.AbsolutePath == "/blank") { e.Response = env.CreateWebResourceResponse(new MemoryStream(), 200, "OK", "Content-Type: text/html"); return; }
+        if (uri.AbsolutePath == "/loading")
+        {
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Html.LoadingPage(T("Loading…")))), 200, "OK",
+                $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.LoadingCsp}");
+            return;
+        }
         if (currentMime is null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not found", ""); return; }
         if (uri.AbsolutePath == "/view")
         {
-            var html = Html.ReaderPage(currentMime, remoteAllowed, notices);
+            var html = Html.ReaderPage(currentMime, remoteAllowed, notices, skeletonPage);
             e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.Csp(remoteAllowed)}\r\nReferrer-Policy: no-referrer");
             return;
@@ -446,6 +488,8 @@ public partial class MainWindow : Window
         current = m;
         ReaderEmpty.Visibility = Visibility.Collapsed;
         Reader.Visibility = Visibility.Visible;
+        pageWanted = skeletonPage = false;
+        ReaderSkeleton.Show();   // seen only if the page takes longer than 150 ms
         RSubject.Text = m.ShownSubject;
         RFromName.Text = m.Sender;
         RFromAddr.Text = m.FromName.Length > 0 ? m.FromAddr : "";
@@ -477,6 +521,7 @@ public partial class MainWindow : Window
         if (m.OutboxId > 0)
         {
             if (Store.Outgoing(m.OutboxId) is { } o) Render(m, Html.Parse(o.Raw));
+            else ReaderSkeleton.Hide();
             return;
         }
         try { mime = await Mailer.LoadBody(m); }
@@ -579,6 +624,7 @@ public partial class MainWindow : Window
             InviteText.Text = $"{e.Title} · {e.Start:f}" + (e.Location.Length > 0 ? " · " + e.Location : "");
             InviteBanner.Visibility = Visibility.Visible;
         }
+        pageWanted = true;
         Web.CoreWebView2?.Navigate("https://mail.local/view?" + m.Id + (remoteAllowed ? "r" : ""));
     }
 

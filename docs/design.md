@@ -112,6 +112,24 @@ Text colours: Text0 for primary, Text2 for secondary lines and times. Times righ
 (cubic). Both are zero when Windows' "Animation effects" is off (`SystemParameters.ClientAreaAnimation`); on Linux use
 the desktop's reduce-motion / `gtk-enable-animations` setting. Presses have no animation: the shade appears at once.
 
+## Skeletons (loading placeholders)
+
+Where something visibly waits, a placeholder in its shape: soft capsules in the Hairline tone (on the white reader page,
+9% black in every theme), a light band drifting across every 1.6 s, still when animations are off. It shows only when the
+wait passes 150 ms, so a fast load never flickers, fades in over `Motion.Fast` and cross-fades to the content over
+`Motion.Base` (at once with animations off). It never takes focus or clicks; screen readers hear "Loading…" (a ProgressBar
+peer, live region polite; on the page `role="status"`).
+
+- Message list: 9 rows shaped like mail (sender and time, subject, preview), when a folder, a search or Senders loads into
+  an empty list. A list that already shows rows keeps them until the new ones come.
+- Reader: lines of text in the page's place while a message's body is slow to come. Once the page has been shown, the
+  skeleton is a page itself (`Html.LoadingPage`, served at mail.local/loading) and the message's page fades in over it: a
+  web view hidden and shown again would show its old frame first. Before the first page (the browser still starting) it
+  is drawn on the white backing under the hidden web view. The header is not skeletonised: it comes from the list at once.
+- Folder tree: four folder rows under a new account until the server has listed its folders (or reports a problem).
+- Not used where data is instant from the local database (measured on 60 000 messages: contact card 60 ms, calendar
+  month 30 ms, attachments 1 ms; Senders 115 ms and a big folder or search 300+ ms, which the list skeleton covers).
+
 ## The reader page (Html.cs, shared)
 
 - Font: `'Segoe UI Variable Text','Segoe UI',system-ui,Cantarell,'Noto Sans',sans-serif`, 14 px / 1.55, #1D1D1F.
@@ -127,6 +145,11 @@ in device pixels, rebuilt on every size and DPI change; the region's edge is not
 18 (2 more than the card) and a white rounded Border (radius 0,0,16,16) sits behind the web view: the smooth corner that
 shows is the toolkit's. The signature editor in Settings uses radius 6 inside its framed box. The compose editor does not
 touch a rounded corner (the bottom bar is below it).
+
+A web view that has drawn nothing yet shows a black box (#121212), so every one stays hidden over a white backing until
+its first page has loaded; the reader's browser starts when the window is first on screen and loads an empty page while
+nobody looks. Their pages are only ever mail.local, so SmartScreen's reputation check is off for them: it looked up every
+mail.local address and each load waited about 2 s for the answer (the first message's 2 s were the black box).
 
 Linux (Avalonia `NativeWebView`, also a native child window): the reader uses the inset below (MainWindow.axaml, WebHost). Either keep the web view inset from the
 rounded corners (bottom margin = card radius, 16) over a white Border with `CornerRadius="0,0,16,16"` so the card's own

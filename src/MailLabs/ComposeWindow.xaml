@@ -160,7 +160,8 @@
                 </StackPanel>
                 </DockPanel>
             </StackPanel>
-            <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1">
+            <!-- White as the page is in every theme: what shows while the editor starts (hidden until its page is there). -->
+            <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,1" Background="White">
                 <wv2:WebView2 x:Name="Editor" DefaultBackgroundColor="White" />
             </Border>
         </DockPanel>

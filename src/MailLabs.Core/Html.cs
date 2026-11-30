@@ -107,14 +107,36 @@ public static partial class Html
     /// The page for the reader. Inline (cid:) images are served by the window from the message itself. Notices (Safety's
     /// warnings, later the signature's state) are tinted rounded blocks above the message with an icon, the level shown
     /// by the tint and the icon's colour, like the window's own: blue for info, amber for a warning, red for danger.
-    /// Styled inline, so the message's CSS can't hide them.
+    /// Styled inline, so the message's CSS can't hide them. <paramref name="fadeIn"/>: it takes the place of
+    /// <see cref="LoadingPage"/>, so it fades in (not when the system turns animations off).
     /// </summary>
-    public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null)
+    public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false)
     {
-        var top = Base + Notices(notices);
+        var top = Base + (fadeIn ? FadeIn : "") + Notices(notices);
         if (m.HtmlBody is { } h) return top + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
+
+    const string FadeIn = "<style>@keyframes ml-in{from{opacity:0}}@media (prefers-reduced-motion:no-preference){:root{animation:ml-in .16s ease-out}}</style>";
+
+    /// <summary>
+    /// The reader's skeleton (docs/design.md), shown when a message is slow to come: a few lines of text as soft grey
+    /// capsules with a light band drifting across, still when the system turns animations off. Screen readers hear
+    /// <paramref name="label"/>. Served with <see cref="LoadingCsp"/>.
+    /// </summary>
+    public static string LoadingPage(string label)
+    {
+        var sb = new StringBuilder(Base);
+        sb.Append("<style>.l{height:10px;border-radius:5px;margin:12px 0;background:linear-gradient(100deg,rgba(0,0,0,.09) 40%,rgba(0,0,0,.045) 50%,rgba(0,0,0,.09) 60%) fixed 0 0/200% 100%}")
+          .Append(".g{height:14px}@keyframes ml-shine{from{background-position:100% 0}to{background-position:0 0}}@keyframes ml-in{from{opacity:0}}")
+          .Append("@media (prefers-reduced-motion:no-preference){.l{animation:ml-shine 1.6s linear infinite}:root{animation:ml-in .12s ease-out}}</style>")
+          .Append("<div role=\"status\" aria-busy=\"true\" aria-label=\"").Append(Encode(label)).Append("\" style=\"margin-top:6px\">");
+        foreach (var w in new[] { 34, 0, 96, 100, 90, 62, 0, 98, 86, 44 })
+            sb.Append(w == 0 ? "<div class=\"g\"></div>" : $"<div class=\"l\" style=\"width:{w}%\"></div>");
+        return sb.Append("</div>").ToString();
+    }
+
+    public const string LoadingCsp = "default-src 'none'; style-src 'unsafe-inline'";
 
     static string Notices(IReadOnlyList<(Safety.Level Level, string Text)>? notices)
     {

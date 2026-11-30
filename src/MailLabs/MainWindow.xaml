@@ -374,11 +374,14 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
                                     <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
                                     <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                    <!-- A new account before the server has listed its folders. -->
+                                    <local:Skeleton x:Name="Sk" Grid.Row="2" Grid.ColumnSpan="3" Kind="Folders" Visibility="Collapsed" />
                                 </Grid>
                                 <HierarchicalDataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsAccount}" Value="True"><Setter TargetName="Nm" Property="FontWeight" Value="SemiBold" /></DataTrigger>
@@ -391,6 +394,14 @@
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Status}" Value=""><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                     <DataTrigger Binding="{Binding StatusError}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsAccount}" Value="True" />
+                                            <Condition Binding="{Binding Children.Count}" Value="0" />
+                                            <Condition Binding="{Binding StatusError}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="Sk" Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
                                 </HierarchicalDataTemplate.Triggers>
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
@@ -623,6 +634,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <local:Skeleton x:Name="ListSkeleton" Kind="List" Visibility="Collapsed" />
                         <!-- Undo send: a floating glass capsule, like Cron Labs' save capsule, in the theme's colours.
                              The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
                         <Grid x:Name="UndoBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
@@ -860,10 +872,13 @@
                             <Border Height="1" Background="{DynamicResource Hairline}" Margin="-22,6,-16,0" />
                         </StackPanel>
                         <!-- The page is a window of its own drawn over WPF, so the card cannot clip it: it is cut to a rounded shape
-                             (WebCorners) a little inside a white rounded backing, whose smooth edge is what shows at the corners. -->
+                             (WebCorners) a little inside a white rounded backing, whose smooth edge is what shows at the corners.
+                             Nothing can be drawn over it either: it stays hidden until its first page is there, and while a slow
+                             message loads the skeleton shows on the backing in its place. -->
                         <Grid>
                             <Border CornerRadius="0,0,16,16" Background="White" />
-                            <Border><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" local:WebCorners.Radius="0,0,18,18" /></Border>
+                            <local:Skeleton x:Name="ReaderSkeleton" Kind="Page" Visibility="Collapsed" />
+                            <Border><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" Visibility="Hidden" local:WebCorners.Radius="0,0,18,18" /></Border>
                         </Grid>
                     </DockPanel>
                 </Grid>

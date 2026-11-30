@@ -211,6 +211,7 @@ public partial class MainWindow
     async void LoadSenders(int version, string filter)
     {
         var sort = senderSort;
+        ListLoading();
         var all = await Task.Run(() => Senders.List(null, sort));
         if (version != listVersion) return;
         var rows = all.Where(x => filter.Length == 0 || x.Address.Contains(filter, StringComparison.OrdinalIgnoreCase) || x.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
@@ -226,6 +227,7 @@ public partial class MainWindow
         }
         ListCount.Text = rows.Count > 0 ? rows.Count.ToString("N0") : "";
         ListEmpty.Visibility = Vis(rows.Count == 0);
+        ListSkeleton.Hide(SenderList);
     }
 
     void SenderSort_Checked(object sender, RoutedEventArgs e)
@@ -399,11 +401,13 @@ public partial class MainWindow
         var kind = attachKind;
         var from = AttachFrom.Text.Trim();
         var account = AttachAccount.SelectedValue as string is { Length: > 0 } a ? a : null;
+        ListLoading();
         var rows = await Task.Run(() => AttachmentIndex.Find(account, 0, kind, from, null, name).Select(x => new AttachRow(x)).ToList());
         if (version != listVersion) return;
         AttachList.ItemsSource = rows;
         ListCount.Text = rows.Count > 0 ? rows.Count.ToString("N0") : "";
         ListEmpty.Visibility = Vis(rows.Count == 0);
+        ListSkeleton.Hide(AttachList);
     }
 
     void AttachFilter_Changed(object sender, RoutedEventArgs e)

@@ -15,6 +15,160 @@ public static class Motion
 }
 
 /// <summary>
+/// A placeholder in the shape of what is loading (docs/design.md, Skeletons): soft rounded bars in the Hairline tone with a
+/// slow shimmer, none when Windows' animations are off. Made visible when a wait starts, it shows itself only after
+/// 150 ms, so a fast load never flickers; <see cref="Hide"/> cross-fades it to the content. Screen readers hear
+/// "Loading…" once it shows; it never takes focus or clicks.
+/// </summary>
+public sealed class Skeleton : System.Windows.Controls.Decorator
+{
+    public enum Shape { List, Page, Folders }
+    public Shape Kind { get; set; }
+    /// <summary>The wait passed 150 ms and the placeholder shows (the reader then puts the same skeleton on its page, as nothing can be drawn over a web view).</summary>
+    public event Action? Appeared;
+
+    readonly System.Windows.Threading.DispatcherTimer wait = new() { Interval = TimeSpan.FromMilliseconds(150) };
+    readonly System.Windows.Media.LinearGradientBrush shine = new() { StartPoint = new(0, 0), EndPoint = new(1, 0.2) };
+    bool appeared, leaving;
+    static readonly System.Windows.Media.Animation.CubicEase Out = new() { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+
+    public Skeleton()
+    {
+        Focusable = false;
+        IsHitTestVisible = false;
+        System.Windows.Automation.AutomationProperties.SetName(this, Strings.T("Loading…"));
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(this, System.Windows.Automation.AutomationLiveSetting.Polite);
+        // The shimmer: a lighter band drifting across, as an opacity mask so the bars keep their tone between.
+        shine.GradientStops.Add(new(System.Windows.Media.Colors.Black, 0.3));
+        shine.GradientStops.Add(new(System.Windows.Media.Color.FromArgb(115, 0, 0, 0), 0.5));
+        shine.GradientStops.Add(new(System.Windows.Media.Colors.Black, 0.7));
+        shine.RelativeTransform = new System.Windows.Media.TranslateTransform();
+        wait.Tick += (_, _) => { wait.Stop(); Appear(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = 0;
+            appeared = leaving = false;
+            shine.RelativeTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+            if (IsVisible) wait.Start(); else wait.Stop();
+        };
+    }
+
+    protected override void OnInitialized(EventArgs e)
+    {
+        base.OnInitialized(e);
+        Child = Build();
+    }
+
+    /// <summary>A wait starts: shown after 150 ms unless <see cref="Hide"/> comes first.</summary>
+    public void Show()
+    {
+        if (leaving) { BeginAnimation(OpacityProperty, null); Opacity = 1; leaving = false; }   // back before it was gone
+        Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The content is here: the placeholder fades out as <paramref name="content"/> fades in; at once with animations off.</summary>
+    public void Hide(UIElement? content = null)
+    {
+        if (Visibility != Visibility.Visible || leaving) return;
+        if (!appeared || Motion.Base.TimeSpan == TimeSpan.Zero) { Visibility = Visibility.Collapsed; return; }
+        leaving = true;
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(0, Motion.Base) { EasingFunction = Out };
+        fade.Completed += (_, _) => { if (leaving) Visibility = Visibility.Collapsed; };
+        BeginAnimation(OpacityProperty, fade);
+        content?.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, Motion.Base) { EasingFunction = Out });
+    }
+
+    void Appear()
+    {
+        appeared = true;
+        if (Motion.Fast.TimeSpan == TimeSpan.Zero) { Opacity = 1; OpacityMask = null; }
+        else
+        {
+            BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, Motion.Fast) { EasingFunction = Out });
+            OpacityMask = shine;
+            shine.RelativeTransform.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(-1, 1, TimeSpan.FromMilliseconds(1600)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
+        }
+        Appeared?.Invoke();
+        (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(this))?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    sealed class Peer(Skeleton owner) : System.Windows.Automation.Peers.FrameworkElementAutomationPeer(owner)
+    {
+        protected override System.Windows.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() => System.Windows.Automation.Peers.AutomationControlType.ProgressBar;
+        protected override string GetClassNameCore() => nameof(Skeleton);
+        protected override bool IsKeyboardFocusableCore() => false;
+    }
+
+    // ---------- the shapes ----------
+
+    /// <summary>A bar <paramref name="part"/> of the width it is given, rounded as a capsule.</summary>
+    FrameworkElement Bar(double part, double height, Thickness margin)
+    {
+        var g = new System.Windows.Controls.Grid { Margin = margin, VerticalAlignment = VerticalAlignment.Center };
+        g.ColumnDefinitions.Add(new() { Width = new GridLength(part, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new() { Width = new GridLength(1 - part, GridUnitType.Star) });
+        var pill = Pill(height);
+        pill.HorizontalAlignment = HorizontalAlignment.Stretch;
+        g.Children.Add(pill);
+        return g;
+    }
+
+    System.Windows.Controls.Border Pill(double height, double width = double.NaN)
+    {
+        var b = new System.Windows.Controls.Border { Height = height, Width = width, CornerRadius = new CornerRadius(height / 2), HorizontalAlignment = HorizontalAlignment.Left };
+        // The reader's page is white in every theme: its lines take the light tone, the rest follow the theme.
+        if (Kind == Shape.Page) b.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x17, 0, 0, 0));
+        else b.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "Hairline");
+        return b;
+    }
+
+    FrameworkElement Build()
+    {
+        var stack = new System.Windows.Controls.StackPanel();
+        switch (Kind)
+        {
+            case Shape.List:   // rows as the message list draws them: sender and time, subject, preview
+                double[] sender = [0.42, 0.3, 0.5, 0.36, 0.46, 0.28, 0.4, 0.34, 0.48], subject = [0.78, 0.62, 0.7, 0.84, 0.58, 0.74, 0.66, 0.8, 0.6];
+                for (int i = 0; i < sender.Length; i++)
+                {
+                    var row = new System.Windows.Controls.Grid { Margin = new Thickness(26, 11, 12, 11) };
+                    for (int r = 0; r < 3; r++) row.RowDefinitions.Add(new() { Height = new GridLength(r == 2 ? 17 : 19) });
+                    row.Children.Add(Bar(sender[i], 10, new Thickness(0, 0, 56, 0)));
+                    var time = Pill(8, 34);
+                    time.HorizontalAlignment = HorizontalAlignment.Right;
+                    row.Children.Add(time);
+                    var s = Bar(subject[i], 9, new Thickness(0)); System.Windows.Controls.Grid.SetRow(s, 1); row.Children.Add(s);
+                    var p = Bar(0.92, 8, new Thickness(0)); System.Windows.Controls.Grid.SetRow(p, 2); row.Children.Add(p);
+                    stack.Children.Add(row);
+                }
+                break;
+            case Shape.Page:   // a few paragraphs of text, at the page's margins and line height
+                stack.Margin = new Thickness(28, 26, 28, 0);
+                double[] lines = [0.34, 0, 0.96, 1, 0.9, 0.62, 0, 0.98, 0.86, 0.44];
+                foreach (var w in lines)
+                    stack.Children.Add(w == 0 ? new FrameworkElement { Height = 14 } : Bar(w, 10, new Thickness(0, 6, 0, 6)));
+                break;
+            case Shape.Folders:   // the folders an account is about to list: icon and name
+                stack.Margin = new Thickness(18, 4, 0, 2);
+                foreach (var w in new[] { 0.5, 0.38, 0.44, 0.32 })
+                {
+                    var row = new System.Windows.Controls.DockPanel { Height = 27 };
+                    var dot = Pill(14, 14); dot.Margin = new Thickness(0, 0, 10, 0); dot.VerticalAlignment = VerticalAlignment.Center;
+                    row.Children.Add(dot);
+                    row.Children.Add(Bar(w, 9, new Thickness(0)));
+                    stack.Children.Add(row);
+                }
+                break;
+        }
+        return stack;
+    }
+}
+
+/// <summary>
 /// One Mail Labs per Windows session (two would fight over the same cache and connections). Starting it again shows
 /// the running one; "MailLabs.exe mailto:ana@example.com" opens a new message there.
 /// </summary>
