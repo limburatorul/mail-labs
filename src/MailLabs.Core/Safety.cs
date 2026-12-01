@@ -121,10 +121,18 @@ public static partial class Safety
             {
                 var href = System.Net.WebUtility.HtmlDecode(a.Groups[1].Success ? a.Groups[1].Value : a.Groups[2].Success ? a.Groups[2].Value : a.Groups[3].Value).Trim();
                 var text = Html.ToText(a.Groups[4].Value).Trim();
-                if (UrlText().Match(text) is not { Success: true } shown || !Uri.TryCreate(href, UriKind.Absolute, out var target) || target.Scheme is not ("http" or "https")) continue;
-                string shownBase = BaseDomain(Forms(shown.Groups[1].Value).Unicode), goesBase = BaseDomain(Forms(target.Host).Unicode);
-                if (shownBase == goesBase || !seen.Add(shownBase + " " + goesBase)) continue;
-                list.Add(new(Kind.Link, isList ? Level.Warning : Level.Danger, T("A link shows {0} but leads to {1}.", shown.Groups[1].Value, target.Host)));
+                if (!Uri.TryCreate(href, UriKind.Absolute, out var target) || target.Scheme is not ("http" or "https")) continue;
+                bool number = target.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6;
+                string goesBase = number ? target.Host : BaseDomain(Forms(target.Host).Unicode);
+                // "https://paypal.com@evil.example": everything before the @ is a user name the site ignores, there to be read as the address.
+                if (target.UserInfo.Contains('.') && seen.Add("@ " + goesBase))
+                    list.Add(new(Kind.Link, Level.Danger, T("A link is written to look like {0} but leads to {1}.", Uri.UnescapeDataString(target.UserInfo.Split(':')[0]), target.Host)));
+                else if (number && seen.Add(goesBase))
+                    list.Add(new(Kind.Link, Level.Warning, T("A link leads to a numeric address ({0}) instead of a site's name.", target.Host)));
+                else if (!number && !ctx.Domains.Contains(goesBase) && Imitates(goesBase, ctx.Domains) is { } real && seen.Add(goesBase))
+                    list.Add(new(Kind.Link, isList ? Level.Warning : Level.Danger, T("A link leads to {0}, which looks like {1} but is a different site.", target.Host, real)));
+                else if (UrlText().Match(text) is { Success: true } shown && BaseDomain(Forms(shown.Groups[1].Value).Unicode) is var shownBase && shownBase != goesBase && seen.Add(shownBase + " " + goesBase))
+                    list.Add(new(Kind.Link, isList ? Level.Warning : Level.Danger, T("A link shows {0} but leads to {1}.", shown.Groups[1].Value, target.Host)));
                 if (seen.Count == 3) break;
             }
         }
@@ -147,8 +155,12 @@ public static partial class Safety
     {
         ".exe", ".scr", ".com", ".bat", ".cmd", ".pif", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".ps1", ".psm1", ".hta", ".cpl",
         ".jar", ".lnk", ".reg", ".iso", ".img", ".vhd", ".vhdx", ".appx", ".msix", ".appinstaller", ".application", ".gadget", ".scf", ".sh", ".apk",
-        ".dll", ".xll", ".chm", ".url", ".library-ms",
+        ".dll", ".xll", ".chm", ".url", ".library-ms", ".msc", ".rdp", ".wsc", ".sct", ".jnlp", ".diagcab", ".settingcontent-ms", ".search-ms",
+        ".website", ".desktop", ".appimage", ".py", ".one",
     };
+    static readonly HashSet<string> Macros = new(StringComparer.OrdinalIgnoreCase) { ".docm", ".dotm", ".xlsm", ".xltm", ".xlam", ".xlsb", ".pptm", ".potm", ".ppsm", ".ppam" };
+    // A web page as a file opens in the browser from this computer, past every mail filter: the usual carrier of fake sign-in pages.
+    static readonly HashSet<string> Pages = new(StringComparer.OrdinalIgnoreCase) { ".htm", ".html", ".shtml", ".xhtml", ".mht", ".mhtml", ".svg" };
     static readonly HashSet<string> LooksLikeDocument = new(StringComparer.OrdinalIgnoreCase)
     {
         ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf", ".odt", ".csv", ".jpg", ".jpeg", ".png", ".gif", ".mp3", ".mp4", ".zip", ".htm", ".html",
@@ -161,6 +173,8 @@ public static partial class Safety
         bool hidden = file.Contains('‮') || (Programs.Contains(ext) && LooksLikeDocument.Contains(Path.GetExtension(Path.GetFileNameWithoutExtension(file.TrimEnd(' ', '.')).TrimEnd())));
         if (hidden) return new(Kind.Attachment, Level.Danger, T("{0} hides a program behind a document's name.", file));
         if (Programs.Contains(ext)) return new(Kind.Attachment, Level.Danger, T("{0} is a program or script. Open it only if you expected it.", file));
+        if (Macros.Contains(ext)) return new(Kind.Attachment, Level.Warning, T("{0} can run macros. Open it only if you expected it, and don't enable them.", file));
+        if (Pages.Contains(ext) && string.IsNullOrEmpty(p.ContentId)) return new(Kind.Attachment, Level.Warning, T("{0} is a web page saved as a file. Don't type a password into it.", file));
         if (ext.Equals(".zip", StringComparison.OrdinalIgnoreCase) && p.Content is { } content)
         {
             // A zip's first entry header: "PK\3\4", then bit 0 of the flags at byte 6 says it is encrypted.
@@ -168,8 +182,26 @@ public static partial class Safety
             var b = new byte[8];
             if (s.ReadAtLeast(b, 8, throwOnEndOfStream: false) == 8 && b[0] == 'P' && b[1] == 'K' && b[2] == 3 && b[3] == 4 && (b[6] & 1) != 0)
                 return new(Kind.Attachment, Level.Warning, T("{0} is password-protected, so it couldn't be checked.", file));
+            if (ProgramInZip(content) is { } inside) return new(Kind.Attachment, Level.Danger, T("{0} contains a program or script: {1}.", file, inside));
         }
         return null;
+    }
+
+    /// <summary>The first program among a zip's file names, or null (also for a broken zip, or one over 30 MB: not unpacked here).</summary>
+    static string? ProgramInZip(IMimeContent content)
+    {
+        using var ms = new MemoryStream();
+        using (var s = content.Open())
+        {
+            var buf = new byte[81920];
+            for (int n; (n = s.Read(buf)) > 0;) { if (ms.Length + n > 30_000_000) return null; ms.Write(buf, 0, n); }
+        }
+        try
+        {
+            using var zip = new System.IO.Compression.ZipArchive(ms);   // reads only the list of names at the end
+            return zip.Entries.Select(e => e.Name).FirstOrDefault(n => Programs.Contains(Path.GetExtension(n.TrimEnd(' ', '.'))));
+        }
+        catch (InvalidDataException) { return null; }
     }
 
     // ---------- compose ----------

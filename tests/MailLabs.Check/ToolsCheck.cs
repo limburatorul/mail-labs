@@ -158,6 +158,21 @@ static class ToolsCheck
             "safety: a script attachment, not a PDF");
         check(Has(WithFile("ana@friend.org", "Zip", "files.zip", zipLocked, "application/zip"), Safety.Kind.Attachment) && !Has(WithFile("ana@friend.org", "Zip", "files.zip", zipPlain, "application/zip"), Safety.Kind.Attachment),
             "safety: password-protected zip, not an ordinary one");
+        using (var zs = new MemoryStream())
+        {
+            using (var za = new System.IO.Compression.ZipArchive(zs, System.IO.Compression.ZipArchiveMode.Create, true)) { za.CreateEntry("docs/readme.txt"); za.CreateEntry("docs/invoice.pdf.lnk"); }
+            check(Safety.Check(WithFile("ana@friend.org", "Zip", "files.zip", zs.ToArray(), "application/zip"), ctx).Any(w => w is { Kind: Safety.Kind.Attachment, Level: Safety.Level.Danger } && w.Text.Contains("invoice.pdf.lnk")),
+                "safety: a program inside a zip is named");
+        }
+        check(Has(WithFile("ana@friend.org", "Doc", "offer.xlsm", [1]), Safety.Kind.Attachment) && Has(WithFile("ana@friend.org", "Doc", "login.html", [1], "text/html"), Safety.Kind.Attachment)
+            && Has(WithFile("ana@friend.org", "Doc", "desk.rdp", [1]), Safety.Kind.Attachment), "safety: macro documents, web pages as files and remote-desktop files are pointed out");
+        check(Safety.Check(Html("ana@friend.org", "<a href=\"https://www.paypal.com@evil.ru/x\">Sign in</a>"), ctx).Any(w => w is { Kind: Safety.Kind.Link, Level: Safety.Level.Danger } && w.Text.Contains("evil.ru"))
+            && Safety.Check(Html("ana@friend.org", "<a href=\"http://185.12.3.4/pay\">Pay</a>"), ctx).Any(w => w is { Kind: Safety.Kind.Link, Level: Safety.Level.Warning })
+            && Safety.Check(Html("ana@friend.org", "<a href=\"https://paypa1.com/pay\">Pay now</a>"), ctx).Any(w => w is { Kind: Safety.Kind.Link, Level: Safety.Level.Danger } && w.Text.Contains("paypal.com")),
+            "safety: links with a name before @, to a bare number, or to a lookalike site");
+        var redirecting = Html("ana@friend.org", "<meta content=\"0;url=https://evil.ru\" HTTP-EQUIV='refresh'><p>Hi</p>");
+        check(!MailLabs.Html.ReaderPage(redirecting, false).Contains("evil.ru") && MailLabs.Html.ReaderPage(redirecting, false).Contains("<p>Hi</p>") && MailLabs.Html.Csp(false).Contains("form-action 'none'") && MailLabs.Html.Csp(true).Contains("form-action 'none'"),
+            "reader: a mail can't send the page elsewhere by itself, and its forms post nowhere");
         check(Has(Html("ana@friend.org", "<p><a href=\"https://evil.ru/login\">https://www.paypal.com/signin</a></p>"), Safety.Kind.Link), "safety: a link showing one site and going to another");
         check(!Has(Html("ana@friend.org", "<a href=\"https://www.paypal.com/x\">paypal.com</a> <a href=\"https://evil.ru\">Click here</a> <a href='mailto:a@b.c'>a@b.c</a>"), Safety.Kind.Link),
             "safety: matching links and plain-text links are fine");

@@ -22,6 +22,8 @@ public static partial class Html
     [GeneratedRegex(@"\son\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase)] private static partial Regex Handlers();
     [GeneratedRegex(@"\b(https?://[^\s<>""']+)", RegexOptions.IgnoreCase)] private static partial Regex Urls();
     [GeneratedRegex(@"<img\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Images();
+    // A page that sends itself elsewhere needs no script and no click: the reader would open that address in the browser just for showing the mail.
+    [GeneratedRegex(@"<meta\b[^>]*\bhttp-equiv\s*=\s*[""']?\s*refresh\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Redirects();
     // Invisible pictures: 0 or 1 pixel in either direction, or hidden.
     [GeneratedRegex(@"\b(width|height)\s*=\s*[""']?[01](px)?[""'\s/>]|(width|height)\s*:\s*[01]px|display\s*:\s*none|visibility\s*:\s*hidden", RegexOptions.IgnoreCase)] private static partial Regex Invisible();
     // ponytail: the common open-tracking services by address; a full blocklist (like a browser's) would catch the long tail.
@@ -123,7 +125,7 @@ public static partial class Html
     public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false)
     {
         var top = Base + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
-        if (m.HtmlBody is { } h) return top + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
+        if (m.HtmlBody is { } h) return top + Redirects().Replace(remote ? WithoutTrackers(h) : h, "").Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
 
@@ -204,9 +206,10 @@ public static partial class Html
     /// The browser rules for a message: no scripts at all, nothing fetched from the internet unless the reader allowed
     /// remote content for it (tracking pixels are how senders learn you opened their mail).
     /// </summary>
-    public static string Csp(bool remote) => remote
+    public static string Csp(bool remote) => (remote
         ? "default-src 'none'; img-src https://mail.local data: https: http:; style-src 'unsafe-inline' https://mail.local https: http:; font-src data: https:; media-src https://mail.local https:"
-        : "default-src 'none'; img-src https://mail.local data:; style-src 'unsafe-inline' https://mail.local; font-src data:; media-src https://mail.local";
+        : "default-src 'none'; img-src https://mail.local data:; style-src 'unsafe-inline' https://mail.local; font-src data:; media-src https://mail.local")
+        + "; form-action 'none'";   // a sign-in form inside a mail sends nothing anywhere: default-src doesn't cover forms
 
     /// <summary>A message's body as HTML that is safe to paste into the compose editor: no document tags, styles, scripts or handlers.</summary>
     public static string Quotable(MimeMessage m)
