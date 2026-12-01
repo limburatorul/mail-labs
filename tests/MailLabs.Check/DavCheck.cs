@@ -236,7 +236,7 @@ static class DavCheck
         ADR;TYPE=HOME:;;Strada Lungă 1;Brașov;;500000;România
         BDAY:1990-04-01
         item1.X-ABLabel:_$!<Other>!$_
-        PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHR8eHRocHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL
+        PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHR8eHRocHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL=
         UID:ana-uid-1
         END:VCARD
         """;
@@ -260,6 +260,9 @@ static class DavCheck
             "vcard: long lines folded (never inside a letter) and read back");
         check(Pim.ReadVcf("BEGIN:VCARD\r\nFN:Bob\r\nTEL:123\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:Family\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nEND:VCARD\r\n", withoutEmail: true) is [{ Name: "Bob" }],
             "vcard: a CardDAV card without an address is kept; a group isn't a contact");
+        check(Pim.Photo(AnaCard) is [0xFF, 0xD8, ..] && Pim.Photo("BEGIN:VCARD\r\nPHOTO:data:image/png;base64,iVBORw0K\r\nEND:VCARD\r\n") is [0x89, 0x50, ..]
+              && Pim.Photo("BEGIN:VCARD\r\nPHOTO;VALUE=uri:https://example.com/me.jpg\r\nEND:VCARD\r\n") is null,
+            "vcard: a photo in the card (3.0 base64, 4.0 data: URI) is read; a link to one elsewhere is never followed");
         var fresh = Pim.WriteVcf([new Contact { Name = "New Person", Email = "new@example.com", Uid = "u-2" }]);
         check(fresh.Contains("VERSION:3.0") && fresh.Contains("UID:u-2") && fresh.Contains("EMAIL;TYPE=INTERNET:new@example.com"), "vcard: a new card has VERSION and UID");
     }
@@ -458,6 +461,7 @@ static class DavCheck
             Store.PutServerContact("book-check", "/book/bob.vcf", "\"b2\"", AnaCard, Pim.ReadVcf(AnaCard).Single());
             check(Store.Contacts("", "book-check").Single(c => c.Id == bob.Id) is { Name: "Ana Popescu", Dirty: false, Uses: 1 } k && k.Raw == AnaCard,
                 "sync: a contact from the server keeps its card as sent (for the fields Mail Labs doesn't show)");
+            check(Avatars.Photo("Ana@Work.example") is { } pic && File.ReadAllBytes(pic) is [0xFF, 0xD8, ..], "avatars: a synced contact's card photo is the sender's picture, whatever the address's case");
             Store.PutServerContact("book-check", "/book/phone-only.vcf", "\"p1\"", "", new Contact { Name = "Phone Only", Phone = "123" });
             Store.PutServerContact("book-check", "/book/dup.vcf", "\"d1\"", "", new Contact { Name = "Same Address", Email = "ana@work.example" });
             check(Store.Contacts("", "book-check").Count == 3, "contacts: a server's address book may have cards without an address or with one already elsewhere");

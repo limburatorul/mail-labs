@@ -90,6 +90,29 @@ public static class Pim
         return list;
     }
 
+    /// <summary>
+    /// The picture in a vCard, when it is in the card itself (3.0's ENCODING=b, 4.0's data: URI); null for none or a
+    /// link to a picture elsewhere, which is never fetched.
+    /// </summary>
+    public static byte[]? Photo(string vcard)
+    {
+        foreach (var (name, ps, value) in Lines(vcard))
+        {
+            if (name != "PHOTO") continue;
+            var v = value.Trim();
+            if (v.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                int comma = v.IndexOf(',');
+                if (comma < 0 || !v[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase)) continue;
+                v = v[(comma + 1)..];
+            }
+            else if (!(ps.TryGetValue("ENCODING", out var enc) && enc.ToUpperInvariant() is "B" or "BASE64")) continue;
+            try { return Convert.FromBase64String(v); }
+            catch (FormatException) { }   // a damaged card: initials instead
+        }
+        return null;
+    }
+
     public static string WriteVcf(IEnumerable<Contact> contacts)
     {
         var sb = new StringBuilder();

@@ -176,7 +176,10 @@
                   <DockPanel>
                   <Border Classes="avatar" DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Margin="0,1,10,0" VerticalAlignment="Top"
                           Background="{Binding AvatarColor, Converter={x:Static local:Conv.RuleColor}}">
-                    <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Panel>
+                      <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <Ellipse Fill="{Binding AvatarPhoto, Converter={x:Static local:Conv.AvatarBrush}}" />
+                    </Panel>
                   </Border>
                   <Grid ColumnDefinitions="14,*,Auto" RowDefinitions="Auto,Auto,Auto">
                     <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding Unread}" />
@@ -297,7 +300,10 @@
                 <Button x:Name="ProfileButton" Classes="icon" Width="38" Height="38" CornerRadius="19" FontFamily="{x:Null}" FontSize="13" VerticalAlignment="Top" Click="Profile_Click"
                         ToolTip.Tip="{local:T 'Show contact'}" AutomationProperties.Name="{local:T 'Show contact'}">
                   <Border Width="38" Height="38" CornerRadius="19" Background="{DynamicResource AccentTint}">
-                    <TextBlock x:Name="RInitials" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
+                    <Panel>
+                      <TextBlock x:Name="RInitials" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
+                      <Ellipse x:Name="RPhoto" Width="38" Height="38" />
+                    </Panel>
                   </Border>
                 </Button>
                 <StackPanel DockPanel.Dock="Right" Margin="8,2,0,0">

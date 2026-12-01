@@ -38,6 +38,21 @@ static class Conv
     /// <summary>A colour rule's "#RRGGBB" (data, not theme), or nothing.</summary>
     public static readonly IValueConverter RuleColor = new FuncValueConverter<string?, IBrush?>(c => c is not null && Color.TryParse(c, out var col) ? new SolidColorBrush(col) : null);
 
+    /// <summary>An avatar file (Avatars.Photo) filling the circle, decoded once per file at 96 px; null for initials.</summary>
+    public static readonly IValueConverter AvatarBrush = new FuncValueConverter<string?, IBrush?>(file =>
+    {
+        if (file is null) return null;
+        if (avatars.TryGetValue(file, out var b)) return b;
+        try
+        {
+            using var s = File.OpenRead(file);
+            b = new ImageBrush(Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96)) { Stretch = Stretch.UniformToFill };
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { b = null; }   // not a picture it reads: initials
+        return avatars[file] = b;
+    });
+    static readonly Dictionary<string, IBrush?> avatars = [];
+
     /// <summary>An event's calendar colour (data), shown as a dot; the accent for a calendar without one.</summary>
     public static readonly IValueConverter CalendarColor = new FuncValueConverter<string?, IBrush?>(c => Dialogs.CalendarBrush(c ?? ""));
 

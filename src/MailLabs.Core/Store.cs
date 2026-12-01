@@ -529,6 +529,11 @@ public static partial class Store
         $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1) AND ($2 IS NULL OR book=$2) ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
         ReadContact, "%" + filter + "%", book);
 
+    /// <summary>The addresses (lower case) whose card has a picture in it, with the card (Avatars).</summary>
+    public static List<(string Email, string Raw)> ContactCards() => Query(
+        "SELECT lower(email), raw FROM contacts WHERE email<>'' AND raw LIKE '%PHOTO%' ORDER BY uses DESC",
+        r => (r.GetString(0), r.GetString(1)));
+
     /// <summary>A new or changed contact. In a CardDAV address book it is uploaded at the next sync; moved to another book, it leaves the old one.</summary>
     public static void SaveContact(Contact k)
     {

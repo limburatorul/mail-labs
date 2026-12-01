@@ -167,6 +167,8 @@ public sealed partial class Msg : Notify
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
     public string Initials => Html.Initials(Sender);
     public string AvatarColor => Html.AvatarColor(FromAddr);
+    /// <summary>The sender's picture from their contact card, or null for initials.</summary>
+    public string? AvatarPhoto => Avatars.Photo(FromAddr);
     public string ShownSubject => Subject.Length > 0 ? Subject : T("(no subject)");
     public string[] TagList => tags.Length == 0 ? [] : tags.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

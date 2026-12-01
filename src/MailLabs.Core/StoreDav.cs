@@ -285,6 +285,7 @@ public static partial class Store
             Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0 WHERE id=$1", rows[0].Id, k.Name, k.Email, k.Phone, k.Notes, k.Uid, etag, raw);
         else
             Exec(c, "INSERT INTO contacts(name, email, phone, notes, book, uid, href, etag, raw) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", k.Name, k.Email, k.Phone, k.Notes, book, k.Uid, href, etag, raw);
+        Avatars.Forget();
     }
 
     /// <summary>Gone from the server. Changed here meanwhile: kept on this computer instead of lost.</summary>

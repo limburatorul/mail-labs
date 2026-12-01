@@ -36,6 +36,32 @@ public sealed class ColorBrush : System.Windows.Data.IValueConverter
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>An avatar file (Avatars.Photo) as a small brush filling the circle, decoded once per file; null for initials.</summary>
+public sealed class AvatarBrush : System.Windows.Data.IValueConverter
+{
+    public static readonly AvatarBrush Instance = new();
+    static readonly Dictionary<string, System.Windows.Media.ImageBrush?> made = [];
+    public object? Convert(object? value, Type t, object p, CultureInfo c)
+    {
+        if (value is not string file) return null;
+        if (made.TryGetValue(file, out var b)) return b;
+        try
+        {
+            var img = new System.Windows.Media.Imaging.BitmapImage();
+            img.BeginInit();
+            img.UriSource = new Uri(file);
+            img.DecodePixelWidth = 96;   // 32 px at 300 %
+            img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            img.EndInit();
+            b = new System.Windows.Media.ImageBrush(img) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+            b.Freeze();
+        }
+        catch (Exception e) when (e is System.IO.IOException or NotSupportedException or ArgumentException) { b = null; }   // not a picture WPF reads: initials
+        return made[file] = b;
+    }
+    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>A folder row's icon, with the window's own views (Screener, Senders, Attachments, saved searches) added to the core's.</summary>
 public sealed class FolderIcon : System.Windows.Data.IValueConverter
 {

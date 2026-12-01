@@ -558,6 +558,7 @@ public partial class MainWindow : Window
         RFromName.Text = m.Sender;
         RFromAddr.Text = m.FromName.Length > 0 ? m.FromAddr : "";
         RInitials.Text = Html.Initials(m.Sender);
+        RPhoto.Fill = (System.Windows.Media.Brush?)AvatarBrush.Instance.Convert(m.AvatarPhoto, typeof(object), null!, System.Globalization.CultureInfo.CurrentCulture);
         RTo.Text = T("To {0}", m.To) + (m.Cc.Length > 0 ? "   " + T("Cc {0}", m.Cc) : "");
         RDate.Text = m.Date.ToLocalTime().ToString("f");
         StarButton.Content = m.Flagged ? "" : "";
