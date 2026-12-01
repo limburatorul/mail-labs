@@ -480,12 +480,17 @@ public static partial class Store
             where.Append(" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH $1)");
         }
         args.Add(limit);
-        using var c = Open();
-        c.CreateFunction("sort_text", (string s) => SortText(s), isDeterministic: true);
-        c.CreateFunction("subject_base", (string s) => BaseSubject(s), isDeterministic: true);
-        // A sort of 60,000 rows that doesn't follow the date spilled to a temp file with the default 2 MB cache (from 250 to 700 ms).
-        Exec(c, "PRAGMA cache_size=-65536; PRAGMA temp_store=MEMORY;");
-        return Marked(Query(c, ListSql(where.ToString(), sort, threads, args.Count), ReadMsg, [.. args]));   // notes, muted, colours (StoreTools.cs)
+        List<Msg> rows;
+        using (var c = Open())
+        {
+            c.CreateFunction("sort_text", (string s) => SortText(s), isDeterministic: true);
+            c.CreateFunction("subject_base", (string s) => BaseSubject(s), isDeterministic: true);
+            // A sort of 60,000 rows that doesn't follow the date spilled to a temp file with the default 2 MB cache (from 250 to 700 ms).
+            Exec(c, "PRAGMA cache_size=-65536; PRAGMA temp_store=MEMORY;");
+            rows = Query(c, ListSql(where.ToString(), sort, threads, args.Count), ReadMsg, [.. args]);
+        }
+        // After the connection went back: Marked takes one too, and a second one open at the same time would grow its own 64 MB cache.
+        return Marked(rows);   // notes, muted, colours (StoreTools.cs)
     }
 
     /// <summary>"from:ana invoice" → every word must appear, as a prefix; from:/to:/subject: pick the column.</summary>
