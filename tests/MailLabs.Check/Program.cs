@@ -263,6 +263,14 @@ var clean = Html.WithoutTrackers(tracked);
 Check(clean.Contains("logo.png") && !clean.Contains("list-manage") && !clean.Contains("c.gif"), "trackers removed, the logo kept");
 Check(Html.Trackers("<img src=\"cid:sig\" width=\"1\" height=\"1\">") == 0, "an inline 1px picture isn't a tracker: it reports nothing");
 
+// ---- the window comes back where it was, if that is still on a screen ----
+(double, double, double, double)[] oneScreen = [(0, 0, 1920, 1080)], twoScreens = [(0, 0, 1920, 1080), (1920, 0, 2560, 1440)];
+Check(Settings.OnScreen([100, 80, 1200, 800, 0], oneScreen) && Settings.OnScreen([2200, 200, 1400, 900, 1], twoScreens), "window: a place on a screen is taken back");
+Check(!Settings.OnScreen([2200, 200, 1400, 900, 0], oneScreen) && !Settings.OnScreen([100, 1070, 1200, 800, 0], oneScreen) && !Settings.OnScreen([-1150, 80, 1200, 800, 0], oneScreen),
+    "window: a place on a monitor that is gone, or with its title bar off the screen, is not");
+Check(!Settings.OnScreen(null, oneScreen) && !Settings.OnScreen([1, 2, 3], oneScreen) && !Settings.OnScreen([100, 80, double.NaN, 800, 0], oneScreen) && !Settings.OnScreen([100, 80, 20, 10, 0], oneScreen),
+    "window: nothing remembered, or numbers that make no window, start at the usual size");
+
 // ---- unsubscribe ----
 var news = Mail("news@shop.com", "Deals", "x");
 news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");
@@ -272,6 +280,11 @@ Check(web?.Host == "shop.com" && mailto?.Scheme == "mailto" && oneClick, "List-U
 var plain = Mail("news@shop.com", "Deals", "x");
 plain.Headers.Add("List-Unsubscribe", "<http://shop.com/unsub>");
 Check(Outbox.UnsubscribeOf(plain).Web is null, "plain http unsubscribe links aren't followed");
+Check(Outbox.MailtoAddress(new Uri("mailto:leave%2Bme@shop.com?subject=stop")) == "leave+me@shop.com", "unsubscribing by mail writes to the address in the link");
+var noAddress = Mail("news@shop.com", "Deals", "x");
+noAddress.Headers.Add("List-Unsubscribe", "<mailto:?subject=unsubscribe>, <mailto:%20>");
+Check(Outbox.UnsubscribeOf(noAddress) == (null, null, false) && Outbox.Unsubscribe(new Account { Email = "me@example.com" }, noAddress).GetAwaiter().GetResult().Length > 0,
+    "an unsubscribe mailto with no address isn't a way to unsubscribe, and pressing it only says so");
 
 // ---- outbox, snooze, pins, tasks ----
 var qid = Store.Enqueue("A1", Html.Bytes(Mail("me@example.com", "Later", "x")), DateTime.Now.AddMinutes(5), 0, MF.None);

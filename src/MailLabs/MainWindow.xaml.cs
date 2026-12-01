@@ -46,6 +46,13 @@ public partial class MainWindow : Window
     {
         s = settings;
         InitializeComponent();
+        // Back where it was closed, at the size it had, when that place is still on a screen.
+        if (Settings.OnScreen(s.Window, [(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)]))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            (Left, Top, Width, Height) = (s.Window![0], s.Window[1], Math.Max(MinWidth, s.Window[2]), Math.Max(MinHeight, s.Window[3]));
+            if (s.Window[4] == 1) WindowState = WindowState.Maximized;
+        }
         SideCol.Width = new GridLength(s.SidebarWidth);
         ListCol.Width = new GridLength(s.ListWidth);
         ApplyListLook();
@@ -1297,6 +1304,9 @@ public partial class MainWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // Maximized or minimized, the place to remember is the one it goes back to.
+        var at = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (!at.IsEmpty) s.Window = [at.Left, at.Top, at.Width, at.Height, WindowState == WindowState.Maximized ? 1 : 0];
         s.Save();
         if (s.CloseToTray && !exiting)
         {

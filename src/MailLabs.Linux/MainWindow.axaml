@@ -97,7 +97,7 @@
                 <LayoutTransformControl LayoutTransform="{DynamicResource FolderScale}">
                 <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Background="Transparent">
                   <TextBlock Classes="icon" Text="{Binding Role, Converter={x:Static local:Conv.FolderGlyph}}" Opacity="0.7" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="{Binding IsAccount, Converter={x:Static local:Conv.Bold}}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Padding="0,1,0,2" FontWeight="{Binding IsAccount, Converter={x:Static local:Conv.Bold}}" />
                   <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
                   <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip.Tip="{Binding Status}" FontSize="11" TextTrimming="CharacterEllipsis"
                              Foreground="{Binding StatusError, Converter={x:Static local:Conv.StatusBrush}}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

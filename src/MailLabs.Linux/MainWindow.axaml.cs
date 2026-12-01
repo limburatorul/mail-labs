@@ -49,6 +49,14 @@ public partial class MainWindow : Window
         s = settings;
         InitializeComponent();
         ReaderSkeleton.Appeared += ReaderSkeleton_Appeared;
+        // Back where it was closed, at the size it had, when that place is still on a screen. (Wayland places windows itself: there only the size comes back.)
+        if (Settings.OnScreen(s.Window, Screens.All.Select(sc => ((double)sc.Bounds.X, (double)sc.Bounds.Y, (double)sc.Bounds.Width, (double)sc.Bounds.Height))))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint((int)s.Window![0], (int)s.Window[1]);
+            (Width, Height) = (Math.Max(MinWidth, s.Window[2]), Math.Max(MinHeight, s.Window[3]));
+            if (s.Window[4] == 1) WindowState = WindowState.Maximized;
+        }
         MailView.ColumnDefinitions[0].Width = new GridLength(s.SidebarWidth);
         MailView.ColumnDefinitions[2].Width = new GridLength(s.ListWidth);
         ApplyListLook();
@@ -1087,6 +1095,9 @@ public partial class MainWindow : Window
 
     void Window_Closing(object? sender, WindowClosingEventArgs e)
     {
+        // Maximized, the place to remember is the one it had before (there is no asking where it would go back to).
+        if (WindowState == WindowState.Normal) s.Window = [Position.X, Position.Y, ClientSize.Width, ClientSize.Height, 0];
+        else if (s.Window is { Length: 5 }) s.Window[4] = WindowState == WindowState.Maximized ? 1 : 0;
         s.Save();
         if (!Quitting && s.CloseToTray && Desktop.HasTray)
         {

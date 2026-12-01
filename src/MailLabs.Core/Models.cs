@@ -73,6 +73,16 @@ public sealed partial class Settings
     public int SyncMinutes { get; set; } = 5;
     public double SidebarWidth { get; set; } = 250;
     public double ListWidth { get; set; } = 400;
+    /// <summary>Where the main window was when it closed: left, top, width, height (not maximized), and 1 when it was maximized. Null: never closed yet.</summary>
+    public double[]? Window { get; set; }
+
+    /// <summary>
+    /// Whether a remembered window can be put back there: enough of its title bar (100 by 30) is on one of the screens
+    /// there are now. A monitor unplugged since would otherwise leave the window where nothing shows it.
+    /// </summary>
+    public static bool OnScreen(double[]? w, IEnumerable<(double Left, double Top, double Width, double Height)> screens) =>
+        w is { Length: 5 } && w.All(double.IsFinite) && w[2] >= 200 && w[3] >= 150 && screens.Any(sc =>
+            Math.Min(w[0] + w[2], sc.Left + sc.Width) - Math.Max(w[0], sc.Left) >= 100 && w[1] >= sc.Top - 10 && w[1] + 30 <= sc.Top + sc.Height);
     /// <summary>Each folder's or view's list order, by the same key as <see cref="FlatFolders"/>; missing: newest first.</summary>
     public Dictionary<string, Store.Sort> Sorts { get; set; } = [];
     /// <summary>When the reader marks an opened message read (Outlook's reading-pane option).</summary>
@@ -87,7 +97,8 @@ public sealed partial class Settings
     public int FolderZoom { get; set; } = 100;
     public int ListZoom { get; set; } = 100;
     public int ReaderZoom { get; set; } = 100;
-    public static readonly int[] Zooms = [90, 100, 110, 125, 150];
+    /// <summary>The text sizes on offer: 50 to 150 percent in steps of 5.</summary>
+    public static readonly int[] Zooms = [.. Enumerable.Range(0, 21).Select(i => 50 + i * 5)];
 
     /// <summary>
     /// %APPDATA%\ProtagonistLabs\Mail Labs on Windows, next to the other Protagonist Labs apps; ~/.local/share/mail-labs on Linux.

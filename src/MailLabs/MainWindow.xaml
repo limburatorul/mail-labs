@@ -428,9 +428,10 @@
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
-                                    <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <!-- Room under the letters: scaled below 100% the row is rounded to whole pixels, and a tight one cut the tails of g, y, p. -->
+                                    <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Padding="0,1,0,2" />
                                     <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Padding="0,0,0,2" />
                                     <!-- A long sync (a new account's message lists, then its messages): how far it is; the line above says it in numbers. -->
                                     <ProgressBar x:Name="Pb" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="4" Margin="0,3,6,3" Maximum="1" Focusable="False"
                                                  Value="{Binding Bar, Mode=OneWay, TargetNullValue=0}" IsIndeterminate="{Binding BarUnknown, Mode=OneWay}" AutomationProperties.Name="{Binding Status}" />
