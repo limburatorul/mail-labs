@@ -418,6 +418,22 @@ public partial class SettingsWindow : Window
         AccountStatus.Text = T("Saved.");
     }
 
+    void AccountUp_Click(object? sender, RoutedEventArgs e) => MoveAccount(-1);
+    void AccountDown_Click(object? sender, RoutedEventArgs e) => MoveAccount(1);
+
+    /// <summary>The accounts' order, here and in the sidebar. Saved at once, as adding and removing one are.</summary>
+    void MoveAccount(int by)
+    {
+        if (AccountList.SelectedItem is not Account a) return;
+        int i = s.Accounts.IndexOf(a), j = i + by;
+        if (i < 0 || j < 0 || j >= s.Accounts.Count) return;
+        (s.Accounts[i], s.Accounts[j]) = (s.Accounts[j], s.Accounts[i]);
+        s.Save();
+        Store.Touch(0);
+        AccountList.ItemsSource = s.Accounts.ToList();
+        AccountList.SelectedItem = a;
+    }
+
     async void RemoveAccount_Click(object? sender, RoutedEventArgs e)
     {
         if (AccountList.SelectedItem is not Account a) return;

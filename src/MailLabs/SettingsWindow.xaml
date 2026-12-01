@@ -191,6 +191,9 @@
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                             <Button Content="{local:T 'Add account'}" Style="{StaticResource PrimaryPill}" Click="AddAccount_Click" />
                             <Button Content="{local:T 'Remove'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="RemoveAccount_Click" />
+                            <!-- The order here is the order in the sidebar. -->
+                            <Button Content="&#xE74A;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Move up'}" Click="AccountUp_Click" />
+                            <Button Content="&#xE74B;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Move down'}" Click="AccountDown_Click" />
                         </StackPanel>
                         <ListBox x:Name="AccountList" Style="{StaticResource Side}" SelectionChanged="AccountList_SelectionChanged">
                             <ListBox.ItemTemplate>

@@ -36,6 +36,11 @@
             <WrapPanel DockPanel.Dock="Bottom" ItemSpacing="8" LineSpacing="6" Margin="0,8,0,0">   <!-- two rows where the words are long (Russian) -->
               <Button Classes="pill primary" Content="{local:T 'Add account'}" Click="AddAccount_Click" />
               <Button Classes="pill danger" Content="{local:T 'Remove'}" Click="RemoveAccount_Click" />
+              <!-- The order here is the order in the sidebar. -->
+              <StackPanel Orientation="Horizontal">
+                <Button Classes="icon" Content="{x:Static local:Icons.ChevronUp}" ToolTip.Tip="{local:T 'Move up'}" Click="AccountUp_Click" />
+                <Button Classes="icon" Content="{x:Static local:Icons.ChevronDown}" ToolTip.Tip="{local:T 'Move down'}" Click="AccountDown_Click" />
+              </StackPanel>
             </WrapPanel>
             <ListBox x:Name="AccountList" Classes="rows" SelectionChanged="AccountList_SelectionChanged">
               <ListBox.ItemTemplate>
