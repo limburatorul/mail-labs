@@ -802,5 +802,7 @@
   "Show sender pictures (initials)": "Pokaż obrazy nadawców (inicjały)",
   "Text size": "Rozmiar tekstu",
   "Folders and accounts": "Foldery i konta",
-  "Message content": "Treść wiadomości"
+  "Message content": "Treść wiadomości",
+  "Company logos for verified mail (BIMI)": "Logo firm przy zweryfikowanej poczcie (BIMI)",
+  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Tylko dla poczty, która przeszła weryfikację nadawcy. Logo każdej firmy jest wyszukiwane w jej DNS, pobierane z jej serwera i przechowywane przez miesiąc."
 }

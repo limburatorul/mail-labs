@@ -79,6 +79,8 @@ public sealed partial class Settings
     public Density ListDensity { get; set; } = Density.Normal;
     /// <summary>A coloured circle with the sender's initials beside each row, as Outlook shows.</summary>
     public bool ShowAvatars { get; set; }
+    /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
+    public bool BimiLogos { get; set; }
     /// <summary>Text size, in percent, of the folders and accounts, the message list and the message itself.</summary>
     public int FolderZoom { get; set; } = 100;
     public int ListZoom { get; set; } = 100;
@@ -167,8 +169,10 @@ public sealed partial class Msg : Notify
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
     public string Initials => Html.Initials(Sender);
     public string AvatarColor => Html.AvatarColor(FromAddr);
-    /// <summary>The sender's picture from their contact card, or null for initials.</summary>
-    public string? AvatarPhoto => Avatars.Photo(FromAddr);
+    /// <summary>This mailbox's server saw DMARC pass for the sender's domain (Safety.DmarcPassed); set with the list.</summary>
+    public bool Verified { get; set; }
+    /// <summary>The sender's picture from their contact card, else, for verified mail, their company's logo (Bimi); null for initials.</summary>
+    public string? AvatarPhoto => Avatars.Photo(FromAddr) ?? (Verified ? Bimi.Logo(FromAddr) : null);
     public string ShownSubject => Subject.Length > 0 ? Subject : T("(no subject)");
     public string[] TagList => tags.Length == 0 ? [] : tags.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

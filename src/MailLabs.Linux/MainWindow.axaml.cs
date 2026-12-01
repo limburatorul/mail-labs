@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         MailView.ColumnDefinitions[2].Width = new GridLength(s.ListWidth);
         ApplyListLook();
         ((Control)MailView.Parent!).SizeChanged += MailView_SizeChanged;
+        Bimi.Arrived += domain => Dispatcher.UIThread.Post(() => LogoArrived(domain));
         Store.Changed += id => Dispatcher.UIThread.Post(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
         reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
@@ -1016,6 +1017,18 @@ public partial class MainWindow : Window
             Html.Zoom = s.ReaderZoom;
             if (Reader.IsVisible) ShowPage();
         }
+        if (bimiShown != s.BimiLogos) { bimiShown = s.BimiLogos; if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
+    }
+
+    bool bimiShown;
+
+    // A company's logo came (Bimi): the rows from that domain, and the reader's sender, show it.
+    void LogoArrived(string domain)
+    {
+        bool From(Msg m) => m.FromAddr.EndsWith("@" + domain, StringComparison.OrdinalIgnoreCase);
+        foreach (var m in Messages.Items.OfType<Msg>()) if (From(m)) m.Refresh();
+        if (current is { } c && From(c))
+            RPhoto.Fill = (Avalonia.Media.IBrush?)Conv.AvatarBrush.Convert(c.AvatarPhoto, typeof(object), null, CultureInfo.CurrentCulture);
     }
 
     // Subject beside the toolbar while at least 320 px remain for it; above it otherwise, so it never wraps word by word.

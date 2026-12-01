@@ -1,0 +1,197 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
+
+namespace MailLabs;
+
+/// <summary>
+/// Companies' logos (BIMI, as Gmail and Apple Mail show them), only with Settings.BimiLogos and only for mail that
+/// passed DMARC (Msg.Verified). A domain's record (default._bimi.&lt;domain&gt; in DNS, else its base domain's) names
+/// an SVG on the company's server: fetched once, kept under avatars\bimi\ for a month (a domain without one is asked
+/// again after a week). The windows draw the SVG; one that could reach outside itself (scripts, links, images) is refused.
+/// </summary>
+public static class Bimi
+{
+    /// <summary>A domain's logo is on disk now: rows from it can show it.</summary>
+    public static event Action<string>? Arrived;
+
+    static readonly string Dir = Path.Combine(Settings.Folder, "avatars", "bimi");
+    static readonly ConcurrentDictionary<string, string?> known = new();
+    static readonly ConcurrentDictionary<string, byte> asked = new();
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    const int MaxSvg = 64 * 1024;   // BIMI's own limit is 32 KB
+
+    /// <summary>The logo file for this sender's domain, or null (none, or not here yet: Arrived says when).</summary>
+    public static string? Logo(string address)
+    {
+        if (!Mailer.S.BimiLogos) return null;
+        int at = address.LastIndexOf('@');
+        var domain = at < 0 ? "" : address[(at + 1)..].Trim().ToLowerInvariant();
+        if (domain.Length == 0 || domain.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))) return null;
+        if (known.TryGetValue(domain, out var file)) return file;
+        var svg = Path.Combine(Dir, domain + ".svg");
+        var none = Path.Combine(Dir, domain + ".none");
+        bool haveSvg = File.Exists(svg), fresh = haveSvg ? Age(svg) < TimeSpan.FromDays(30) : File.Exists(none) && Age(none) < TimeSpan.FromDays(7);
+        if (fresh) return known[domain] = haveSvg ? svg : null;
+        if (asked.TryAdd(domain, 0)) _ = Task.Run(() => Fetch(domain));
+        return haveSvg ? svg : null;   // an old logo until the new answer comes
+    }
+
+    static TimeSpan Age(string file) => DateTime.UtcNow - File.GetLastWriteTimeUtc(file);
+
+    static async Task Fetch(string domain)
+    {
+        try
+        {
+            Uri? url = null;
+            foreach (var d in new[] { domain, Safety.BaseDomain(domain) }.Distinct())
+            {
+                if (await DnsTxt.Ask("default._bimi." + d) is not { } answer) return;   // no DNS server answered (offline): ask again next start
+                var record = answer.FirstOrDefault(t => t.TrimStart().StartsWith("v=BIMI1", StringComparison.OrdinalIgnoreCase));
+                if (record is null) continue;
+                url = LogoUrl(record);
+                break;
+            }
+            Directory.CreateDirectory(Dir);
+            var svg = Path.Combine(Dir, domain + ".svg");
+            string? got = null;
+            if (url is not null && await Download(url) is { } text && Clean(text) is { } safe)
+            {
+                text = safe;
+                await File.WriteAllTextAsync(svg, text);
+                File.Delete(Path.Combine(Dir, domain + ".none"));
+                got = svg;
+            }
+            else
+            {
+                await File.WriteAllTextAsync(Path.Combine(Dir, domain + ".none"), "");
+                File.Delete(svg);
+            }
+            known[domain] = got;
+            if (got is not null) Arrived?.Invoke(domain);
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or TaskCanceledException or SocketException or UnauthorizedAccessException)
+        {
+            // offline, or the company's server didn't answer: nothing cached, asked again next start
+        }
+    }
+
+    /// <summary>The l= of a BIMI record when it is an https address; null for none ("l=" declines a logo).</summary>
+    public static Uri? LogoUrl(string record)
+    {
+        foreach (var tag in record.Split(';'))
+        {
+            var kv = tag.Split('=', 2);
+            if (kv.Length == 2 && kv[0].Trim().Equals("l", StringComparison.OrdinalIgnoreCase))
+                return Uri.TryCreate(kv[1].Trim(), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u : null;
+        }
+        return null;
+    }
+
+    static async Task<string?> Download(Uri url)
+    {
+        using var r = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        if (!r.IsSuccessStatusCode || r.Content.Headers.ContentLength > MaxSvg) return null;
+        await using var s = await r.Content.ReadAsStreamAsync();
+        var buf = new byte[MaxSvg + 1];
+        int n = 0, k;
+        while (n < buf.Length && (k = await s.ReadAsync(buf.AsMemory(n))) > 0) n += k;
+        return n > MaxSvg ? null : Encoding.UTF8.GetString(buf, 0, n);
+    }
+
+    /// <summary>
+    /// An SVG to draw, not a page: BIMI's profile (SVG Tiny PS) has no scripts, links, outside images or styles, so one
+    /// that has them is refused rather than cleaned, and nothing it names is ever fetched. A plain DOCTYPE line (which
+    /// would send the renderer for the DTD) is dropped; one with entities in it is refused. Null: not drawn.
+    /// </summary>
+    public static string? Clean(string svg)
+    {
+        svg = System.Text.RegularExpressions.Regex.Replace(svg, @"<!DOCTYPE[^>\[]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var s = svg.ToLowerInvariant();
+        string[] bad = ["<!doctype", "<!entity", "<script", "<foreignobject", "<image", "<iframe", "<a ", "<a>", "<?xml-stylesheet", "@import", "url(http", "href=\"http", "href='http", "javascript:"];
+        if (!s.Contains("<svg") || bad.Any(s.Contains) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\son[a-z]+\s*=")) return null;
+        return svg;
+    }
+}
+
+/// <summary>A TXT lookup over UDP from this computer's own DNS servers (.NET has none built in): the records (empty for
+/// none), or null when no server answered.</summary>
+static class DnsTxt
+{
+    public static async Task<List<string>?> Ask(string name)
+    {
+        foreach (var server in Servers())
+        {
+            try { return await Query(server, name); }
+            catch (Exception e) when (e is SocketException or TimeoutException or OperationCanceledException or IndexOutOfRangeException or ArgumentException) { }
+        }
+        return null;
+    }
+
+    static IEnumerable<IPAddress> Servers() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up)
+            .SelectMany(n => n.GetIPProperties().DnsAddresses)
+            .Where(a => !(a.IsIPv6LinkLocal || a.IsIPv6SiteLocal))
+            .Distinct()
+            .OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
+            .Take(3);
+
+    static async Task<List<string>> Query(IPAddress server, string name)
+    {
+        var q = new List<byte>();
+        var id = (ushort)Random.Shared.Next(ushort.MaxValue);
+        q.AddRange([(byte)(id >> 8), (byte)id, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0]);   // recursion wanted, one question
+        foreach (var label in name.TrimEnd('.').Split('.'))
+        {
+            var b = Encoding.ASCII.GetBytes(label);
+            if (b.Length is 0 or > 63) throw new ArgumentException("bad name");
+            q.Add((byte)b.Length);
+            q.AddRange(b);
+        }
+        q.AddRange([0, 0, 16, 0, 1]);   // TXT, IN
+
+        using var udp = new UdpClient(server.AddressFamily);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        await udp.SendAsync(q.ToArray(), new IPEndPoint(server, 53), cts.Token);
+        var r = (await udp.ReceiveAsync(cts.Token)).Buffer;
+        return Parse(r, id);
+    }
+
+    /// <summary>The TXT strings of a DNS answer (each record's pieces joined), checked against the question's id.</summary>
+    internal static List<string> Parse(byte[] r, ushort id)
+    {
+        var list = new List<string>();
+        if (r.Length < 12 || (r[0] << 8 | r[1]) != id || (r[3] & 0x0F) != 0) return list;   // another answer, or an error (3: no such name)
+        int qd = r[4] << 8 | r[5], an = r[6] << 8 | r[7], p = 12;
+        for (int i = 0; i < qd; i++) p = SkipName(r, p) + 4;
+        for (int i = 0; i < an; i++)
+        {
+            p = SkipName(r, p);
+            int type = r[p] << 8 | r[p + 1], len = r[p + 8] << 8 | r[p + 9];
+            p += 10;
+            if (p + len > r.Length) break;
+            if (type == 16)
+            {
+                var sb = new StringBuilder();
+                for (int q = p; q < p + len;) { int n = r[q]; sb.Append(Encoding.UTF8.GetString(r, q + 1, Math.Min(n, p + len - q - 1))); q += n + 1; }
+                list.Add(sb.ToString());
+            }
+            p += len;
+        }
+        return list;
+    }
+
+    static int SkipName(byte[] r, int p)
+    {
+        while (true)
+        {
+            int n = r[p];
+            if (n == 0) return p + 1;
+            if ((n & 0xC0) == 0xC0) return p + 2;   // a pointer ends the name
+            p += n + 1;
+        }
+    }
+}

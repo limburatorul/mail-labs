@@ -219,6 +219,20 @@ public static partial class Safety
         catch (ArgumentException) { return (d.ToLowerInvariant(), d.ToLowerInvariant()); }
     }
 
+    /// <summary>
+    /// Whether this mailbox's own server (the topmost Authentication-Results, as in Check) saw DMARC pass for the From
+    /// domain. Only then may a company's logo (Bimi) stand beside the mail: a forged sender must never get one.
+    /// </summary>
+    public static bool DmarcPassed(HeaderList headers)
+    {
+        if (headers.FirstOrDefault(h => h.Field.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)) is not { } ar) return false;
+        var from = InternetAddressList.TryParse(headers[HeaderId.From] ?? "", out var list) ? list.Mailboxes.FirstOrDefault()?.Domain : null;
+        var pass = DmarcPass().Match(ar.Value);
+        return from is { Length: > 0 } && pass.Success && from.Equals(pass.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [GeneratedRegex(@"\bdmarc\s*=\s*pass\b[^;]*?\bheader\.from\s*=\s*""?([A-Za-z0-9.-]+)", RegexOptions.IgnoreCase)] private static partial Regex DmarcPass();
+
     static readonly HashSet<string> SecondLevel = ["co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go", "gob", "mil", "nom"];
 
     /// <summary>The part a company registers: example.com for mail.example.com, example.co.uk for a.example.co.uk.</summary>

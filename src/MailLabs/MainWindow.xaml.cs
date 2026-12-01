@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         ListCol.Width = new GridLength(s.ListWidth);
         ApplyListLook();
         ((FrameworkElement)MailView.Parent).SizeChanged += MailView_SizeChanged;
+        Bimi.Arrived += domain => Dispatcher.BeginInvoke(() => LogoArrived(domain));
         Store.Changed += id => Dispatcher.BeginInvoke(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
         reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
@@ -1196,6 +1197,15 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    // A company's logo came (Bimi): the rows from that domain, and the reader's sender, show it.
+    void LogoArrived(string domain)
+    {
+        bool From(Msg m) => m.FromAddr.EndsWith("@" + domain, StringComparison.OrdinalIgnoreCase);
+        foreach (var m in Messages.Items.OfType<Msg>()) if (From(m)) m.Refresh();
+        if (current is { } c && From(c))
+            RPhoto.Fill = (System.Windows.Media.Brush?)AvatarBrush.Instance.Convert(c.AvatarPhoto, typeof(object), null!, System.Globalization.CultureInfo.CurrentCulture);
+    }
+
     /// <summary>Density and avatars (Settings, Appearance): the list's own copies of the resources its rows read.</summary>
     public void ApplyListLook()
     {
@@ -1212,7 +1222,10 @@ public partial class MainWindow : Window
             Html.Zoom = s.ReaderZoom;
             if (IsLoaded && current is not null && currentMime is not null) Render(current, currentMime);
         }
+        if (bimiShown != s.BimiLogos) { bimiShown = s.BimiLogos; if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
     }
+
+    bool bimiShown;
 
     // A narrow window takes the room from the list, then the sidebar, so the reader keeps its 360 px instead of running past
     // the window's edge. The widths the user chose (Settings) come back when the window grows again.

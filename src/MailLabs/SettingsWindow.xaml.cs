@@ -80,6 +80,7 @@ public partial class SettingsWindow : Window
         DensityBox.ItemsSource = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
         DensityBox.SelectedValue = s.ListDensity;
         AvatarsBox.IsChecked = s.ShowAvatars;
+        BimiBox.IsChecked = s.BimiLogos;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
         {
             box.ItemsSource = Settings.Zooms.Select(z => new Choice(z.ToString(System.Globalization.CultureInfo.CurrentCulture) + " %", z)).ToList();
@@ -426,6 +427,7 @@ public partial class SettingsWindow : Window
         if (!IsLoaded || DensityBox.SelectedValue is not Density d) return;
         s.ListDensity = d;
         s.ShowAvatars = AvatarsBox.IsChecked == true;
+        s.BimiLogos = BimiBox.IsChecked == true;
         if (FolderZoomBox.SelectedValue is int f) s.FolderZoom = f;
         if (ListZoomBox.SelectedValue is int l) s.ListZoom = l;
         if (ReaderZoomBox.SelectedValue is int r) s.ReaderZoom = r;

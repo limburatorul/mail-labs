@@ -47,6 +47,14 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
         if (made.TryGetValue(file, out var b)) return b;
         try
         {
+            if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))   // a company's logo (Bimi), already checked to draw nothing from outside
+            {
+                using var svg = new SharpVectors.Converters.FileSvgReader(new SharpVectors.Renderers.Wpf.WpfDrawingSettings { IncludeRuntime = false, TextAsGeometry = true });
+                var drawing = svg.Read(file);
+                b = drawing is null ? null : new System.Windows.Media.ImageBrush(new System.Windows.Media.DrawingImage(drawing)) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+                b?.Freeze();
+                return made[file] = b;
+            }
             var img = new System.Windows.Media.Imaging.BitmapImage();
             img.BeginInit();
             img.UriSource = new Uri(file);
@@ -56,7 +64,8 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
             b = new System.Windows.Media.ImageBrush(img) { Stretch = System.Windows.Media.Stretch.UniformToFill };
             b.Freeze();
         }
-        catch (Exception e) when (e is System.IO.IOException or NotSupportedException or ArgumentException) { b = null; }   // not a picture WPF reads: initials
+        catch (Exception e) when (e is System.IO.IOException or NotSupportedException or ArgumentException or System.Xml.XmlException or InvalidOperationException or FormatException)
+        { b = null; }   // not a picture WPF reads: initials
         return made[file] = b;
     }
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();

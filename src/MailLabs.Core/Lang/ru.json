@@ -802,5 +802,7 @@
   "Show sender pictures (initials)": "Показывать изображения отправителей (инициалы)",
   "Text size": "Размер текста",
   "Folders and accounts": "Папки и учётные записи",
-  "Message content": "Содержимое письма"
+  "Message content": "Содержимое письма",
+  "Company logos for verified mail (BIMI)": "Логотипы компаний для проверенной почты (BIMI)",
+  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Только для писем, прошедших проверку отправителя. Логотип каждой компании ищется в её DNS, загружается с её сервера и хранится месяц."
 }

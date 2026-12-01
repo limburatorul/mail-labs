@@ -15,6 +15,7 @@ public static partial class Store
         CREATE TABLE IF NOT EXISTS attachments(msg INTEGER NOT NULL, part INTEGER NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL,
             size INTEGER NOT NULL, cid TEXT NOT NULL, inline INTEGER NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(msg, part)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS messages_from ON messages(from_addr COLLATE NOCASE);
+        CREATE TABLE IF NOT EXISTS verified(id INTEGER PRIMARY KEY);
         """);
 
     /// <summary>
@@ -26,7 +27,9 @@ public static partial class Store
     {
         if (fresh) Exec(c, "DELETE FROM held WHERE id=$1", id);
         Exec(c, "DELETE FROM attachments WHERE msg=$1", id);
+        Exec(c, "DELETE FROM verified WHERE id=$1", id);
         if (m is null) return;
+        if (Safety.DmarcPassed(m.Headers)) Exec(c, "INSERT OR IGNORE INTO verified(id) VALUES($1)", id);
         foreach (var a in AttachmentIndex.PartsOf(m))
             Exec(c, "INSERT OR REPLACE INTO attachments(msg, part, name, mime, size, cid, inline, kind) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
                 id, a.Part, a.Name, a.Mime, a.Size, a.Cid, a.Inline ? 1 : 0, (int)a.Kind);
@@ -34,6 +37,12 @@ public static partial class Store
 
     /// <summary>Bodies cached before the attachments index existed, indexed once (after SortStoredBodies, at start).</summary>
     public static void IndexStoredAttachments()
+    {
+        IndexAttachments();
+        MarkStoredVerified();
+    }
+
+    static void IndexAttachments()
     {
         if (Get("attachments.backfill") == "done") return;
         long last = long.TryParse(Get("attachments.backfill"), out var l) ? l : 0;
@@ -51,6 +60,31 @@ public static partial class Store
         Set("attachments.backfill", "done");
     }
 
+    /// <summary>Bodies cached before the sender check was kept (Safety.DmarcPassed), read once: their headers only.</summary>
+    static void MarkStoredVerified()
+    {
+        if (Get("verified.backfill") == "done") return;
+        long last = long.TryParse(Get("verified.backfill"), out var l) ? l : 0;
+        while (true)
+        {
+            using var c = Open();
+            var rows = Query(c, "SELECT id, raw FROM bodies WHERE id > $1 ORDER BY id LIMIT 500", r => (Id: r.GetInt64(0), Raw: (byte[])r.GetValue(1)), last);
+            if (rows.Count == 0) break;
+            Exec(c, "BEGIN IMMEDIATE");
+            foreach (var (id, raw) in rows)
+            {
+                HeaderList? h;
+                try { h = HeaderList.Load(new MemoryStream(raw)); }
+                catch (FormatException) { h = null; }   // not MIME: no logo
+                if (h is not null && Safety.DmarcPassed(h)) Exec(c, "INSERT OR IGNORE INTO verified(id) VALUES($1)", id);
+            }
+            last = rows[^1].Id;
+            Exec(c, "INSERT OR REPLACE INTO kv(key, value) VALUES('verified.backfill', $1)", last.ToString());
+            Exec(c, "COMMIT");
+        }
+        Set("verified.backfill", "done");
+    }
+
     /// <summary>Held mail leaves the lists while the Screener is on (the Screener view shows it); off, it is ordinary mail again.</summary>
     static string HideHeld(string idColumn) => Mailer.S.ScreenerOn ? $" AND {idColumn} NOT IN (SELECT id FROM held)" : "";
 
@@ -59,12 +93,15 @@ public static partial class Store
     {
         if (list.Count == 0) return list;
         HashSet<string> notes, muted;
+        HashSet<long> verified = [];
         Dictionary<string, long> reminders;
         using (var c = Open())
         {
             notes = [.. Query(c, "SELECT msgid FROM notes", r => r.GetString(0))];
             muted = [.. Query(c, "SELECT thread FROM muted", r => r.GetString(0))];
             reminders = Query(c, "SELECT msgid, at FROM reminders", r => (r.GetString(0), r.GetInt64(1))).ToDictionary(x => x.Item1, x => x.Item2);
+            if (Mailer.S.BimiLogos)   // only the logos need it; a table of numbers, read whole (a list can be every message)
+                verified = [.. Query(c, "SELECT id FROM verified", r => r.GetInt64(0))];
         }
         var colors = Mailer.S.ColorRules.Where(r => r.Enabled && r.Conds.Count > 0).ToArray();
         foreach (var m in list)
@@ -73,6 +110,7 @@ public static partial class Store
             m.Muted = muted.Count > 0 && muted.Contains(Mute.Key(m));
             m.RemindAt = reminders.Count > 0 && reminders.TryGetValue(MessageNotes.Key(m), out var at) ? new DateTime(at) : null;
             m.Color = ColorRule.Of(colors, m);
+            m.Verified = verified.Contains(m.Id);
         }
         return list;
     }

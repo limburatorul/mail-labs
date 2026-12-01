@@ -122,6 +122,32 @@ static class ToolsCheck
         authOk.Headers.Add("Authentication-Results", "older.hop; dmarc=fail");
         check(Safety.Check(auth, ctx).Any(w => w is { Kind: Safety.Kind.AuthFailed, Level: Safety.Level.Danger } && w.Text.Contains("DKIM, DMARC")) && !Has(authOk, Safety.Kind.AuthFailed),
             "safety: failed DKIM/DMARC in the topmost Authentication-Results");
+        var brand = Mail("service@paypal.com", "Receipt");
+        brand.Headers.Add("Authentication-Results", "mx.google.com; dkim=pass header.i=@paypal.com; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=paypal.com");
+        var forged = Mail("service@paypal.com", "Receipt");
+        forged.Headers.Add("Authentication-Results", "mx.google.com; dmarc=fail (p=REJECT) header.from=paypal.com");
+        forged.Headers.Add("Authentication-Results", "attacker.example; dmarc=pass header.from=paypal.com");
+        var otherDomain = Mail("service@paypal.com", "Receipt");
+        otherDomain.Headers.Add("Authentication-Results", "mx.google.com; dmarc=pass header.from=evil.example");
+        check(Safety.DmarcPassed(brand.Headers) && !Safety.DmarcPassed(forged.Headers) && !Safety.DmarcPassed(otherDomain.Headers) && !Safety.DmarcPassed(authOk.Headers),
+            "bimi: a logo only for DMARC pass in the topmost result, for the From domain itself (a lower header or another domain's pass doesn't count)");
+        check(Bimi.LogoUrl("v=BIMI1; l=https://cdn.example.com/logo.svg; a=https://x/vmc.pem")?.Host == "cdn.example.com"
+              && Bimi.LogoUrl("v=BIMI1; l=http://cdn.example.com/logo.svg") is null && Bimi.LogoUrl("v=BIMI1; l=;") is null,
+            "bimi: the record's l= is the logo, https only; an empty l= declines one");
+        const string Logo = "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" baseProfile=\"tiny-ps\" viewBox=\"0 0 10 10\"><title>X</title><rect width=\"10\" height=\"10\" fill=\"#003087\"/></svg>";
+        check(Bimi.Clean(Logo) == Logo
+              && Bimi.Clean("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">" + Logo) == Logo
+              && Bimi.Clean(Logo.Replace("<title>", "<script>alert(1)</script><title>")) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<rect onload=\"x()\"")) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<image href=\"https://track.example/p.png\"/><rect")) is null
+              && Bimi.Clean("<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>" + Logo) is null
+              && Bimi.Clean("<html>not a logo</html>") is null,
+            "bimi: a logo drawing nothing from outside is kept (a DTD line dropped); scripts, handlers, outside images, entities refused");
+        // A DNS answer: id 0x1234, one question (default._bimi.x.com TXT), one TXT answer in two strings, the name as a pointer.
+        byte[] q = [0x12, 0x34, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0, 7, .. "default"u8, 5, .. "_bimi"u8, 1, (byte)'x', 3, .. "com"u8, 0, 0, 16, 0, 1];
+        byte[] txt = [8, .. "v=BIMI1;"u8, 9, .. " l=https:"u8];
+        byte[] dns = [.. q, 0xC0, 12, 0, 16, 0, 1, 0, 0, 1, 0, 0, (byte)txt.Length, .. txt];
+        check(DnsTxt.Parse(dns, 0x1234) is ["v=BIMI1; l=https:"] && DnsTxt.Parse(dns, 0x9999).Count == 0, "dns: a TXT answer's strings joined, behind a name pointer; another query's answer ignored");
         var zipLocked = new byte[] { (byte)'P', (byte)'K', 3, 4, 20, 0, 1, 0, 8, 0, 0, 0 };
         var zipPlain = new byte[] { (byte)'P', (byte)'K', 3, 4, 20, 0, 0, 0, 8, 0, 0, 0 };
         check(Safety.Check(WithFile("ana@friend.org", "Invoice", "invoice.pdf.exe", [1, 2]), ctx).Any(w => w is { Kind: Safety.Kind.Attachment, Level: Safety.Level.Danger } && w.Text.Contains("hides")),

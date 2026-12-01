@@ -45,7 +45,10 @@ static class Conv
         if (avatars.TryGetValue(file, out var b)) return b;
         try
         {
-            using var s = File.OpenRead(file);
+            // a company's logo (Bimi), already checked to draw nothing from outside: drawn once into a PNG beside it
+            var picture = file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? Svg.ToPng(file, 96) : file;
+            if (picture is null) return avatars[file] = null;
+            using var s = File.OpenRead(picture);
             b = new ImageBrush(Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96)) { Stretch = Stretch.UniformToFill };
         }
         catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { b = null; }   // not a picture it reads: initials
