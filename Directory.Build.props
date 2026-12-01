@@ -2,6 +2,6 @@
   <!-- One version for every project: the apps, the shared core (which the updater reads), the console launcher and the
        check program. packaging\build-release.ps1 reads it from here. -->
   <PropertyGroup>
-    <Version>0.15.3</Version>
+    <Version>0.15.4</Version>
   </PropertyGroup>
 </Project>
