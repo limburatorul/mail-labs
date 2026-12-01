@@ -813,5 +813,20 @@
   "Message content": "Содержимое письма",
   "Company logos for verified mail (BIMI)": "Логотипы компаний для проверенной почты (BIMI)",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Только для писем, прошедших проверку отправителя. Логотип каждой компании ищется в её DNS, загружается с её сервера и хранится месяц.",
-  "This account has no SMTP server set.": "Для этой учётной записи не задан SMTP-сервер."
+  "This account has no SMTP server set.": "Для этой учётной записи не задан SMTP-сервер.",
+  "Import filters": "Импорт фильтров",
+  "Thunderbird filter file (msgFilterRules.dat)…": "Файл фильтров Thunderbird (msgFilterRules.dat)…",
+  "Thunderbird filters": "Фильтры Thunderbird",
+  "{0} filters to import:": "{0} фильтр для импорта:|{0} фильтра для импорта:|{0} фильтров для импорта:",
+  "No filters to import.": "Нет фильтров для импорта.",
+  "switched off": "выключен",
+  "Not imported:": "Не импортированы:",
+  "it couldn't be read": "не удалось прочитать",
+  "in Thunderbird it doesn't run on new mail": "в Thunderbird он не выполняется для новой почты",
+  "condition not available here: {0}": "условие здесь недоступно: {0}",
+  "action not available here: {0}": "действие здесь недоступно: {0}",
+  "the tag isn't here: {0}": "такой метки здесь нет: {0}",
+  "the folder isn't here: {0}": "такой папки здесь нет: {0}",
+  "a filter with this name is already here": "фильтр с таким именем уже есть",
+  "The file is too big to be a filter file.": "Файл слишком велик для файла фильтров."
 }

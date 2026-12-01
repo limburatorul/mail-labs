@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MimeKit;
+using static MailLabs.Strings;
 
 namespace MailLabs;
 
@@ -127,30 +128,49 @@ public static partial class Filters
         return acts;
     }
 
-    [GeneratedRegex(@"(AND|OR)\s+\(([^,]+),([^,]+),(""(?:[^""\\]|\\.)*""|[^)]*)\)", RegexOptions.IgnoreCase)] private static partial Regex Clause();
+    [GeneratedRegex(@"\s*(AND|OR)\s+\(([^,()]+),([^,()]+),(""(?:[^""\\]|\\.)*""|[^)]*)\)")] private static partial Regex Clause();
     [GeneratedRegex(@"^(\w+)=""(.*)""\s*$")] private static partial Regex Line();
+    [GeneratedRegex(@"\\([""\\])")] private static partial Regex Escaped();
 
     /// <summary>
-    /// Thunderbird's filter file. Folder actions keep the folder's URI as "uri:…" for the importer to map to a folder here.
-    /// Conditions on things Mail Labs doesn't have (priority, age, tags, custom headers) are left out, and so are rules
-    /// that lose every condition that way.
+    /// Thunderbird's filter file (msgFilterRules.dat). A filter comes over whole or not at all: one that tests or does
+    /// something Mail Labs can't (priority, age, tags, custom headers; forward, reply…) goes to <paramref name="skipped"/>
+    /// as "name: why", so no rule here does something else than the filter it came from.
+    /// Folder actions keep the folder's URI as "uri:…" for <see cref="Import.MapFilterFolders"/>.
     /// </summary>
-    public static List<Rule> ParseThunderbird(string text)
+    public static List<Rule> ParseThunderbird(string text, List<string>? skipped = null)
     {
         var rules = new List<Rule>();
         Rule? cur = null;
+        string? why = null;      // why the filter being read can't come over
+        bool hasCondition = false;
+        void End()
+        {
+            if (cur is not null)
+            {
+                // Thunderbird always writes a condition and an action, and a value for the actions that need one.
+                if (!hasCondition || cur.Actions.Count == 0 || cur.Actions.Any(a => a.Kind is Act.Move or Act.Copy or Act.Tag && a.Value.Length == 0)) why ??= T("it couldn't be read");
+                if (why is null) rules.Add(cur); else skipped?.Add($"{cur.Name}: {why}");
+            }
+            (cur, why, hasCondition) = (null, null, false);
+        }
         foreach (var raw in text.Split('\n'))
         {
+            if (raw.Length > 4000) { why ??= T("it couldn't be read"); continue; }   // no filter Thunderbird wrote has a line this long
             var mt = Line().Match(raw.TrimEnd('\r'));
             if (!mt.Success) continue;
-            string key = mt.Groups[1].Value, val = mt.Groups[2].Value.Replace("\\\"", "\"").Replace("\\\\", "\\");
+            string key = mt.Groups[1].Value, val = Escaped().Replace(mt.Groups[2].Value, "$1");
             switch (key)
             {
                 case "name":
-                    cur = new Rule { Name = val };
-                    rules.Add(cur);
+                    End();
+                    cur = new Rule { Name = val.Length > 200 ? val[..200] : val };
                     break;
                 case "enabled" when cur is not null: cur.Enabled = val == "yes"; break;
+                // When it runs, as bits: 1 on new mail, 32 on new mail after the junk check; 16 by hand, 64 after sending, 128 on archiving, 256 on a timer.
+                case "type" when cur is not null:
+                    if (int.TryParse(val, out var type) && (type & 33) == 0) why ??= T("in Thunderbird it doesn't run on new mail");
+                    break;
                 case "action" when cur is not null:
                     var kind = val switch
                     {
@@ -158,42 +178,58 @@ public static partial class Filters
                         "Delete" => Act.Delete, "AddTag" => Act.Tag, "JunkScore" => Act.Spam, "Stop execution" => Act.Stop, _ => (Act?)null,
                     };
                     if (kind is { } k) cur.Actions.Add(new RuleAction { Kind = k });
-                    else cur.Actions.Add(new RuleAction { Kind = Act.Stop, Value = "unsupported" });   // placeholder, dropped below
+                    else why ??= T("action not available here: {0}", val);
                     break;
-                case "actionValue" when cur is { Actions.Count: > 0 }:
+                case "actionValue" when cur is { Actions.Count: > 0 } && why is null:
                     var last = cur.Actions[^1];
                     if (last.Kind is Act.Move or Act.Copy) last.Value = "uri:" + val;
-                    else if (last.Kind == Act.Spam && val == "0") last.Kind = Act.NotSpam;
-                    else last.Value = val;
+                    else if (last.Kind == Act.Spam && val != "100") why = T("action not available here: {0}", "JunkScore " + val);   // 0 is "not junk"
+                    // The tag action here picks one of the five standard tags.
+                    else if (last.Kind == Act.Tag) { if (Tags.Standard.FirstOrDefault(t => t.Key.Equals(val, ic)).Key is { } tag) last.Value = tag; else why = T("the tag isn't here: {0}", val); }
                     break;
                 case "condition" when cur is not null:
-                    if (val.Trim() == "ALL") break;
-                    foreach (Match c in Clause().Matches(val))
+                    hasCondition = true;
+                    if (val.Trim() == "ALL") break;   // every message: a rule with no conditions
+                    var clauses = Clause().Matches(val);
+                    // Anything the clauses leave over (nested groups, a broken line), or "all of" mixed with "any of", can't be said here.
+                    if (clauses.Count == 0 || Clause().Replace(val, "").Trim().Length > 0 || clauses.Select(c => c.Groups[1].Value.ToUpperInvariant()).Distinct().Count() > 1)
                     {
-                        cur.MatchAll = !c.Groups[1].Value.Equals("OR", StringComparison.OrdinalIgnoreCase);
+                        why ??= T("condition not available here: {0}", val);
+                        break;
+                    }
+                    cur.MatchAll = !clauses[0].Groups[1].Value.Equals("OR", ic);
+                    foreach (Match c in clauses)
+                    {
+                        // "all addresses" (it includes From) and what a filter here can't see are left out: status, date, age, priority, tag, junk, custom headers.
                         var field = c.Groups[2].Value.Trim().ToLowerInvariant() switch
                         {
                             "from" => Field.From, "to" => Field.To, "cc" => Field.Cc, "to or cc" => Field.AnyRecipient,
-                            "all addresses" => Field.AnyRecipient, "subject" => Field.Subject, "body" => Field.Body, "size" => Field.Size,
+                            "subject" => Field.Subject, "body" => Field.Body, "size" => Field.Size,
                             "has attachment status" => Field.HasAttachment, _ => (Field?)null,
                         };
                         var op = c.Groups[3].Value.Trim().ToLowerInvariant() switch
                         {
                             "contains" => Op.Contains, "doesn't contain" => Op.NotContains, "is" => Op.Is, "isn't" => Op.IsNot,
                             "begins with" => Op.StartsWith, "ends with" => Op.EndsWith, "is greater than" => Op.GreaterThan,
-                            "is less than" => Op.LessThan, "matches" => Op.Regex, _ => (Op?)null,
+                            "is less than" => Op.LessThan, _ => (Op?)null,
                         };
-                        if (field is null || op is null) continue;
                         var v = c.Groups[4].Value.Trim();
-                        if (v.Length >= 2 && v[0] == '"' && v[^1] == '"') v = v[1..^1].Replace("\\\"", "\"");
-                        cur.Conds.Add(new Cond { Field = field.Value, Op = op.Value, Value = v });
+                        if (v.Length >= 2 && v[0] == '"' && v[^1] == '"') v = Escaped().Replace(v[1..^1], "$1");
+                        // Each field takes only the tests that mean the same here: a size is over or under so many KB, attachments are there or not, text is compared as text.
+                        bool fits = field switch
+                        {
+                            null => false,
+                            Field.Size => op is Op.GreaterThan or Op.LessThan && long.TryParse(v, out _),
+                            Field.HasAttachment => op is Op.Is or Op.IsNot,
+                            _ => op is not (null or Op.GreaterThan or Op.LessThan) && v.Length > 0,
+                        };
+                        if (!fits) { why ??= T("condition not available here: {0}", c.Value.Trim()); break; }
+                        cur.Conds.Add(new Cond { Field = field!.Value, Op = op!.Value, Value = field == Field.HasAttachment ? "" : v });
                     }
-                    if (cur.Conds.Count == 0) cur.Enabled = false;   // nothing left to test: keep it, switched off, so it is visible
                     break;
             }
         }
-        foreach (var r in rules) r.Actions.RemoveAll(a => a is { Kind: Act.Stop, Value: "unsupported" });
-        rules.RemoveAll(r => r.Actions.Count == 0);
+        End();
         return rules;
     }
 }

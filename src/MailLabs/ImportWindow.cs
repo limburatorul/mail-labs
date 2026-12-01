@@ -40,7 +40,7 @@ public sealed class ImportWindow : Window
         try { found.AddRange(Import.Outlook()); } catch (System.Security.SecurityException) { }   // registry closed by policy: nothing to read
         found.AddRange(Import.EmClient());
         foreach (var f in found)
-            if (s.Accounts.Any(a => Same(a, f.Account))) f.Selected = false;
+            if (s.Accounts.Any(a => Import.Same(a, f.Account))) f.Selected = false;
 
         var root = new DockPanel();
         var head = new StackPanel();
@@ -109,9 +109,6 @@ public sealed class ImportWindow : Window
         Content = new ContentControl { Style = (Style)FindResource("Card"), Margin = new Thickness(12), Padding = new Thickness(20), Content = root };
     }
 
-    static bool Same(Account a, Account b) =>
-        a.Email.Equals(b.Email, StringComparison.OrdinalIgnoreCase) && a.InHost.Equals(b.InHost, StringComparison.OrdinalIgnoreCase) && a.Kind == b.Kind;
-
     async Task Run()
     {
         go.IsEnabled = false;
@@ -120,7 +117,7 @@ public sealed class ImportWindow : Window
         var progress = new Progress<string>(t => status.Text = t);
         foreach (var f in found)
         {
-            var existing = s.Accounts.FirstOrDefault(a => Same(a, f.Account));
+            var existing = s.Accounts.FirstOrDefault(a => Import.Same(a, f.Account));
             if (!f.Selected && existing is null) continue;
             var a = existing ?? f.Account;
             if (existing is null) { s.Accounts.Add(a); Sig.Adopt(s, a, clear: true); added.Add(a); Mailer.Restart(a); }   // its signatures go to the library
@@ -136,18 +133,18 @@ public sealed class ImportWindow : Window
         {
             if (tbFilters.IsChecked == true)
             {
-                int n = 0;
+                // Shown before any of them is added: what comes over, and what can't with the reason.
+                var rules = new List<Rule>();
+                var skipped = new List<string>();
                 foreach (var f in found.Where(f => f.FiltersFile is not null && byKey.ContainsKey(f.ServerKey)))
                 {
-                    var rules = Filters.ParseThunderbird(await File.ReadAllTextAsync(f.FiltersFile!));
-                    Import.MapFilterFolders(rules, byKey);
-                    foreach (var r in rules.Where(r => !s.Rules.Any(x => x.Name == r.Name && x.AccountId == byKey[f.ServerKey].Id)))
-                    {
-                        r.AccountId = byKey[f.ServerKey].Id;
-                        s.Rules.Add(r);
-                        n++;
-                    }
+                    var (some, not) = Import.ThunderbirdFilters(f.FiltersFile!, byKey[f.ServerKey], s, added);
+                    rules.AddRange(some);
+                    skipped.AddRange(not);
                 }
+                bool yes = rules.Count + skipped.Count > 0 && Dialogs.ShowText(this, T("Import filters"), Import.FilterReport(rules, skipped), rules.Count > 0 ? T("Import") : null);
+                if (yes) s.Rules.AddRange(rules);
+                int n = yes ? rules.Count : 0;
                 notes.Add(N(n, "{0} filter.", "{0} filters."));
             }
             if (tbContacts.IsChecked == true)

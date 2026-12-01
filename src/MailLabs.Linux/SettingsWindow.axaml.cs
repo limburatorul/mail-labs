@@ -549,6 +549,52 @@ public partial class SettingsWindow : Window
         RuleList.ItemsSource = s.Rules.ToList();
     }
 
+    /// <summary>
+    /// Filters from Thunderbird: the accounts of its profiles that are also here, each with its own filter file, then
+    /// any msgFilterRules.dat, for an account picked here (a Thunderbird filter belongs to one account).
+    /// </summary>
+    void ImportRules_Click(object? sender, RoutedEventArgs e)
+    {
+        var items = new List<Control>();
+        foreach (var f in Import.ThunderbirdFilterFiles())
+        {
+            if (s.Accounts.FirstOrDefault(a => Import.Same(a, f.Account)) is not { } here) continue;
+            var item = new MenuItem { Header = "Thunderbird: " + here.Title };
+            item.Click += async (_, _) => await ImportRules(f.FiltersFile!, here);
+            items.Add(item);
+        }
+        var pick = new MenuItem { Header = T("Thunderbird filter file (msgFilterRules.dat)…"), IsEnabled = s.Accounts.Count > 0 };
+        async Task Pick(Account target)
+        {
+            var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = T("Import filters"),
+                FileTypeFilter = [new FilePickerFileType(T("Thunderbird filters")) { Patterns = ["msgFilterRules.dat", "*.dat"] }, FilePickerFileTypes.All],
+            });
+            if (picked.FirstOrDefault()?.TryGetLocalPath() is { } file) await ImportRules(file, target);
+        }
+        if (s.Accounts.Count == 1) pick.Click += async (_, _) => await Pick(s.Accounts[0]);
+        else
+            foreach (var a in s.Accounts)
+            {
+                var item = new MenuItem { Header = a.Title };
+                item.Click += async (_, _) => await Pick(a);
+                pick.Items.Add(item);
+            }
+        items.Add(pick);
+        new MenuFlyout { ItemsSource = items, Placement = PlacementMode.TopEdgeAlignedLeft }.ShowAt(ImportRulesButton);
+    }
+
+    async Task ImportRules(string file, Account target)
+    {
+        var (rules, skipped) = Import.ThunderbirdFilters(file, target, s);
+        if (rules.Count + skipped.Count == 0) { await Dialogs.Tell(this, T("No filters to import.")); return; }
+        if (!await Dialogs.ShowText(this, T("Import filters"), Import.FilterReport(rules, skipped), rules.Count > 0 ? T("Import") : null)) return;
+        s.Rules.AddRange(rules);
+        RuleList.ItemsSource = s.Rules.ToList();
+        RuleList.SelectedItem = rules[0];
+    }
+
     void RuleUp_Click(object? sender, RoutedEventArgs e) => MoveRule(-1);
     void RuleDown_Click(object? sender, RoutedEventArgs e) => MoveRule(1);
 

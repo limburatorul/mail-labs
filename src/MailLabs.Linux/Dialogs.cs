@@ -177,14 +177,25 @@ static class Dialogs
         return result;
     }
 
-    public static async Task ShowText(Window owner, string title, string text)
+    /// <summary>A text to read. With <paramref name="yes"/> it asks: that button and Cancel stand under the text; true when it was pressed.</summary>
+    public static async Task<bool> ShowText(Window owner, string title, string text, string? yes = null)
     {
-        var w = new Window
+        var root = new DockPanel { Margin = new Thickness(12) };
+        var w = new Window { Title = title, Width = 900, Height = yes is null ? 620 : 460, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = root };
+        bool result = false;
+        if (yes is not null)
         {
-            Title = title, Width = 900, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("monospace"), FontSize = 12, Margin = new Thickness(12) },
-        };
+            var ok = Pill(yes, "primary"); ok.IsDefault = true;
+            var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+            ok.Click += (_, _) => { result = true; w.Close(); };
+            cancel.Click += (_, _) => w.Close();
+            var row = Row(cancel, ok);
+            DockPanel.SetDock(row, Dock.Bottom);
+            root.Children.Add(row);
+        }
+        root.Children.Add(new TextBox { Text = text, IsReadOnly = true, AcceptsReturn = true, FontFamily = new FontFamily("monospace"), FontSize = 12, VerticalContentAlignment = VerticalAlignment.Top });
         await w.ShowDialog(owner);
+        return result;
     }
 
     static bool ReadTime(string text, out TimeSpan t)

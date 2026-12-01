@@ -813,5 +813,20 @@
   "Message content": "Treść wiadomości",
   "Company logos for verified mail (BIMI)": "Logo firm przy zweryfikowanej poczcie (BIMI)",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Tylko dla poczty, która przeszła weryfikację nadawcy. Logo każdej firmy jest wyszukiwane w jej DNS, pobierane z jej serwera i przechowywane przez miesiąc.",
-  "This account has no SMTP server set.": "To konto nie ma ustawionego serwera SMTP."
+  "This account has no SMTP server set.": "To konto nie ma ustawionego serwera SMTP.",
+  "Import filters": "Importuj filtry",
+  "Thunderbird filter file (msgFilterRules.dat)…": "Plik filtrów Thunderbirda (msgFilterRules.dat)…",
+  "Thunderbird filters": "Filtry Thunderbirda",
+  "{0} filters to import:": "{0} filtr do zaimportowania:|{0} filtry do zaimportowania:|{0} filtrów do zaimportowania:",
+  "No filters to import.": "Brak filtrów do zaimportowania.",
+  "switched off": "wyłączony",
+  "Not imported:": "Nie zaimportowano:",
+  "it couldn't be read": "nie udało się go odczytać",
+  "in Thunderbird it doesn't run on new mail": "w Thunderbirdzie nie działa dla nowej poczty",
+  "condition not available here: {0}": "warunek niedostępny tutaj: {0}",
+  "action not available here: {0}": "akcja niedostępna tutaj: {0}",
+  "the tag isn't here: {0}": "tej etykiety tutaj nie ma: {0}",
+  "the folder isn't here: {0}": "tego folderu tutaj nie ma: {0}",
+  "a filter with this name is already here": "filtr o tej nazwie już tu jest",
+  "The file is too big to be a filter file.": "Plik jest za duży na plik filtrów."
 }

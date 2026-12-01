@@ -48,6 +48,7 @@ var (tg, tb, tokens) = Spam.ReadThunderbird(ms);
 Check(tg == 10 && tb == 4 && tokens["hello"] == (3, 0) && tokens["casino"] == (0, 4), "reads Thunderbird training.dat");
 
 // ---- filters ----
+var notRead = new List<string>();
 var rules = Filters.ParseThunderbird("""
     version="9"
     logging="no"
@@ -69,22 +70,109 @@ var rules = Filters.ParseThunderbird("""
     type="17"
     action="Delete"
     condition="AND (priority,is,Lowest)"
-    """);
-Check(rules.Count == 3, "parses three Thunderbird filters");
+    name="Half known"
+    enabled="yes"
+    type="17"
+    action="Mark read"
+    condition="AND (from,contains,boss@work.com) AND (age in days,is greater than,30)"
+    name="Forwarder"
+    enabled="yes"
+    type="17"
+    action="Mark flagged"
+    action="Forward"
+    actionValue="other@example.com"
+    condition="AND (subject,contains,urgent)"
+    name="By hand"
+    enabled="yes"
+    type="16"
+    action="Delete"
+    condition="AND (subject,contains,old)"
+    name="Own tag"
+    enabled="yes"
+    type="17"
+    action="AddTag"
+    actionValue="clients"
+    condition="AND (subject,contains,offer)"
+    name="Header"
+    enabled="yes"
+    type="17"
+    action="Mark read"
+    condition="AND (\"list-id\",contains,announce)"
+    name="Mixed"
+    enabled="yes"
+    type="17"
+    action="Mark read"
+    condition="AND (subject,contains,a) OR (subject,contains,b)"
+    name="Not junk"
+    enabled="yes"
+    type="17"
+    action="JunkScore"
+    actionValue="0"
+    condition="AND (from,ends with,@work.com)"
+    name="Big with files"
+    enabled="yes"
+    type="1"
+    action="Copy to folder"
+    actionValue="imap://me%40example.com@imap.example.com/Big"
+    action="Stop execution"
+    condition="AND (size,is greater than,2048) AND (has attachment status,is,true)"
+    name="Everything"
+    enabled="yes"
+    type="17"
+    action="Mark flagged"
+    condition="ALL"
+    name="Elsewhere"
+    enabled="yes"
+    type="17"
+    action="Move to folder"
+    actionValue="imap://other%40example.com@imap.other.com/INBOX/Seen"
+    condition="AND (subject,is,hello)"
+    """, notRead);
+Check(rules.Select(r => r.Name).SequenceEqual(["Invoices", "Newsletters", "Big with files", "Everything", "Elsewhere"]), "Thunderbird filters: the ones Mail Labs can do come over");
 Check(rules[0].Conds.Count == 2 && rules[0].Conds[1].Value == "invoice, monthly" && rules[0].MatchAll, "quoted condition value with a comma");
 Check(rules[0].Actions[0] is { Kind: Act.Move, Value: "uri:imap://me%40example.com@imap.example.com/INBOX/Invoices" } && rules[0].Actions[1].Kind == Act.MarkRead, "move + mark read actions");
 Check(!rules[1].Enabled && !rules[1].MatchAll && rules[1].Actions[0] is { Kind: Act.Tag, Value: "$label5" }, "disabled OR filter with a tag");
-Check(!rules[2].Enabled && rules[2].Conds.Count == 0, "filter on an unsupported field is kept but switched off");
+Check(rules[2].Conds is [{ Field: Field.Size, Op: Op.GreaterThan, Value: "2048" }, { Field: Field.HasAttachment, Op: Op.Is, Value: "" }] && rules[2].Actions[1].Kind == Act.Stop, "size and attachment conditions, copy then stop");
+Check(rules[3].Conds.Count == 0 && rules[3].Enabled, "a filter for every message has no conditions");
+string[] reasons = ["Only priority: condition", "Half known: condition", "Forwarder: action", "By hand: in Thunderbird", "Own tag: the tag", "Header: condition", "Mixed: condition", "Not junk: action"];
+Check(notRead.Count == reasons.Length && reasons.Zip(notRead).All(x => x.Second.StartsWith(x.First)), "Thunderbird filters: each one that can't come over whole is named with the reason, none half kept: " + string.Join(" / ", notRead));
 
-var acc = new Account { Id = "A1" };
-Import.MapFilterFolders(rules, new Dictionary<string, Account> { ["me@example.com@imap.example.com"] = acc });
+var acc = new Account { Id = "A1", Kind = "imap", User = "me@example.com", InHost = "imap.example.com" };
+Store.EnsureFolder("A1", "INBOX/Invoices", "Invoices", "");
+Import.MapFilterFolders(rules, acc, notRead, v => Mailer.ResolveFolder(v) is not null);
 Check(rules[0].Actions[0].Value == "A1|INBOX/Invoices", "filter folder URI maps to a folder here");
+Check(rules.Count == 3 && notRead[^2].StartsWith("Big with files: the folder") && notRead[^1].StartsWith("Elsewhere: the folder"), "a filter whose folder is missing, or in another account, is left out and said: " + notRead[^1]);
+
+var localRules = Filters.ParseThunderbird("name=\"Keep\"\ntype=\"17\"\naction=\"Move to folder\"\nactionValue=\"mailbox://nobody@Local%20Folders/Old%20mail/2020\"\ncondition=\"AND (subject,contains,x)\"\n");
+Import.MapFilterFolders(localRules, new Account { Id = "L1", Kind = "local" });
+Check(localRules is [{ Actions: [{ Value: "L1|Old mail/2020" }] }], "a Local Folders target (mailbox://nobody@Local%20Folders/…) maps to the local account's folder");
+
+// the same from a file, as Settings does it; then what isn't a filter file at all
+var filterFile = Path.Combine(Path.GetTempPath(), "maillabs-check-" + Guid.NewGuid().ToString("N") + ".dat");
+File.WriteAllText(filterFile, "version=\"9\"\nname=\"Invoices\"\nenabled=\"yes\"\ntype=\"17\"\naction=\"Mark read\"\ncondition=\"AND (subject,contains,invoice)\"\nname=\"Fresh\"\nenabled=\"no\"\ntype=\"17\"\naction=\"Delete\"\ncondition=\"AND (from,is,x@y.z)\"\n");
+var have = new Settings();
+have.Rules.Add(new Rule { Name = "Invoices", AccountId = "A1" });
+var (fromFile, notFromFile) = Import.ThunderbirdFilters(filterFile, acc, have);
+Check(fromFile is [{ Name: "Fresh", AccountId: "A1", Enabled: false }] && notFromFile.Count == 1 && have.Rules.Count == 1, "filters from a file are for the account picked; one already here isn't doubled; nothing is added before the list is shown");
+Check(Import.FilterReport(fromFile, notFromFile).Split('\n').Length == 5, "the list to say yes to: what comes, what doesn't");
+var junk = new byte[300_000];
+new Random(7).NextBytes(junk);
+File.WriteAllBytes(filterFile, junk);
+var (noRules, _) = Import.ThunderbirdFilters(filterFile, acc, have);
+string broken = "name=\"A\"\naction=\"Move to folder\"\ncondition=\"AND (subject,contains\nname=\"B\"\ntype=\"17\"\ncondition=\"AND (subject,contains,x)\"\nname=\"C\"\ntype=\"17\"\naction=\"Mark read\"\ncondition=\"" + string.Concat(Enumerable.Repeat("AND (", 2000)) + "\"\nname=\"D\naction=\"Delete\"\nname=\"E\"\ntype=\"17\"\naction=\"Mark read\"\ncondition=\"AND ((subject,contains,x) OR (from,contains,y))\"\naction=\"Delete\"";
+var brokenNot = new List<string>();
+Check(noRules.Count == 0 && Filters.ParseThunderbird(broken, brokenNot).Count == 0 && brokenNot.Count == 4 && Filters.ParseThunderbird("").Count == 0, "a file that isn't a filter file, or a damaged one, gives no rules and doesn't throw");
+File.WriteAllBytes(filterFile, new byte[(1 << 20) + 1]);
+var (_, tooBig) = Import.ThunderbirdFilters(filterFile, acc, have);
+File.Delete(filterFile);
+var (_, gone) = Import.ThunderbirdFilters(filterFile, acc, have);
+Check(tooBig.Count == 1 && gone.Count == 1, "a file over 1 MB isn't read; a file that is gone is said, not thrown");
 
 var invoice = Mail("Billing <billing@shop.com>", "Your invoice, monthly", "Total: 10 EUR");
 Check(Filters.Matches(rules[0], invoice, 1000), "rule matches its message");
 Check(!Filters.Matches(rules[0], Mail("billing@shop.com", "Hello", "x"), 1000), "AND needs every condition");
 var plan = Filters.Plan(rules, "A1", invoice, 1000);
-Check(plan.Count == 2 && plan[0].Kind == Act.Move, "plan collects the actions of matching enabled rules");
+Check(plan is [{ Kind: Act.Move }, { Kind: Act.MarkRead }, { Kind: Act.Flag }], "plan collects the actions of matching enabled rules");
 Check(!Filters.Matches(new Cond { Field = Field.Subject, Op = Op.Regex, Value = "(" }, invoice, 0), "a broken regex matches nothing instead of throwing");
 
 // ---- Thunderbird prefs ----

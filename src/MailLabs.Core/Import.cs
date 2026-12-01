@@ -151,19 +151,76 @@ public static partial class Import
         return list;
     }
 
-    /// <summary>Maps the filter's "uri:imap://user%40host@host/INBOX/Sub" targets to "accountId|path" here.</summary>
-    public static void MapFilterFolders(List<Rule> rules, IReadOnlyDictionary<string, Account> byServerKey)
+    /// <summary>The same account, in another mail app and here.</summary>
+    public static bool Same(Account a, Account b) =>
+        a.Email.Equals(b.Email, StringComparison.OrdinalIgnoreCase) && a.InHost.Equals(b.InHost, StringComparison.OrdinalIgnoreCase) && a.Kind == b.Kind;
+
+    /// <summary>The Thunderbird accounts on this computer that have a filter file, over every profile.</summary>
+    public static List<Found> ThunderbirdFilterFiles() => [.. ThunderbirdProfiles().SelectMany(p => Thunderbird(p)).Where(f => f.FiltersFile is not null)];
+
+    /// <summary>
+    /// The filters' "uri:imap://user%40host@host/INBOX/Sub" targets become "accountId|path" in the account the filters are
+    /// for (a filter here moves only inside its own account). A filter whose folder is somewhere else, or isn't
+    /// there by <paramref name="exists"/>, goes to <paramref name="skipped"/>.
+    /// </summary>
+    public static void MapFilterFolders(List<Rule> rules, Account target, List<string>? skipped = null, Func<string, bool>? exists = null)
     {
-        foreach (var act in rules.SelectMany(r => r.Actions).Where(a => a.Value.StartsWith("uri:", StringComparison.Ordinal)))
+        var own = (target.Kind == "local" ? "nobody@Local Folders" : $"{target.User}@{target.InHost}").ToLowerInvariant();   // as Found.ServerKey
+        rules.RemoveAll(r =>
         {
-            if (!Uri.TryCreate(act.Value[4..], UriKind.Absolute, out var u)) { act.Value = ""; continue; }
-            var key = (Uri.UnescapeDataString(u.UserInfo) + "@" + Uri.UnescapeDataString(u.Host)).ToLowerInvariant();
-            if (u.Scheme == "mailbox") key = (Uri.UnescapeDataString(u.UserInfo) + "@" + Uri.UnescapeDataString(u.Authority[(u.Authority.IndexOf('@') + 1)..])).ToLowerInvariant();
-            var path = Uri.UnescapeDataString(u.AbsolutePath.TrimStart('/'));
-            act.Value = byServerKey.TryGetValue(key, out var a) ? a.Id + "|" + path : "";
+            foreach (var act in r.Actions.Where(a => a.Value.StartsWith("uri:", StringComparison.Ordinal)))
+            {
+                var uri = act.Value[4..];
+                act.Value = "";
+                // scheme://user@host/path, split by hand: System.Uri doesn't take "Local%20Folders" for a host.
+                int start = uri.IndexOf("://", StringComparison.Ordinal) + 3, slash = start < 3 ? -1 : uri.IndexOf('/', start);
+                if (slash > 0)
+                {
+                    var value = target.Id + "|" + Uri.UnescapeDataString(uri[(slash + 1)..]);
+                    if (Uri.UnescapeDataString(uri[start..slash]).ToLowerInvariant() == own && (exists is null || exists(value))) act.Value = value;
+                }
+                if (act.Value.Length > 0) continue;
+                skipped?.Add($"{r.Name}: " + T("the folder isn't here: {0}", Uri.UnescapeDataString(uri)));
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /// <summary>
+    /// A msgFilterRules.dat read for an account here: the filters that can come over as they are, and "name: why" for
+    /// each that can't. Nothing is added to the settings: the list is shown first (<see cref="FilterReport"/>).
+    /// <paramref name="fresh"/>: accounts added a moment ago, whose folders haven't arrived yet and are taken on trust.
+    /// </summary>
+    public static (List<Rule> Rules, List<string> Skipped) ThunderbirdFilters(string file, Account target, Settings s, IReadOnlyCollection<Account>? fresh = null)
+    {
+        string text;
+        try
+        {
+            if (new FileInfo(file).Length > 1 << 20) return ([], [T("The file is too big to be a filter file.")]);
+            text = File.ReadAllText(file);
         }
-        foreach (var r in rules) r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy && a.Value.Length == 0);
-        rules.RemoveAll(r => r.Actions.Count == 0);
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ([], [e.Message]); }
+        var skipped = new List<string>();
+        var rules = Filters.ParseThunderbird(text, skipped);
+        MapFilterFolders(rules, target, skipped, fresh?.Contains(target) == true ? null : v => Mailer.ResolveFolder(v) is not null);
+        rules.RemoveAll(r =>
+        {
+            if (!s.Rules.Any(x => x.Name == r.Name && x.AccountId == target.Id)) return false;
+            skipped.Add($"{r.Name}: " + T("a filter with this name is already here"));
+            return true;
+        });
+        foreach (var r in rules) r.AccountId = target.Id;
+        return (rules, skipped);
+    }
+
+    /// <summary>What an import of filters would do, to read before saying yes.</summary>
+    public static string FilterReport(IReadOnlyList<Rule> rules, IReadOnlyList<string> skipped)
+    {
+        var lines = new List<string> { rules.Count == 0 ? T("No filters to import.") : N(rules.Count, "{0} filter to import:", "{0} filters to import:") };
+        lines.AddRange(rules.Select(r => "    " + r.Name + (r.Enabled ? "" : "  (" + T("switched off") + ")")));
+        if (skipped.Count > 0) lines.AddRange(["", T("Not imported:"), .. skipped.Select(x => "    " + x)]);
+        return string.Join(Environment.NewLine, lines);
     }
 
     /// <summary>Copies a SQLite file Thunderbird may hold open, then reads the copy.</summary>

@@ -311,6 +311,48 @@ public partial class SettingsWindow : Window
         RuleList.Items.Refresh();
     }
 
+    /// <summary>
+    /// Filters from Thunderbird: the accounts of its profiles that are also here, each with its own filter file, then
+    /// any msgFilterRules.dat, for an account picked here (a Thunderbird filter belongs to one account).
+    /// </summary>
+    void ImportRules_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        foreach (var f in Import.ThunderbirdFilterFiles())
+        {
+            if (s.Accounts.FirstOrDefault(a => Import.Same(a, f.Account)) is not { } here) continue;
+            var item = new MenuItem { Header = "Thunderbird: " + here.Title };
+            item.Click += (_, _) => ImportRules(f.FiltersFile!, here);
+            menu.Items.Add(item);
+        }
+        var pick = new MenuItem { Header = T("Thunderbird filter file (msgFilterRules.dat)…"), IsEnabled = s.Accounts.Count > 0 };
+        void Pick(Account target)
+        {
+            var d = new Microsoft.Win32.OpenFileDialog { Filter = T("Thunderbird filters") + "|msgFilterRules.dat;*.dat|" + T("All files") + "|*.*" };
+            if (d.ShowDialog(this) == true) ImportRules(d.FileName, target);
+        }
+        if (s.Accounts.Count == 1) pick.Click += (_, _) => Pick(s.Accounts[0]);
+        else
+            foreach (var a in s.Accounts)
+            {
+                var item = new MenuItem { Header = a.Title };
+                item.Click += (_, _) => Pick(a);
+                pick.Items.Add(item);
+            }
+        menu.Items.Add(pick);
+        menu.IsOpen = true;
+    }
+
+    void ImportRules(string file, Account target)
+    {
+        var (rules, skipped) = Import.ThunderbirdFilters(file, target, s);
+        if (rules.Count + skipped.Count == 0) { Dialogs.Tell(this, T("No filters to import.")); return; }
+        if (!Dialogs.ShowText(this, T("Import filters"), Import.FilterReport(rules, skipped), rules.Count > 0 ? T("Import") : null)) return;
+        s.Rules.AddRange(rules);
+        RuleList.Items.Refresh();
+        RuleList.SelectedItem = rules[0];
+    }
+
     void RuleUp_Click(object sender, RoutedEventArgs e) => MoveRule(-1);
     void RuleDown_Click(object sender, RoutedEventArgs e) => MoveRule(1);
 

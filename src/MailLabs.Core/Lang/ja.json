@@ -813,5 +813,20 @@
   "Message content": "メッセージの内容",
   "Company logos for verified mail (BIMI)": "検証済みメールに企業ロゴを表示 (BIMI)",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "差出人の確認に合格したメールのみ。各企業のロゴは DNS で調べてその企業のサーバーからダウンロードし、1 か月間保存します。",
-  "This account has no SMTP server set.": "このアカウントには SMTP サーバーが設定されていません。"
+  "This account has no SMTP server set.": "このアカウントには SMTP サーバーが設定されていません。",
+  "Import filters": "フィルターのインポート",
+  "Thunderbird filter file (msgFilterRules.dat)…": "Thunderbird のフィルター ファイル (msgFilterRules.dat)…",
+  "Thunderbird filters": "Thunderbird のフィルター",
+  "{0} filters to import:": "インポートするフィルター {0} 個:",
+  "No filters to import.": "インポートするフィルターはありません。",
+  "switched off": "オフ",
+  "Not imported:": "インポートされないもの:",
+  "it couldn't be read": "読み取れませんでした",
+  "in Thunderbird it doesn't run on new mail": "Thunderbird では新着メールに対して実行されません",
+  "condition not available here: {0}": "ここでは使用できない条件: {0}",
+  "action not available here: {0}": "ここでは使用できない操作: {0}",
+  "the tag isn't here: {0}": "このタグはここにありません: {0}",
+  "the folder isn't here: {0}": "このフォルダーはここにありません: {0}",
+  "a filter with this name is already here": "同じ名前のフィルターが既にあります",
+  "The file is too big to be a filter file.": "ファイルが大きすぎるため、フィルター ファイルではありません。"
 }

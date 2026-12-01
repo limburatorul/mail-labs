@@ -813,5 +813,20 @@
   "Message content": "邮件内容",
   "Company logos for verified mail (BIMI)": "为已验证的邮件显示公司徽标 (BIMI)",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "仅适用于通过发件人检查的邮件。每家公司的徽标会在其 DNS 中查找，从其服务器下载，然后保留一个月。",
-  "This account has no SMTP server set.": "此帐户未设置 SMTP 服务器。"
+  "This account has no SMTP server set.": "此帐户未设置 SMTP 服务器。",
+  "Import filters": "导入过滤器",
+  "Thunderbird filter file (msgFilterRules.dat)…": "Thunderbird 过滤器文件 (msgFilterRules.dat)…",
+  "Thunderbird filters": "Thunderbird 过滤器",
+  "{0} filters to import:": "要导入 {0} 个过滤器：",
+  "No filters to import.": "没有可导入的过滤器。",
+  "switched off": "已关闭",
+  "Not imported:": "未导入：",
+  "it couldn't be read": "无法读取",
+  "in Thunderbird it doesn't run on new mail": "在 Thunderbird 中它不对新邮件运行",
+  "condition not available here: {0}": "此处不支持该条件：{0}",
+  "action not available here: {0}": "此处不支持该操作：{0}",
+  "the tag isn't here: {0}": "此处没有该标签：{0}",
+  "the folder isn't here: {0}": "此处没有该文件夹：{0}",
+  "a filter with this name is already here": "已有同名的过滤器",
+  "The file is too big to be a filter file.": "文件太大，不是过滤器文件。"
 }

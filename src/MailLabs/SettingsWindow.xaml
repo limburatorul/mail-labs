@@ -555,6 +555,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <DockPanel>
+                        <Button DockPanel.Dock="Bottom" Content="{local:T 'Import…'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="{local:T 'Import filters'}" AutomationProperties.Name="{local:T 'Import filters'}" Click="ImportRules_Click" />
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                             <Button Content="{local:T 'New filter'}" Style="{StaticResource PrimaryPill}" Click="AddRule_Click" />
                             <Button Content="&#xE74A;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Move up (filters run in order)'}" Click="RuleUp_Click" />

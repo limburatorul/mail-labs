@@ -813,5 +813,20 @@
   "Message content": "İleti içeriği",
   "Company logos for verified mail (BIMI)": "Doğrulanmış postalarda şirket logoları (BIMI)",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Yalnızca gönderen denetiminden geçen postalar için. Her şirketin logosu DNS kaydında aranır, kendi sunucusundan indirilir ve bir ay saklanır.",
-  "This account has no SMTP server set.": "Bu hesap için SMTP sunucusu ayarlanmamış."
+  "This account has no SMTP server set.": "Bu hesap için SMTP sunucusu ayarlanmamış.",
+  "Import filters": "Filtreleri içeri aktar",
+  "Thunderbird filter file (msgFilterRules.dat)…": "Thunderbird filtre dosyası (msgFilterRules.dat)…",
+  "Thunderbird filters": "Thunderbird filtreleri",
+  "{0} filters to import:": "İçeri aktarılacak {0} filtre:",
+  "No filters to import.": "İçeri aktarılacak filtre yok.",
+  "switched off": "kapalı",
+  "Not imported:": "İçeri aktarılmayanlar:",
+  "it couldn't be read": "okunamadı",
+  "in Thunderbird it doesn't run on new mail": "Thunderbird'de yeni postada çalışmıyor",
+  "condition not available here: {0}": "koşul burada kullanılamıyor: {0}",
+  "action not available here: {0}": "eylem burada kullanılamıyor: {0}",
+  "the tag isn't here: {0}": "etiket burada yok: {0}",
+  "the folder isn't here: {0}": "klasör burada yok: {0}",
+  "a filter with this name is already here": "bu adda bir filtre zaten var",
+  "The file is too big to be a filter file.": "Dosya, filtre dosyası olamayacak kadar büyük."
 }

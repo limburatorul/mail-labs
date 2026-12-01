@@ -181,6 +181,7 @@
         <Panel>
         <Grid x:Name="FiltersPane" ColumnDefinitions="250,20,*">
           <DockPanel>
+            <Button x:Name="ImportRulesButton" DockPanel.Dock="Bottom" Classes="pill" Content="{local:T 'Import…'}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip.Tip="{local:T 'Import filters'}" AutomationProperties.Name="{local:T 'Import filters'}" Click="ImportRules_Click" />
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
               <Button Classes="pill primary" Content="{local:T 'New filter'}" Click="AddRule_Click" />
               <Button Classes="icon" Margin="8,0,0,0" Content="{x:Static local:Icons.ChevronUp}" ToolTip.Tip="{local:T 'Move up (filters run in order)'}" Click="RuleUp_Click" />

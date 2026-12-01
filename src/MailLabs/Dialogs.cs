@@ -177,16 +177,26 @@ public static class Dialogs
         return w.ShowDialog() == true ? box is PasswordBox pb ? pb.Password : ((TextBox)box).Text.Trim() : null;
     }
 
-    public static void ShowText(Window owner, string title, string text)
+    /// <summary>A text to read. With <paramref name="yes"/> it asks: that button and Cancel stand under the text; true when it was pressed.</summary>
+    public static bool ShowText(Window owner, string title, string text, string? yes = null)
     {
         var box = new TextBox
         {
             Text = text, IsReadOnly = true, FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Height = 560,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Height = yes is null ? 560 : 360,
         };
-        var w = Frame(owner, title, 900, box);
+        var panel = new StackPanel();
+        panel.Children.Add(box);
+        var w = Frame(owner, title, 900, panel);
+        if (yes is not null)
+        {
+            var ok = Pill(yes, true); ok.IsDefault = true;
+            var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+            panel.Children.Add(Buttons(cancel, ok));
+            ok.Click += (_, _) => w.DialogResult = true;
+        }
         w.ResizeMode = ResizeMode.CanResize;
-        w.ShowDialog();
+        return w.ShowDialog() == true;
     }
 
     /// <summary>A private note on a message. Null when cancelled; "" when Delete note was pressed or the text emptied.</summary>
