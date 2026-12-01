@@ -610,10 +610,30 @@
         </DockPanel>
 
         <!-- ============ Appearance ============ -->
-        <StackPanel x:Name="PageLook" Margin="4,8,0,0" IsVisible="False">
+        <ScrollViewer x:Name="PageLook" IsVisible="False">
+        <StackPanel Margin="4,8,0,12">
           <TextBlock Text="{local:T 'Theme'}" Classes="title" Margin="0,0,0,10" />
           <WrapPanel x:Name="ThemePicker" />
+          <TextBlock Text="{local:T 'Message list'}" Classes="title" Margin="0,10,0,10" />
+          <ComboBox x:Name="DensityBox" Width="240" HorizontalAlignment="Left" SelectionChanged="ListLook_Changed" AutomationProperties.Name="{local:T 'Message list'}" />
+          <CheckBox x:Name="AvatarsBox" Content="{local:T 'Show sender pictures (initials)'}" Margin="0,12,0,0" IsCheckedChanged="ListLook_Changed" />
+          <TextBlock Text="{local:T 'Text size'}" Classes="title" Margin="0,20,0,4" />
+          <WrapPanel>
+            <StackPanel Margin="0,0,24,0">
+              <TextBlock Text="{local:T 'Folders and accounts'}" Classes="label" />
+              <ComboBox x:Name="FolderZoomBox" Width="140" SelectionChanged="ListLook_Changed" AutomationProperties.Name="{local:T 'Folders and accounts'}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,24,0">
+              <TextBlock Text="{local:T 'Message list'}" Classes="label" />
+              <ComboBox x:Name="ListZoomBox" Width="140" SelectionChanged="ListLook_Changed" AutomationProperties.Name="{local:T 'Message list'}" />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="{local:T 'Message content'}" Classes="label" />
+              <ComboBox x:Name="ReaderZoomBox" Width="140" SelectionChanged="ListLook_Changed" AutomationProperties.Name="{local:T 'Message content'}" />
+            </StackPanel>
+          </WrapPanel>
         </StackPanel>
+        </ScrollViewer>
       </Panel>
     </DockPanel>
   </Border>

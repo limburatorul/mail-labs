@@ -75,6 +75,15 @@ public sealed partial class Settings
     public Dictionary<string, Store.Sort> Sorts { get; set; } = [];
     /// <summary>When the reader marks an opened message read (Outlook's reading-pane option).</summary>
     public MarkReadWhen MarkRead { get; set; }
+    /// <summary>How much of each message the list shows (Thunderbird's density): sender and subject, plus a preview line, or two.</summary>
+    public Density ListDensity { get; set; } = Density.Normal;
+    /// <summary>A coloured circle with the sender's initials beside each row, as Outlook shows.</summary>
+    public bool ShowAvatars { get; set; }
+    /// <summary>Text size, in percent, of the folders and accounts, the message list and the message itself.</summary>
+    public int FolderZoom { get; set; } = 100;
+    public int ListZoom { get; set; } = 100;
+    public int ReaderZoom { get; set; } = 100;
+    public static readonly int[] Zooms = [90, 100, 110, 125, 150];
 
     /// <summary>
     /// %APPDATA%\ProtagonistLabs\Mail Labs on Windows, next to the other Protagonist Labs apps; ~/.local/share/mail-labs on Linux.
@@ -104,6 +113,8 @@ public sealed partial class Settings
         Family.WriteInfo(this);   // the names the sister apps offer in their pickers (Family.cs)
     }
 }
+
+public enum Density { Compact, Normal, Spacious }
 
 [Flags]
 public enum MF { None = 0, Seen = 1, Flagged = 2, Answered = 4, Deleted = 8, Draft = 16, Forwarded = 32 }
@@ -154,6 +165,8 @@ public sealed partial class Msg : Notify
     public void Refresh() => RaiseAll();
     public bool Answered => flags.HasFlag(MF.Answered);
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
+    public string Initials => Html.Initials(Sender);
+    public string AvatarColor => Html.AvatarColor(FromAddr);
     public string ShownSubject => Subject.Length > 0 ? Subject : T("(no subject)");
     public string[] TagList => tags.Length == 0 ? [] : tags.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

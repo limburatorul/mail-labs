@@ -794,5 +794,13 @@
   "This evening": "Heute Abend",
   "Tomorrow morning": "Morgen früh",
   "Pick a date and time…": "Datum und Uhrzeit wählen…",
-  "Remove reminder": "Erinnerung entfernen"
+  "Remove reminder": "Erinnerung entfernen",
+  "Message list": "Nachrichtenliste",
+  "Compact: sender and subject": "Kompakt: Absender und Betreff",
+  "Normal: with a preview line": "Normal: mit einer Vorschauzeile",
+  "Spacious: two preview lines": "Großzügig: zwei Vorschauzeilen",
+  "Show sender pictures (initials)": "Absenderbilder anzeigen (Initialen)",
+  "Text size": "Textgröße",
+  "Folders and accounts": "Ordner und Konten",
+  "Message content": "Nachrichteninhalt"
 }

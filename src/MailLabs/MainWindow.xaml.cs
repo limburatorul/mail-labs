@@ -47,6 +47,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         SideCol.Width = new GridLength(s.SidebarWidth);
         ListCol.Width = new GridLength(s.ListWidth);
+        ApplyListLook();
+        ((FrameworkElement)MailView.Parent).SizeChanged += MailView_SizeChanged;
         Store.Changed += id => Dispatcher.BeginInvoke(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
         reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
@@ -1191,6 +1193,38 @@ public partial class MainWindow : Window
             default: return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>Density and avatars (Settings, Appearance): the list's own copies of the resources its rows read.</summary>
+    public void ApplyListLook()
+    {
+        var r = Messages.Resources;
+        r["RowPadding"] = s.ListDensity switch { Density.Compact => new Thickness(12, 5, 12, 5), Density.Spacious => new Thickness(12, 13, 12, 13), _ => new Thickness(12, 9, 12, 9) };
+        r["PreviewVis"] = s.ListDensity == Density.Compact ? Visibility.Collapsed : Visibility.Visible;
+        r["PreviewWrap"] = s.ListDensity == Density.Spacious ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        r["AvatarVis"] = s.ShowAvatars ? Visibility.Visible : Visibility.Collapsed;
+        static ScaleTransform Scale(int percent) { var t = new ScaleTransform(percent / 100.0, percent / 100.0); t.Freeze(); return t; }
+        Resources["FolderScale"] = Scale(s.FolderZoom);
+        r["ListScale"] = Scale(s.ListZoom);
+        if (Html.Zoom != s.ReaderZoom)
+        {
+            Html.Zoom = s.ReaderZoom;
+            if (IsLoaded && current is not null && currentMime is not null) Render(current, currentMime);
+        }
+    }
+
+    // A narrow window takes the room from the list, then the sidebar, so the reader keeps its 360 px instead of running past
+    // the window's edge. The widths the user chose (Settings) come back when the window grows again.
+    // The room comes from the parent: a grid whose columns want more than it has reports the size it wanted, not the one shown.
+    void MailView_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var room = ((FrameworkElement)MailView.Parent).ActualWidth - 68 - MailView.Margin.Right;
+        double over = s.SidebarWidth + s.ListWidth + 24 + 360 - room;
+        double list = Math.Max(ListCol.MinWidth, s.ListWidth - Math.Max(0, over));
+        over -= s.ListWidth - list;
+        double side = Math.Max(SideCol.MinWidth, s.SidebarWidth - Math.Max(0, over));
+        ListCol.Width = new GridLength(list);
+        SideCol.Width = new GridLength(side);
     }
 
     void Splitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)

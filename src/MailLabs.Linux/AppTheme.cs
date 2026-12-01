@@ -80,7 +80,7 @@ static class AppTheme
         string Black(double opacity) => $"#{(int)Math.Round(Math.Min(opacity * strength, 0.6) * 255):X2}000000";
         string ring = t.Dark ? "#59000000" : "#0F000000";
         string Shadow(double blur, double depth, double opacity) => $"0 {depth} {blur} 0 {Black(opacity)}";
-        r["Elevation1"] = BoxShadows.Parse($"0 0 0 1 {ring}, {Shadow(3, 1, 0.10)}, {Shadow(30, 8, 0.10)}");
+        r["Elevation1"] = BoxShadows.Parse($"0 0 0 1 {ring}, {Shadow(3, 1, 0.12)}, {Shadow(16, 5, 0.17)}");
         r["Elevation2"] = BoxShadows.Parse($"0 0 0 1 {ring}, {Shadow(5, 1, 0.10)}, {Shadow(36, 12, 0.12)}");
         r["Elevation3"] = BoxShadows.Parse($"0 0 0 1 {ring}, {Shadow(8, 2, 0.12)}, {Shadow(56, 20, 0.16)}");
         r["Lift"] = BoxShadows.Parse($"0 0 0 1 {ring}, {Shadow(3, 1, 0.10)}, {Shadow(8, 2, 0.10)}");   // the raised segment

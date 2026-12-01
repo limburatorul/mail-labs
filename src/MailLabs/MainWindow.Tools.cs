@@ -254,6 +254,21 @@ public partial class MainWindow
 
     // ---------- the contact card (reader) and the Senders pane: one template, these handlers ----------
 
+    /// <summary>
+    /// The subject needs room to read: beside the toolbar while at least 320 px are left for it, else the toolbar takes
+    /// its own row above (right-aligned) and the subject the whole width. Switched only across the threshold.
+    /// </summary>
+    void ReaderHead_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        ReaderTools.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        bool narrow = e.NewSize.Width - ReaderTools.DesiredSize.Width < 320;
+        var dock = narrow ? Dock.Top : Dock.Right;
+        if (DockPanel.GetDock(ReaderTools) == dock) return;
+        DockPanel.SetDock(ReaderTools, dock);
+        ReaderTools.Margin = narrow ? new Thickness(0, 0, 0, 8) : new Thickness(0);
+    }
+
     async void Sender_Click(object sender, RoutedEventArgs e)
     {
         if (current is not { OutboxId: 0 } m) return;

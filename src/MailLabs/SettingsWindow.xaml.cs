@@ -77,6 +77,14 @@ public partial class SettingsWindow : Window
         UndoSeconds.SelectedValue = s.UndoSeconds;
         MarkReadBox.ItemsSource = new[] { new Choice(T("When opened"), MarkReadWhen.Opened), new Choice(T("After 3 seconds"), MarkReadWhen.AfterDelay), new Choice(T("Never (mark by hand)"), MarkReadWhen.Never) };
         MarkReadBox.SelectedValue = s.MarkRead;
+        DensityBox.ItemsSource = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
+        DensityBox.SelectedValue = s.ListDensity;
+        AvatarsBox.IsChecked = s.ShowAvatars;
+        foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
+        {
+            box.ItemsSource = Settings.Zooms.Select(z => new Choice(z.ToString(System.Globalization.CultureInfo.CurrentCulture) + " %", z)).ToList();
+            box.SelectedValue = value;
+        }
         if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
         QuickTextList.ItemsSource = s.Templates;
         if (tab == "Signatures") AccountTabs.SelectedItem = SignaturesTab;   // under Accounts, the tab that is open
@@ -410,6 +418,19 @@ public partial class SettingsWindow : Window
             };
             ThemePicker.Children.Add(b);
         }
+    }
+
+    // Seen at once in the list behind, like the theme.
+    void ListLook_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || DensityBox.SelectedValue is not Density d) return;
+        s.ListDensity = d;
+        s.ShowAvatars = AvatarsBox.IsChecked == true;
+        if (FolderZoomBox.SelectedValue is int f) s.FolderZoom = f;
+        if (ListZoomBox.SelectedValue is int l) s.ListZoom = l;
+        if (ReaderZoomBox.SelectedValue is int r) s.ReaderZoom = r;
+        s.Save();
+        (Application.Current.MainWindow as MainWindow)?.ApplyListLook();
     }
 
     async void CheckUpdates_Click(object sender, RoutedEventArgs e)

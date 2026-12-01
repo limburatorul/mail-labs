@@ -91,7 +91,9 @@ public static class Theme
                 BlurRadius = blur, ShadowDepth = depth, Direction = 270, Color = Colors.Black, Opacity = Math.Min(opacity * strength, 0.6),
                 RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance,
             });
-        Shadow("Ambient1", 30, 8, 0.10); Shadow("Contact1", 3, 1, 0.10);
+        // Cards: a short, denser shadow (blur 16, 5 down): it reads as lift and stays within the 12 px between cards, so two
+        // cards' shadows barely meet and the gap doesn't darken; the views keep 18 px below for it (MainWindow.xaml).
+        Shadow("Ambient1", 16, 5, 0.17); Shadow("Contact1", 3, 1, 0.12);
         Shadow("Ambient2", 36, 12, 0.12); Shadow("Contact2", 5, 1, 0.10);
         Shadow("Ambient3", 56, 20, 0.16); Shadow("Contact3", 8, 2, 0.12);
         Shadow("AmbientLift", 8, 2, 0.10);   // the raised segment of a segmented control, with Contact1

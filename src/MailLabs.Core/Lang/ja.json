@@ -794,5 +794,13 @@
   "This evening": "今晩",
   "Tomorrow morning": "明日の朝",
   "Pick a date and time…": "日時を選択…",
-  "Remove reminder": "リマインダーを削除"
+  "Remove reminder": "リマインダーを削除",
+  "Message list": "メッセージ一覧",
+  "Compact: sender and subject": "コンパクト: 差出人と件名",
+  "Normal: with a preview line": "標準: プレビュー 1 行",
+  "Spacious: two preview lines": "ゆったり: プレビュー 2 行",
+  "Show sender pictures (initials)": "差出人の画像を表示 (イニシャル)",
+  "Text size": "文字のサイズ",
+  "Folders and accounts": "フォルダーとアカウント",
+  "Message content": "メッセージの内容"
 }

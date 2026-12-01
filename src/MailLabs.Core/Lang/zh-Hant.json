@@ -794,5 +794,13 @@
   "This evening": "今晚",
   "Tomorrow morning": "明天早上",
   "Pick a date and time…": "選擇日期和時間…",
-  "Remove reminder": "移除提醒"
+  "Remove reminder": "移除提醒",
+  "Message list": "郵件清單",
+  "Compact: sender and subject": "緊湊: 寄件者和主旨",
+  "Normal: with a preview line": "標準: 附一行預覽",
+  "Spacious: two preview lines": "寬鬆: 兩行預覽",
+  "Show sender pictures (initials)": "顯示寄件者圖片 (姓名縮寫)",
+  "Text size": "文字大小",
+  "Folders and accounts": "資料夾和帳戶",
+  "Message content": "郵件內容"
 }

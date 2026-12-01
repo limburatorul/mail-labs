@@ -114,6 +114,17 @@ public partial class SettingsWindow : Window
         var markRead = new[] { new Choice(T("When opened"), MarkReadWhen.Opened), new Choice(T("After 3 seconds"), MarkReadWhen.AfterDelay), new Choice(T("Never (mark by hand)"), MarkReadWhen.Never) };
         MarkReadBox.ItemsSource = markRead;
         MarkReadBox.SelectedItem = markRead.First(c => (MarkReadWhen)c.Value == s.MarkRead);
+        var density = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
+        DensityBox.ItemsSource = density;
+        DensityBox.SelectedItem = density.First(c => (Density)c.Value == s.ListDensity);
+        AvatarsBox.IsChecked = s.ShowAvatars;
+        foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
+        {
+            var zooms = Settings.Zooms.Select(z => new Choice(z.ToString(System.Globalization.CultureInfo.CurrentCulture) + " %", z)).ToList();
+            box.ItemsSource = zooms;
+            box.SelectedItem = zooms.FirstOrDefault(c => (int)c.Value == value) ?? zooms[1];
+        }
+        lookReady = true;
         SyncMinutes.Text = s.SyncMinutes.ToString();
         DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions are announced from github.com/limburatorul/mail-labs.", Updater.Current);
@@ -1342,6 +1353,21 @@ public partial class SettingsWindow : Window
     }
 
     // ---------- appearance ----------
+
+    bool lookReady;
+
+    // Seen at once in the list behind, like the theme.
+    void ListLook_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (!lookReady || DensityBox.SelectedItem is not Choice { Value: Density d }) return;
+        s.ListDensity = d;
+        s.ShowAvatars = AvatarsBox.IsChecked == true;
+        if (FolderZoomBox.SelectedItem is Choice { Value: int f }) s.FolderZoom = f;
+        if (ListZoomBox.SelectedItem is Choice { Value: int l }) s.ListZoom = l;
+        if (ReaderZoomBox.SelectedItem is Choice { Value: int r }) s.ReaderZoom = r;
+        s.Save();
+        (Owner as MainWindow)?.ApplyListLook();
+    }
 
     void BuildThemePicker()
     {

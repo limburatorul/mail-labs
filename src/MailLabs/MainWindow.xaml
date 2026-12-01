@@ -89,10 +89,20 @@
             </Setter>
         </Style>
 
+        <!-- The message list's density (ApplyListLook sets the list's own copies); the other lists keep these. -->
+        <Thickness x:Key="RowPadding">12,9</Thickness>
+        <Visibility x:Key="PreviewVis">Visible</Visibility>
+        <TextWrapping x:Key="PreviewWrap">NoWrap</TextWrapping>
+        <Visibility x:Key="AvatarVis">Collapsed</Visibility>
+        <ScaleTransform x:Key="FolderScale" ScaleX="1" ScaleY="1" />
+        <ScaleTransform x:Key="ListScale" ScaleX="1" ScaleY="1" />
         <Style x:Key="MsgItem" TargetType="ListBoxItem">
-            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Padding" Value="{DynamicResource RowPadding}" />
             <Setter Property="Margin" Value="0,1" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <!-- The virtualizing panel remembers rows' old widths: after the list narrows (a smaller window) rows would run
+                 under its edge without this. -->
+            <Setter Property="MaxWidth" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
             <Setter Property="Foreground" Value="{DynamicResource Text0}" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
@@ -344,7 +354,7 @@
         </DockPanel>
 
         <!-- ================= Mail ================= -->
-        <Grid x:Name="MailView" Grid.Column="1" Margin="0,12,12,12">
+        <Grid x:Name="MailView" Grid.Column="1" Margin="0,12,12,18">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SideCol" Width="250" MinWidth="190" />
                 <ColumnDefinition Width="12" />
@@ -389,7 +399,7 @@
                         </TreeView.ContextMenu>
                         <TreeView.ItemTemplate>
                             <HierarchicalDataTemplate DataType="{x:Type core:FolderNode}" ItemsSource="{Binding Children}">
-                                <Grid Margin="0,1">
+                                <Grid Margin="0,1" LayoutTransform="{DynamicResource FolderScale}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="24" />
                                         <ColumnDefinition Width="*" />
@@ -533,6 +543,11 @@
                             </ListBox.ContextMenu>
                             <ListBox.ItemTemplate>
                                 <DataTemplate DataType="{x:Type core:Msg}">
+                                    <DockPanel LayoutTransform="{DynamicResource ListScale}">
+                                    <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" Margin="0,1,10,0" VerticalAlignment="Top" Visibility="{DynamicResource AvatarVis}"
+                                            Background="{Binding AvatarColor, Converter={x:Static local:ColorBrush.Instance}}">
+                                        <TextBlock Text="{Binding Initials}" FontSize="12" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="14" />
@@ -587,7 +602,8 @@
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
-                                            <TextBlock Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis"
+                                                       Visibility="{DynamicResource PreviewVis}" TextWrapping="{DynamicResource PreviewWrap}" MaxHeight="34" />
                                         </DockPanel>
                                         <Border x:Name="QuickActions" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                 CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2" Visibility="Collapsed">
@@ -601,6 +617,7 @@
                                             </StackPanel>
                                         </Border>
                                     </Grid>
+                                    </DockPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                                             <Setter TargetName="QuickActions" Property="Visibility" Value="Visible" />
@@ -696,8 +713,9 @@
                     <DockPanel x:Name="Reader" Visibility="Collapsed">
                         <!-- Header -->
                         <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <!-- Subject beside the toolbar; when the reader is narrow the toolbar goes above it (ReaderHead_SizeChanged). -->
+                            <DockPanel SizeChanged="ReaderHead_SizeChanged">
+                                <StackPanel x:Name="ReaderTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
                                     <Button Content="&#xE97A;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply (Ctrl+R)'}" Click="Reply_Click" />
                                     <Button Content="&#xE8C2;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply all (Ctrl+Shift+R)'}" Click="ReplyAll_Click" />
                                     <Button Content="&#xE72D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Forward (Ctrl+L)'}" Click="Forward_Click" />
@@ -917,7 +935,7 @@
         </Grid>
 
         <!-- ================= Contacts ================= -->
-        <Grid x:Name="ContactsView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
+        <Grid x:Name="ContactsView" Grid.Column="1" Margin="0,12,12,18" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="360" />
                 <ColumnDefinition Width="12" />
@@ -990,7 +1008,7 @@
         </Grid>
 
         <!-- ================= Tasks ================= -->
-        <Grid x:Name="TasksView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
+        <Grid x:Name="TasksView" Grid.Column="1" Margin="0,12,12,18" Visibility="Collapsed">
             <ContentControl Style="{StaticResource Card}" Padding="22" MaxWidth="760" HorizontalAlignment="Stretch">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="2,0,2,14">
@@ -1043,7 +1061,7 @@
         </Grid>
 
         <!-- ================= Calendar ================= -->
-        <Grid x:Name="CalendarView" Grid.Column="1" Margin="0,12,12,12" Visibility="Collapsed">
+        <Grid x:Name="CalendarView" Grid.Column="1" Margin="0,12,12,18" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="12" />

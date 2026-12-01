@@ -794,5 +794,13 @@
   "This evening": "今晚",
   "Tomorrow morning": "明天早上",
   "Pick a date and time…": "选择日期和时间…",
-  "Remove reminder": "删除提醒"
+  "Remove reminder": "删除提醒",
+  "Message list": "邮件列表",
+  "Compact: sender and subject": "紧凑: 发件人和主题",
+  "Normal: with a preview line": "标准: 带一行预览",
+  "Spacious: two preview lines": "宽松: 两行预览",
+  "Show sender pictures (initials)": "显示发件人图片 (姓名首字母)",
+  "Text size": "文本大小",
+  "Folders and accounts": "文件夹和帐户",
+  "Message content": "邮件内容"
 }

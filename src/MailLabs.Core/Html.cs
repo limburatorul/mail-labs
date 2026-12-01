@@ -94,6 +94,16 @@ public static partial class Html
         };
     }
 
+    static readonly string[] AvatarColors = ["#C4544A", "#D07A2A", "#A88A1E", "#4A944D", "#2B8A86", "#3A73BE", "#6A5CC0", "#A24F9C"];
+
+    /// <summary>The same colour for an address every time, on every run (string.GetHashCode changes per process).</summary>
+    public static string AvatarColor(string address)
+    {
+        uint h = 2166136261;
+        foreach (var c in address.ToLowerInvariant()) h = (h ^ c) * 16777619;
+        return AvatarColors[h % (uint)AvatarColors.Length];
+    }
+
     public static string Encode(string s) => WebUtility.HtmlEncode(s);
 
     public static bool HasRemote(string html) => Remote().IsMatch(html);
@@ -112,10 +122,13 @@ public static partial class Html
     /// </summary>
     public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false)
     {
-        var top = Base + (fadeIn ? FadeIn : "") + Notices(notices);
+        var top = Base + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
         if (m.HtmlBody is { } h) return top + (remote ? WithoutTrackers(h) : h).Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
+
+    /// <summary>The reader's text size in percent (Settings.ReaderZoom); the window sets it.</summary>
+    public static int Zoom { get; set; } = 100;
 
     const string FadeIn = "<style>@keyframes ml-in{from{opacity:0}}@media (prefers-reduced-motion:no-preference){:root{animation:ml-in .16s ease-out}}</style>";
 

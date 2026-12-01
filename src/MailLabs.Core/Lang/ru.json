@@ -794,5 +794,13 @@
   "This evening": "Сегодня вечером",
   "Tomorrow morning": "Завтра утром",
   "Pick a date and time…": "Выбрать дату и время…",
-  "Remove reminder": "Удалить напоминание"
+  "Remove reminder": "Удалить напоминание",
+  "Message list": "Список писем",
+  "Compact: sender and subject": "Компактный: отправитель и тема",
+  "Normal: with a preview line": "Обычный: со строкой просмотра",
+  "Spacious: two preview lines": "Просторный: две строки просмотра",
+  "Show sender pictures (initials)": "Показывать изображения отправителей (инициалы)",
+  "Text size": "Размер текста",
+  "Folders and accounts": "Папки и учётные записи",
+  "Message content": "Содержимое письма"
 }

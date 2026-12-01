@@ -51,6 +51,8 @@ public partial class MainWindow : Window
         ReaderSkeleton.Appeared += ReaderSkeleton_Appeared;
         MailView.ColumnDefinitions[0].Width = new GridLength(s.SidebarWidth);
         MailView.ColumnDefinitions[2].Width = new GridLength(s.ListWidth);
+        ApplyListLook();
+        ((Control)MailView.Parent!).SizeChanged += MailView_SizeChanged;
         Store.Changed += id => Dispatcher.UIThread.Post(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
         reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
@@ -998,6 +1000,47 @@ public partial class MainWindow : Window
             default: return;
         }
         e.Handled = true;
+    }
+
+    /// <summary>Density, avatars and text sizes (Settings, Appearance).</summary>
+    public void ApplyListLook()
+    {
+        Messages.Classes.Set("dense", s.ListDensity == Density.Compact);
+        Messages.Classes.Set("spacious", s.ListDensity == Density.Spacious);
+        Messages.Classes.Set("avatars", s.ShowAvatars);
+        Resources["FolderScale"] = new Avalonia.Media.ScaleTransform(s.FolderZoom / 100.0, s.FolderZoom / 100.0);
+        Resources["ListScale"] = new Avalonia.Media.ScaleTransform(s.ListZoom / 100.0, s.ListZoom / 100.0);
+        if (Html.Zoom != s.ReaderZoom)
+        {
+            Html.Zoom = s.ReaderZoom;
+            if (Reader.IsVisible) ShowPage();
+        }
+    }
+
+    // Subject beside the toolbar while at least 320 px remain for it; above it otherwise, so it never wraps word by word.
+    void ReaderHead_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged) return;
+        ReaderTools.Measure(Size.Infinity);
+        bool narrow = e.NewSize.Width - ReaderTools.DesiredSize.Width < 320;
+        var dock = narrow ? Dock.Top : Dock.Right;
+        if (DockPanel.GetDock(ReaderTools) == dock) return;
+        DockPanel.SetDock(ReaderTools, dock);
+        ReaderTools.Margin = narrow ? new Thickness(0, 0, 0, 8) : default;
+    }
+
+    // A narrow window takes the room from the list, then the sidebar, so the reader keeps its 360 px instead of running
+    // past the window's edge. The widths the user chose come back when the window grows again.
+    // The room comes from the parent: a grid whose columns want more than it has may report the size it wanted.
+    void MailView_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        var room = ((Control)MailView.Parent!).Bounds.Width - 68 - MailView.Margin.Right;
+        double over = s.SidebarWidth + s.ListWidth + 24 + 360 - room;
+        double list = Math.Max(300, s.ListWidth - Math.Max(0, over));
+        over -= s.ListWidth - list;
+        double side = Math.Max(190, s.SidebarWidth - Math.Max(0, over));
+        MailView.ColumnDefinitions[2].Width = new GridLength(list);
+        MailView.ColumnDefinitions[0].Width = new GridLength(side);
     }
 
     void Splitter_DragCompleted(object? sender, Avalonia.Input.VectorEventArgs e)

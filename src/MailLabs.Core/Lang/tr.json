@@ -794,5 +794,13 @@
   "This evening": "Bu akşam",
   "Tomorrow morning": "Yarın sabah",
   "Pick a date and time…": "Tarih ve saat seç…",
-  "Remove reminder": "Anımsatıcıyı kaldır"
+  "Remove reminder": "Anımsatıcıyı kaldır",
+  "Message list": "İleti listesi",
+  "Compact: sender and subject": "Sıkışık: gönderen ve konu",
+  "Normal: with a preview line": "Normal: bir önizleme satırıyla",
+  "Spacious: two preview lines": "Geniş: iki önizleme satırı",
+  "Show sender pictures (initials)": "Gönderen resimlerini göster (baş harfler)",
+  "Text size": "Metin boyutu",
+  "Folders and accounts": "Klasörler ve hesaplar",
+  "Message content": "İleti içeriği"
 }
