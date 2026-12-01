@@ -778,5 +778,11 @@
   "At the bottom": "En bas",
   "Sort by": "Trier par",
   "Sort: {0} · {1}": "Tri : {0} · {1}",
-  "Pinned messages stay on top": "Les messages épinglés restent en haut"
+  "Pinned messages stay on top": "Les messages épinglés restent en haut",
+  "Mark as read (M)": "Marquer comme lu (M)",
+  "Mark as unread (M)": "Marquer comme non lu (M)",
+  "Mark messages as read": "Marquer les messages comme lus",
+  "When opened": "À l'ouverture",
+  "After 3 seconds": "Après 3 secondes",
+  "Never (mark by hand)": "Jamais (marquer à la main)"
 }

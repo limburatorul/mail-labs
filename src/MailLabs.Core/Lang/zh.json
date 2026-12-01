@@ -778,5 +778,11 @@
   "At the bottom": "在底部",
   "Sort by": "排序依据",
   "Sort: {0} · {1}": "排序：{0} · {1}",
-  "Pinned messages stay on top": "置顶邮件始终在最上方"
+  "Pinned messages stay on top": "置顶邮件始终在最上方",
+  "Mark as read (M)": "标记为已读（M）",
+  "Mark as unread (M)": "标记为未读（M）",
+  "Mark messages as read": "将邮件标记为已读",
+  "When opened": "打开时",
+  "After 3 seconds": "3 秒后",
+  "Never (mark by hand)": "从不（手动标记）"
 }

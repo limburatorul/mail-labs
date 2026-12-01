@@ -566,7 +566,11 @@ public partial class MainWindow
         if (domain is not null) blockDomain.Header = T("Block everyone at {0}", domain);
     }
 
-    void ReaderMore_Opened(object sender, RoutedEventArgs e) => UpdateToolMenu(current, ReaderNoteMenu, ReaderMuteMenu, ReaderBlockMenu, ReaderBlockDomainMenu, true);
+    void ReaderMore_Opened(object sender, RoutedEventArgs e)
+    {
+        ReaderReadMenu.Header = ReadMarker.Label(ReadTargets());
+        UpdateToolMenu(current, ReaderNoteMenu, ReaderMuteMenu, ReaderBlockMenu, ReaderBlockDomainMenu, true);
+    }
 
     // ---------- Quick Steps ----------
 

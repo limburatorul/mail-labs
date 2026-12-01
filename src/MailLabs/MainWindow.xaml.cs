@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     readonly HashSet<long> dirty = [];
     readonly DispatcherTimer reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    readonly ReadMarker readMarker = new();
     bool exiting;
     System.Windows.Forms.NotifyIcon? tray;
     string folderSignature = "";
@@ -564,7 +565,14 @@ public partial class MainWindow : Window
         Attachments.ItemsSource = null;
         ShowTools(m);   // Screener bar, note (MainWindow.Tools.cs)
         var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
-        if (unread.Count > 0) { Mailer.MarkRead(unread); m.Refresh(); }
+        _ = readMarker.Opened(unread.Count == 0 ? MarkReadWhen.Never : s.MarkRead, () =>
+        {
+            if (current != m) return;
+            Mailer.MarkRead(unread);
+            m.Refresh();
+            UpdateReadButton();
+        });
+        UpdateReadButton();
 
         if (Grouped)
         {
@@ -837,12 +845,25 @@ public partial class MainWindow : Window
         Compose(ComposeMode.New, to);
     }
 
+    /// <summary>What the read/unread toggle acts on: the selected rows' messages, else the one in the reader.</summary>
+    List<Msg> ReadTargets() => Selected() is { Count: > 0 } sel ? sel : current is not null ? [current] : [];
+
     void ToggleRead_Click(object sender, RoutedEventArgs e)
     {
-        var sel = Selected();
-        if (sel.Count == 0 && current is not null) sel = [current];
-        if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, sel.Any(m => m.Unread));
+        readMarker.Cancel();   // marked by hand: a mark-read still waiting must not undo it
+        var sel = ReadTargets();
+        if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, ReadMarker.MarksRead(sel));
         RefreshRows();
+        UpdateReadButton();
+    }
+
+    /// <summary>The reader's envelope button says what it will do: "Mark as unread" on a read message, "Mark as read" on an unread one.</summary>
+    void UpdateReadButton()
+    {
+        bool read = ReadMarker.MarksRead(ReadTargets());
+        ReadButton.Content = read ? "" : "";   // an open envelope: mark read; a closed one: mark unread
+        ReadButton.ToolTip = read ? T("Mark as read (M)") : T("Mark as unread (M)");
+        System.Windows.Automation.AutomationProperties.SetName(ReadButton, ReadMarker.Label(ReadTargets()));
     }
 
     void ToggleStar_Click(object sender, RoutedEventArgs e)
@@ -932,6 +953,7 @@ public partial class MainWindow : Window
     {
         var sel = Selected();
         if (sel.Count == 0) { e.Handled = true; return; }
+        ReadMenu.Header = ReadMarker.Label(sel);
         var acc = Store.Folder(sel[0].Folder)?.Account;
         MoveMenu.Items.Clear();
         foreach (var n in All(roots).Where(n => n.Id > 0 && n.AccountId == acc && n.Id != sel[0].Folder))

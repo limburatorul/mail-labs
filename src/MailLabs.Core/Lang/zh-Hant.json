@@ -778,5 +778,11 @@
   "At the bottom": "在下方",
   "Sort by": "排序依據",
   "Sort: {0} · {1}": "排序：{0} · {1}",
-  "Pinned messages stay on top": "釘選的郵件會留在頂端"
+  "Pinned messages stay on top": "釘選的郵件會留在頂端",
+  "Mark as read (M)": "標示為已讀（M）",
+  "Mark as unread (M)": "標示為未讀（M）",
+  "Mark messages as read": "將郵件標示為已讀",
+  "When opened": "開啟時",
+  "After 3 seconds": "3 秒後",
+  "Never (mark by hand)": "從不（手動標示）"
 }

@@ -111,6 +111,9 @@ public partial class SettingsWindow : Window
         var undo = new[] { new Choice(T("Off"), 0), new Choice(N(5, "{0} second", "{0} seconds"), 5), new Choice(N(10, "{0} second", "{0} seconds"), 10), new Choice(N(20, "{0} second", "{0} seconds"), 20), new Choice(N(30, "{0} second", "{0} seconds"), 30) };
         UndoSeconds.ItemsSource = undo;
         UndoSeconds.SelectedItem = undo.FirstOrDefault(c => (int)c.Value == s.UndoSeconds) ?? undo[2];
+        var markRead = new[] { new Choice(T("When opened"), MarkReadWhen.Opened), new Choice(T("After 3 seconds"), MarkReadWhen.AfterDelay), new Choice(T("Never (mark by hand)"), MarkReadWhen.Never) };
+        MarkReadBox.ItemsSource = markRead;
+        MarkReadBox.SelectedItem = markRead.First(c => (MarkReadWhen)c.Value == s.MarkRead);
         SyncMinutes.Text = s.SyncMinutes.ToString();
         DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions are announced from github.com/limburatorul/mail-labs.", Updater.Current);
@@ -1372,6 +1375,7 @@ public partial class SettingsWindow : Window
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
         if (UndoSeconds.SelectedItem is Choice { Value: int u }) s.UndoSeconds = u;
+        if (MarkReadBox.SelectedItem is Choice { Value: MarkReadWhen mr }) s.MarkRead = mr;
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules)
         {

@@ -506,7 +506,7 @@
                                     <MenuItem Header="{local:T 'Reply all'}" InputGestureText="Ctrl+Shift+R" Click="ReplyAll_Click" />
                                     <MenuItem Header="{local:T 'Forward'}" InputGestureText="Ctrl+L" Click="Forward_Click" />
                                     <Separator />
-                                    <MenuItem Header="{local:T 'Mark as read / unread'}" InputGestureText="M" Click="ToggleRead_Click" />
+                                    <MenuItem x:Name="ReadMenu" Header="{local:T 'Mark as read / unread'}" InputGestureText="M" Click="ToggleRead_Click" />
                                     <MenuItem Header="{local:T 'Star / unstar'}" InputGestureText="S" Click="ToggleStar_Click" />
                                     <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
                                     <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
@@ -591,7 +591,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
                                                 <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
-                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Mark as read / unread'}" Click="QuickRead_Click" />
+                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
                                                 <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
                                                 <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
                                             </StackPanel>
@@ -701,6 +701,7 @@
                                     <Button x:Name="ArchiveButton" Content="&#xE7B8;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Archive (A)'}" Click="Archive_Click" />
                                     <Button x:Name="SpamButton" Content="&#xE7BA;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
                                     <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
+                                    <Button x:Name="ReadButton" Content="&#xE715;" Style="{StaticResource ToolButton}" Click="ToggleRead_Click" />
                                     <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
                                     <Button Content="&#xE945;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickStepsButton_Click">
                                         <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
@@ -708,7 +709,7 @@
                                     <Button Content="&#xE712;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'More'}" AutomationProperties.Name="{local:T 'More'}" Click="More_Click">
                                         <Button.ContextMenu>
                                             <ContextMenu Opened="ReaderMore_Opened">
-                                                <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
+                                                <MenuItem x:Name="ReaderReadMenu" Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
                                                 <MenuItem x:Name="ReaderNoteMenu" Header="{local:T 'Add note…'}" Click="Note_Click" />
                                                 <MenuItem x:Name="ReaderMuteMenu" Header="{local:T 'Mute conversation'}" Click="Mute_Click" />
                                                 <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />

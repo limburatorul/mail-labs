@@ -778,5 +778,11 @@
   "At the bottom": "Altta",
   "Sort by": "Sıralama ölçütü",
   "Sort: {0} · {1}": "Sıralama: {0} · {1}",
-  "Pinned messages stay on top": "Sabitlenen iletiler üstte kalır"
+  "Pinned messages stay on top": "Sabitlenen iletiler üstte kalır",
+  "Mark as read (M)": "Okundu olarak işaretle (M)",
+  "Mark as unread (M)": "Okunmadı olarak işaretle (M)",
+  "Mark messages as read": "İletileri okundu olarak işaretle",
+  "When opened": "Açıldığında",
+  "After 3 seconds": "3 saniye sonra",
+  "Never (mark by hand)": "Hiçbir zaman (elle işaretle)"
 }

@@ -778,5 +778,11 @@
   "At the bottom": "In basso",
   "Sort by": "Ordina per",
   "Sort: {0} · {1}": "Ordinamento: {0} · {1}",
-  "Pinned messages stay on top": "I messaggi fissati restano in alto"
+  "Pinned messages stay on top": "I messaggi fissati restano in alto",
+  "Mark as read (M)": "Segna come letto (M)",
+  "Mark as unread (M)": "Segna come non letto (M)",
+  "Mark messages as read": "Segna i messaggi come letti",
+  "When opened": "All'apertura",
+  "After 3 seconds": "Dopo 3 secondi",
+  "Never (mark by hand)": "Mai (segna a mano)"
 }

@@ -778,5 +778,11 @@
   "At the bottom": "下に表示",
   "Sort by": "並べ替え",
   "Sort: {0} · {1}": "並べ替え: {0} · {1}",
-  "Pinned messages stay on top": "ピン留めしたメッセージは常に先頭に表示されます"
+  "Pinned messages stay on top": "ピン留めしたメッセージは常に先頭に表示されます",
+  "Mark as read (M)": "既読にする (M)",
+  "Mark as unread (M)": "未読にする (M)",
+  "Mark messages as read": "メッセージを既読にする",
+  "When opened": "開いたとき",
+  "After 3 seconds": "3 秒後",
+  "Never (mark by hand)": "しない (手動で既読にする)"
 }

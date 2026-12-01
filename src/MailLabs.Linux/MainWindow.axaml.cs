@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     readonly HashSet<long> dirty = [];
     readonly DispatcherTimer reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    readonly ReadMarker readMarker = new();
     string folderSignature = "";
     public bool Quitting { get; set; }
     bool ending;
@@ -448,7 +449,14 @@ public partial class MainWindow : Window
         ShowTools(m);
         Attachments.ItemsSource = null;
         var unread = (m.Members ?? [m]).Where(x => !x.Flags.HasFlag(MF.Seen)).ToList();
-        if (unread.Count > 0) { Mailer.MarkRead(unread); m.Refresh(); }
+        _ = readMarker.Opened(unread.Count == 0 ? MarkReadWhen.Never : s.MarkRead, () =>
+        {
+            if (current != m) return;
+            Mailer.MarkRead(unread);
+            m.Refresh();
+            UpdateReadButton();
+        });
+        UpdateReadButton();
 
         if (Grouped && m.OutboxId == 0)
         {
@@ -727,12 +735,25 @@ public partial class MainWindow : Window
 
     public void OpenMailto(string mailto) => Compose(ComposeMode.New, Uri.UnescapeDataString(mailto["mailto:".Length..].Split('?')[0]));
 
+    /// <summary>What the read/unread toggle acts on: the selected rows' messages, else the one in the reader.</summary>
+    List<Msg> ReadTargets() => Selected() is { Count: > 0 } sel ? sel : current is not null ? [current] : [];
+
     void ToggleRead_Click(object? sender, RoutedEventArgs e)
     {
-        var sel = Selected();
-        if (sel.Count == 0 && current is not null) sel = [current];
-        if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, sel.Any(m => m.Unread));
+        readMarker.Cancel();   // marked by hand: a mark-read still waiting must not undo it
+        var sel = ReadTargets();
+        if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, ReadMarker.MarksRead(sel));
         RefreshRows();
+        UpdateReadButton();
+    }
+
+    /// <summary>The reader's envelope button says what it will do: "Mark as unread" on a read message, "Mark as read" on an unread one.</summary>
+    void UpdateReadButton()
+    {
+        bool read = ReadMarker.MarksRead(ReadTargets());
+        ReadButton.Content = read ? Icons.MailRead : Icons.Mail;   // an open envelope: mark read; a closed one: mark unread
+        ToolTip.SetTip(ReadButton, read ? T("Mark as read (M)") : T("Mark as unread (M)"));
+        Avalonia.Automation.AutomationProperties.SetName(ReadButton, ReadMarker.Label(ReadTargets()));
     }
 
     void ToggleStar_Click(object? sender, RoutedEventArgs e)
@@ -799,6 +820,7 @@ public partial class MainWindow : Window
     {
         var sel = Selected();
         if (sel.Count == 0) { e.Cancel = true; return; }
+        ReadMenu.Header = ReadMarker.Label(sel);
         var acc = Store.Folder(sel[0].Folder)?.Account;
         var moves = new List<MenuItem>();
         foreach (var n in All(roots).Where(n => n.Id > 0 && n.AccountId == acc && n.Id != sel[0].Folder))

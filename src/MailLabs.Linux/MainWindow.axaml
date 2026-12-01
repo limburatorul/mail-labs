@@ -132,7 +132,7 @@
                   <MenuItem Header="{local:T 'Reply all'}" InputGesture="Ctrl+Shift+R" Click="ReplyAll_Click" />
                   <MenuItem Header="{local:T 'Forward'}" InputGesture="Ctrl+L" Click="Forward_Click" />
                   <Separator />
-                  <MenuItem Header="{local:T 'Mark as read / unread'}" InputGesture="M" Click="ToggleRead_Click" />
+                  <MenuItem x:Name="ReadMenu" Header="{local:T 'Mark as read / unread'}" InputGesture="M" Click="ToggleRead_Click" />
                   <MenuItem Header="{local:T 'Star / unstar'}" InputGesture="S" Click="ToggleStar_Click" />
                   <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
                   <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
@@ -200,7 +200,7 @@
                       <StackPanel Orientation="Horizontal">
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{local:T 'Mark as read / unread'}" Click="QuickRead_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{Binding ReadLabel}" Click="QuickRead_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.QuickStep}" ToolTip.Tip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickSteps_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" Click="QuickDelete_Click" />
@@ -248,12 +248,13 @@
                   <Button x:Name="ArchiveButton" Classes="icon" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive (A)'}" Click="Archive_Click" />
                   <Button x:Name="SpamButton" Classes="icon" Content="{x:Static local:Icons.Spam}" ToolTip.Tip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
                   <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
+                  <Button x:Name="ReadButton" Classes="icon" Content="{x:Static local:Icons.Mail}" Click="ToggleRead_Click" />
                   <Button x:Name="StarButton" Classes="icon" Content="{x:Static local:Icons.Star}" ToolTip.Tip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
                   <Button x:Name="NoteButton" Classes="icon" Content="{x:Static local:Icons.Note}" ToolTip.Tip="{local:T 'Note'}" AutomationProperties.Name="{local:T 'Note'}" Click="ReaderNote_Click" />
                   <Button x:Name="MoreButton" Classes="icon" Content="{x:Static local:Icons.More}" ToolTip.Tip="{local:T 'More'}">
                     <Button.Flyout>
                       <MenuFlyout Placement="BottomEdgeAlignedRight" HorizontalOffset="12" Opening="ReaderMore_Opening">
-                        <MenuItem Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
+                        <MenuItem x:Name="ReaderReadMenu" Header="{local:T 'Mark as unread'}" Click="ToggleRead_Click" />
                         <MenuItem x:Name="ReaderMuteMenu" Header="{local:T 'Mute conversation'}" Click="ReaderMute_Click" />
                         <MenuItem x:Name="ReaderStepsMenu" Header="{local:T 'Quick steps'}" />
                         <MenuItem x:Name="ReaderBlockMenu" Header="{local:T 'Block sender'}" Click="ReaderBlock_Click" />

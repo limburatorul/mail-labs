@@ -75,6 +75,8 @@ public partial class SettingsWindow : Window
         LanguageBox.SelectedValue = Strings.Setting;
         UndoSeconds.ItemsSource = new[] { new Choice(T("Off"), 0), new Choice(N(5, "{0} second", "{0} seconds"), 5), new Choice(N(10, "{0} second", "{0} seconds"), 10), new Choice(N(20, "{0} second", "{0} seconds"), 20), new Choice(N(30, "{0} second", "{0} seconds"), 30) };
         UndoSeconds.SelectedValue = s.UndoSeconds;
+        MarkReadBox.ItemsSource = new[] { new Choice(T("When opened"), MarkReadWhen.Opened), new Choice(T("After 3 seconds"), MarkReadWhen.AfterDelay), new Choice(T("Never (mark by hand)"), MarkReadWhen.Never) };
+        MarkReadBox.SelectedValue = s.MarkRead;
         if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
         QuickTextList.ItemsSource = s.Templates;
         if (tab == "Signatures") AccountTabs.SelectedItem = SignaturesTab;   // under Accounts, the tab that is open
@@ -490,6 +492,7 @@ public partial class SettingsWindow : Window
         foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         s.MessageTemplates.RemoveAll(t => t.Subject.Trim().Length == 0 && t.Body.Trim().Length == 0 && t.To.Length == 0 && t.Attachments.Count == 0);
         if (UndoSeconds.SelectedValue is int u) s.UndoSeconds = u;
+        if (MarkReadBox.SelectedValue is MarkReadWhen mr) s.MarkRead = mr;
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0); }

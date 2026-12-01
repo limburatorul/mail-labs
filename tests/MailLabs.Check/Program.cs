@@ -241,6 +241,26 @@ var older = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"FlatFolde
 Check(back.Sorts.Count == 2 && back.Sorts["A1|INBOX"] == new Store.Sort(Store.SortKey.From, true) && back.Sorts["all-1"].Key == Store.SortKey.Size
     && System.Text.Json.JsonSerializer.Serialize(kept, sortJson).Contains("\"From\"") && older.Sorts.Count == 0 && older.Sorts.GetValueOrDefault("A1|Sent") == default,
     "sort: each folder's order goes through settings.json by name; an older file loads with newest first");
+
+// ---- marking read ----
+Msg Flagged(MF f) => new() { Flags = f };
+Check(ReadMarker.Label([Flagged(MF.None)]) == "Mark as read" && ReadMarker.Label([Flagged(MF.Seen)]) == "Mark as unread" && ReadMarker.Label([Flagged(MF.None), Flagged(MF.Seen)]) == "Mark as unread"
+    && ReadMarker.MarksRead([Flagged(MF.None), Flagged(MF.Flagged)]) && !ReadMarker.MarksRead([Flagged(MF.None), Flagged(MF.Seen)])
+    && new Msg { Members = [Flagged(MF.None), Flagged(MF.Seen)] }.ReadLabel == "Mark as unread", "read: the toggle marks read only when all are unread; a mixed selection says Mark as unread");
+TaskCompletionSource? waiting = null;
+var marker = new ReadMarker((_, ct) => { var tcs = new TaskCompletionSource(); ct.Register(() => tcs.TrySetCanceled(ct)); waiting = tcs; return tcs.Task; });
+int marks = 0;
+var atOnce = marker.Opened(MarkReadWhen.Opened, () => marks++);
+var never = marker.Opened(MarkReadWhen.Never, () => marks += 1000);
+Check(atOnce.IsCompleted && atOnce.Result && never.IsCompleted && !never.Result && marks == 1, "read: When opened marks at once; Never doesn't");
+var firstOpen = marker.Opened(MarkReadWhen.AfterDelay, () => marks += 10);
+Check(!firstOpen.IsCompleted && marks == 1, "read: After 3 seconds waits");
+var secondOpen = marker.Opened(MarkReadWhen.AfterDelay, () => marks += 100);   // another message opened within the wait
+waiting!.SetResult();
+Check(!firstOpen.GetAwaiter().GetResult() && secondOpen.GetAwaiter().GetResult() && marks == 101, "read: moving to another message within the wait cancels the first; the second is marked when its wait is over");
+var third = marker.Opened(MarkReadWhen.AfterDelay, () => marks += 1000);
+marker.Cancel();   // marked by hand meanwhile
+Check(!third.GetAwaiter().GetResult() && marks == 101, "read: marking by hand during the wait isn't undone by it");
 var task = new TaskItem { Title = "Call Ana", Due = DateTime.Today.AddHours(9) };
 Store.SaveTask(task);
 task.Done = true; Store.SaveTask(task);

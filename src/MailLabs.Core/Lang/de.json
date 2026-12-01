@@ -778,5 +778,11 @@
   "At the bottom": "Unten",
   "Sort by": "Sortieren nach",
   "Sort: {0} · {1}": "Sortierung: {0} · {1}",
-  "Pinned messages stay on top": "Angeheftete Nachrichten bleiben oben"
+  "Pinned messages stay on top": "Angeheftete Nachrichten bleiben oben",
+  "Mark as read (M)": "Als gelesen markieren (M)",
+  "Mark as unread (M)": "Als ungelesen markieren (M)",
+  "Mark messages as read": "Nachrichten als gelesen markieren",
+  "When opened": "Beim Öffnen",
+  "After 3 seconds": "Nach 3 Sekunden",
+  "Never (mark by hand)": "Nie (von Hand markieren)"
 }

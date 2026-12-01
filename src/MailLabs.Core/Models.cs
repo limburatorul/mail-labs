@@ -73,6 +73,8 @@ public sealed partial class Settings
     public double ListWidth { get; set; } = 400;
     /// <summary>Each folder's or view's list order, by the same key as <see cref="FlatFolders"/>; missing: newest first.</summary>
     public Dictionary<string, Store.Sort> Sorts { get; set; } = [];
+    /// <summary>When the reader marks an opened message read (Outlook's reading-pane option).</summary>
+    public MarkReadWhen MarkRead { get; set; }
 
     /// <summary>
     /// %APPDATA%\ProtagonistLabs\Mail Labs on Windows, next to the other Protagonist Labs apps; ~/.local/share/mail-labs on Linux.

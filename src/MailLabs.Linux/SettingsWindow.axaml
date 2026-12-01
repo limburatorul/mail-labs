@@ -458,6 +458,8 @@
             <CheckBox x:Name="InboxCategories" Content="{local:T 'Sort the inbox into People, Newsletters and Notifications'}" Margin="0,0,0,14" />
             <TextBlock Text="{local:T 'Undo send'}" Classes="label" />
             <ComboBox x:Name="UndoSeconds" Width="160" HorizontalAlignment="Left" />
+            <TextBlock Text="{local:T 'Mark messages as read'}" Classes="label" />
+            <ComboBox x:Name="MarkReadBox" Width="220" HorizontalAlignment="Left" />
             <TextBlock Text="{local:T 'Check other folders every (minutes)'}" Classes="label" />
             <TextBox x:Name="SyncMinutes" Width="80" HorizontalAlignment="Left" />
             <TextBlock Text="{local:T 'Default mail app'}" Classes="title" Margin="0,10,0,6" />

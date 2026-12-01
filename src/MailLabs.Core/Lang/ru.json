@@ -778,5 +778,11 @@
   "At the bottom": "Снизу",
   "Sort by": "Сортировка",
   "Sort: {0} · {1}": "Сортировка: {0} · {1}",
-  "Pinned messages stay on top": "Закреплённые сообщения остаются вверху"
+  "Pinned messages stay on top": "Закреплённые сообщения остаются вверху",
+  "Mark as read (M)": "Отметить как прочитанное (M)",
+  "Mark as unread (M)": "Отметить как непрочитанное (M)",
+  "Mark messages as read": "Отмечать сообщения как прочитанные",
+  "When opened": "При открытии",
+  "After 3 seconds": "Через 3 секунды",
+  "Never (mark by hand)": "Никогда (отмечать вручную)"
 }

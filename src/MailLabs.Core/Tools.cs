@@ -32,6 +32,49 @@ public sealed partial class Msg
     public bool Muted { get => muted; set { muted = value; Raise(); } }
     /// <summary>"#RRGGBB" from the first colour rule that matches, or null.</summary>
     public string? Color { get => color; set { color = value; Raise(); } }
+    /// <summary>"Mark as read" or "Mark as unread": what the row's toggle does (<see cref="ReadMarker.MarksRead"/>).</summary>
+    public string ReadLabel => ReadMarker.Label(Members ?? [this]);
+}
+
+/// <summary>Kept by name in settings.json: new values go at the END.</summary>
+public enum MarkReadWhen { Opened, AfterDelay, Never }
+
+/// <summary>
+/// Marking read: what "Mark as read / unread" does to a selection, and the reader's mark-read-when-opened, which may wait
+/// a few seconds on the message (cancelled when another one is opened or the message is marked by hand) or never come.
+/// </summary>
+public sealed class ReadMarker(Func<TimeSpan, CancellationToken, Task>? delay = null)
+{
+    public static readonly TimeSpan Delay = TimeSpan.FromSeconds(3);
+    readonly Func<TimeSpan, CancellationToken, Task> wait = delay ?? Task.Delay;
+    CancellationTokenSource? pending;
+
+    /// <summary>The toggle marks read only when every one is unread; any read one makes it "Mark as unread" (Outlook's choice for a mixed selection).</summary>
+    public static bool MarksRead(IEnumerable<Msg> msgs) => msgs.All(m => !m.Flags.HasFlag(MF.Seen));
+    public static string Label(IEnumerable<Msg> msgs) => MarksRead(msgs) ? T("Mark as read") : T("Mark as unread");
+
+    /// <summary>
+    /// A message was opened: <paramref name="mark"/> runs now, after <see cref="Delay"/> (on the caller's context, unless
+    /// another message is opened or <see cref="Cancel"/> comes first), or never. True when it ran.
+    /// </summary>
+    public async Task<bool> Opened(MarkReadWhen when, Action mark)
+    {
+        Cancel();
+        if (when == MarkReadWhen.Never) return false;
+        if (when == MarkReadWhen.AfterDelay)
+        {
+            var cts = pending = new CancellationTokenSource();
+            try { await wait(Delay, cts.Token); }
+            catch (OperationCanceledException) { return false; }
+            if (cts.IsCancellationRequested) return false;
+            pending = null;
+        }
+        mark();
+        return true;
+    }
+
+    /// <summary>The wait is off: another message, or the reader marked this one by hand.</summary>
+    public void Cancel() { pending?.Cancel(); pending = null; }
 }
 
 /// <summary>What new mail goes through besides spam and filters; called from Mailer.Process.</summary>

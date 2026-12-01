@@ -264,7 +264,7 @@ public partial class MainWindow
     void QuickRead_Click(object sender, RoutedEventArgs e)
     {
         var msgs = RowOf(sender);
-        Mailer.SetFlag(msgs, MF.Seen, msgs.Any(m => m.Unread));
+        Mailer.SetFlag(msgs, MF.Seen, ReadMarker.MarksRead(msgs));
         ((sender as FrameworkElement)?.DataContext as Msg)?.Refresh();
     }
 
