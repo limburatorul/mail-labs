@@ -359,6 +359,7 @@
         <DockPanel Margin="12,12,0,12">
             <Button DockPanel.Dock="Bottom" Content="&#xE713;" Style="{StaticResource ToolButton}" Width="44" Height="44" ToolTip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
             <Button DockPanel.Dock="Bottom" Content="&#xE896;" Style="{StaticResource ToolButton}" Width="44" Height="44" Margin="0,0,0,4" ToolTip="{local:T 'Import from Thunderbird, Outlook, eM Client, mbox or .eml'}" Click="Import_Click" />
+            <Button DockPanel.Dock="Bottom" Content="&#xE895;" Style="{StaticResource ToolButton}" Width="44" Height="44" Margin="0,0,0,4" ToolTip="{local:T 'Check mail'}" Click="CheckMail_Click" />
             <StackPanel>
                 <RadioButton x:Name="RailMail" Content="&#xE715;" Style="{StaticResource RailButton}" IsChecked="True" ToolTip="{local:T 'Mail (Ctrl+1)'}" Checked="Rail_Checked" />
                 <RadioButton x:Name="RailContacts" Content="&#xE77B;" Style="{StaticResource RailButton}" ToolTip="{local:T 'Contacts (Ctrl+2)'}" Checked="Rail_Checked" />
@@ -390,7 +391,8 @@
                         <StackPanel>
                             <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Foreground="{DynamicResource AccentText}" FontWeight="SemiBold" />
                             <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" Style="{StaticResource Hint}" Margin="0,2,0,0" MaxHeight="48" TextTrimming="CharacterEllipsis" />
-                            <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" />
+                            <ProgressBar x:Name="UpdateProgress" Height="8" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" BorderThickness="0"
+                                         Foreground="{DynamicResource Accent}" Background="{DynamicResource AccentTint}" AutomationProperties.Name="{local:T 'Downloading…'}" />
                             <StackPanel x:Name="UpdateButtons" Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="{local:T 'Install'}" Style="{StaticResource PrimaryPill}" Padding="12,4" Click="UpdateInstall_Click" />
                                 <Button Content="{local:T 'Later'}" Style="{StaticResource Pill}" Padding="12,4" Margin="6,0,0,0" Click="UpdateLater_Click" />

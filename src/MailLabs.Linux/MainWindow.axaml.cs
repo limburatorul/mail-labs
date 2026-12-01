@@ -1110,6 +1110,7 @@ public partial class MainWindow : Window
 
     async void Settings_Click(object? sender, RoutedEventArgs e) => await OpenSettings();
 
+    void CheckMail_Click(object? sender, RoutedEventArgs e) => Mailer.SyncNow();   // as F5
     async void Import_Click(object? sender, RoutedEventArgs e) => await Import();
 
     async Task Import()

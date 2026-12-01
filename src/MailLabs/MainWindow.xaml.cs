@@ -1317,6 +1317,8 @@ public partial class MainWindow : Window
         if (CalendarView.IsVisible) RefreshCalendar();   // a calendar's colour may have changed
     }
 
+    void CheckMail_Click(object sender, RoutedEventArgs e) => Mailer.SyncNow();   // as F5
+
     void Import_Click(object sender, RoutedEventArgs e)
     {
         if (new ImportWindow(s) { Owner = this }.ShowDialog() == true) AfterAccountsChanged();

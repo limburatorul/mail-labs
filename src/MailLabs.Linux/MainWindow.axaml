@@ -44,6 +44,7 @@
     <DockPanel Margin="12,12,0,12">
       <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Content="{x:Static local:Icons.Settings}" ToolTip.Tip="{local:T 'Settings, accounts and filters'}" Click="Settings_Click" />
       <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Margin="0,0,0,4" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import from Thunderbird, mbox or .eml'}" Click="Import_Click" />
+      <Button DockPanel.Dock="Bottom" Classes="icon" Width="44" Height="44" FontSize="20" Margin="0,0,0,4" Content="{x:Static local:Icons.Sync}" ToolTip.Tip="{local:T 'Check mail'}" Click="CheckMail_Click" />
       <StackPanel>
         <RadioButton x:Name="RailMail" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Mail}" IsChecked="True" ToolTip.Tip="{local:T 'Mail (Ctrl+1)'}" IsCheckedChanged="Rail_Changed" />
         <RadioButton x:Name="RailContacts" Classes="rail" GroupName="Rail" Content="{x:Static local:Icons.Person}" ToolTip.Tip="{local:T 'Contacts (Ctrl+2)'}" IsCheckedChanged="Rail_Changed" />
