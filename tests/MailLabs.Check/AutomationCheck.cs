@@ -433,7 +433,7 @@ static class AutomationCheck
             && Family.RunCli(shell, OperatingSystem.IsWindows() ? ["/c", "echo Started."] : ["-c", "echo Started."]).GetAwaiter().GetResult() is null
             && Family.RunCli(Path.Combine(root, "gone.exe"), []).GetAwaiter().GetResult() is { Length: > 0 }, "family: what the command line answers with a non-zero exit is kept, with its exit code; 0 is quiet; a missing program is said");
         string? said = null;
-        void Hear(string id, string text, bool error) { if (error && id == "AU1") said = text; }
+        void Hear(string id, string text, bool error, double? bar) { if (error && id == "AU1") said = text; }
         Mailer.Status += Hear;
         File.Delete(cli);   // Cron Labs uninstalled since the filter was made
         Mailer.Apply(acc, [nm], [new RuleAction { Kind = Act.CronJob, Value = "j-2" }, new RuleAction { Kind = Act.Flag }]);

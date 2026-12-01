@@ -239,6 +239,10 @@ public sealed class FolderNode : Notify
     public string Status { get => status; set { status = value; Raise(); } }
     bool statusError;
     public bool StatusError { get => statusError; set { statusError = value; Raise(); } }
+    double? bar;
+    /// <summary>Under an account while a long sync runs: how far it is, 0 to 1; -1 while the total isn't known; null for no bar.</summary>
+    public double? Bar { get => bar; set { bar = value; Raise(); Raise(nameof(BarUnknown)); } }
+    public bool BarUnknown => bar < 0;
 }
 
 /// <summary>A snippet inserted while writing (eM Client calls it Quick Text).</summary>

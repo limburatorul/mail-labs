@@ -423,13 +423,17 @@
                                         <RowDefinition />
                                         <RowDefinition Height="Auto" />
                                         <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
                                     <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
+                                    <!-- A long sync (a new account's message lists, then its messages): how far it is; the line above says it in numbers. -->
+                                    <ProgressBar x:Name="Pb" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="4" Margin="0,3,6,3" Maximum="1" Focusable="False"
+                                                 Value="{Binding Bar, Mode=OneWay, TargetNullValue=0}" IsIndeterminate="{Binding BarUnknown, Mode=OneWay}" AutomationProperties.Name="{Binding Status}" />
                                     <!-- A new account before the server has listed its folders. -->
-                                    <local:Skeleton x:Name="Sk" Grid.Row="2" Grid.ColumnSpan="3" Kind="Folders" Visibility="Collapsed" />
+                                    <local:Skeleton x:Name="Sk" Grid.Row="3" Grid.ColumnSpan="3" Kind="Folders" Visibility="Collapsed" />
                                 </Grid>
                                 <HierarchicalDataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsAccount}" Value="True"><Setter TargetName="Nm" Property="FontWeight" Value="SemiBold" /></DataTrigger>
@@ -441,6 +445,7 @@
                                         <Setter TargetName="Nm" Property="Foreground" Value="{DynamicResource Text2}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Status}" Value=""><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Bar}" Value="{x:Null}"><Setter TargetName="Pb" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                     <DataTrigger Binding="{Binding StatusError}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>

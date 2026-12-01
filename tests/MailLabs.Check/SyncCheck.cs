@@ -28,6 +28,26 @@ static class SyncCheck
         check(AccountSync.BatchSize([20 * MB, KB]) == 1 && AccountSync.BatchSize([KB, 20 * MB]) == 1 && AccountSync.BatchSize([]) == 0,
             "download: a message bigger than that goes alone");
 
+        // ---- how far a first sync is ----
+        check(AccountSync.Fraction(1240, 8300) is > 0.149 and < 0.15 && AccountSync.Fraction(0, 8300) == 0 && AccountSync.Fraction(9000, 8300) == 1,
+            "progress: the bar is what is done of the total, never past the end");
+        check(AccountSync.Fraction(40, 0) == -1 && AccountSync.Fraction(0, -1) == -1, "progress: with no total the bar has no length");
+        var (listText, listBar) = AccountSync.ListStatus("Inbox", 1240, 8300);
+        check(listText.Contains(1240.ToString("N0")) && listText.Contains(8300.ToString("N0")) && listText.Contains("Inbox") && listBar is > 0.149 and < 0.15,
+            "progress: the message list says how many are listed, of how many, and in which folder");
+        var (unknownText, unknownBar) = AccountSync.ListStatus("Inbox", 1240, null);
+        check(unknownText.Contains(1240.ToString("N0")) && !unknownText.Contains(8300.ToString("N0")) && unknownBar == -1, "progress: a total the server didn't give isn't made up");
+        check(!AccountSync.ListStatus("Work", 8400, 8300).Text.Contains(8400.ToString("N0")), "progress: mail arriving meanwhile doesn't show more than there is");
+        string heard = "";
+        double? heardBar = null;
+        void Hear(string id, string text, bool error, double? bar) { if (id == "S1") (heard, heardBar) = (text, bar); }
+        Mailer.Status += Hear;
+        Mailer.Report(new Account { Id = "S1" }, "half", bar: 0.5);
+        check(heard == "half" && heardBar == 0.5 && Mailer.Said("S1") == ("half", false, 0.5), "progress: what is said about an account is kept for a sidebar built later");
+        Mailer.Report(new Account { Id = "S1" }, "");
+        Mailer.Status -= Hear;
+        check(heardBar is null && Mailer.Said("S1").Bar is null && Mailer.Said("nobody") == ("", false, null), "progress: the bar goes when the sync says anything else");
+
         // ---- resume: what has its body is skipped, the newest first ----
         long inbox = Store.EnsureFolder("S1", "INBOX", "Inbox", "inbox");
         var now = DateTimeOffset.Now;

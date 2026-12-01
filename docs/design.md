@@ -127,6 +127,10 @@ peer, live region polite; on the page `role="status"`).
   web view hidden and shown again would show its old frame first. Before the first page (the browser still starting) it
   is drawn on the white backing under the hidden web view. The header is not skeletonised: it comes from the list at once.
 - Folder tree: four folder rows under a new account until the server has listed its folders (or reports a problem).
+  A long sync is not a skeleton: under the account's name a line says how far it is in numbers ("4,750 of 8,300 · message
+  list (Inbox)" while senders and subjects are read, then "1,750 of 8,300 · downloading messages"), with a thin bar under
+  it named by that line for screen readers. The total is what the server counted (one STATUS per folder, first sync
+  only); if it refuses, the line has no total and the bar no length. An ordinary check shows neither.
 - Linux (`Skeleton` in App.axaml.cs): the same shapes, places and timing; the bars pulse (opacity 1 to 0.55) instead
   of the band, still when GNOME/Cinnamon animations are off. Its reader web view is made with the first page, so before
   that the skeleton is on the backing; with a web view it becomes the page, as on Windows. Senders has its own list there.

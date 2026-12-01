@@ -54,7 +54,7 @@ public partial class MainWindow : Window
         Store.Changed += id => Dispatcher.BeginInvoke(() => { lock (dirty) dirty.Add(id); reloadTimer.Stop(); reloadTimer.Start(); });
         reloadTimer.Tick += (_, _) => { reloadTimer.Stop(); ApplyChanges(); };
         searchTimer.Tick += (_, _) => { searchTimer.Stop(); Reload(); };
-        Mailer.Status += (id, text, error) => Dispatcher.BeginInvoke(() => ShowStatus(id, text, error));
+        Mailer.Status += (id, text, error, bar) => Dispatcher.BeginInvoke(() => ShowStatus(id, text, error, bar));
         Mailer.NewMail += (account, items) => Dispatcher.BeginInvoke(() => Notify(account, items));
         // The browser starts once the window is on screen, so the first message opens at once. A message slow to come
         // shows the skeleton: on the page once it is there (a web view hidden and shown again would show its old frame
@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
+            (root.Status, root.StatusError, root.Bar) = Mailer.Said(a.Id);   // a sync under way keeps its line when the tree is rebuilt
             var delim = Store.Get("delim." + a.Id) ?? "/";
             var mine = rows.Where(r => r.Account == a.Id).OrderBy(r => r.Role switch { "inbox" => 0, "drafts" => 1, "sent" => 2, "archive" => 3, "" => 5, "spam" => 7, "trash" => 8, _ => 6 })
                 .ThenBy(r => r.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -203,9 +204,9 @@ public partial class MainWindow : Window
     string Signature(List<Store.FolderRow> rows) =>
         string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence() + "|" + ToolSignature;
 
-    void ShowStatus(string accountId, string text, bool error)
+    void ShowStatus(string accountId, string text, bool error, double? bar)
     {
-        if (roots.FirstOrDefault(r => r.IsAccount && r.AccountId == accountId) is { } root) { root.Status = text; root.StatusError = error; }
+        if (roots.FirstOrDefault(r => r.IsAccount && r.AccountId == accountId) is { } root) { root.Status = text; root.StatusError = error; root.Bar = bar; }
         var busy = roots.Where(r => r.IsAccount && r.Status.Length > 0 && !r.StatusError).Select(r => r.Status).FirstOrDefault();
         SyncStatus.Text = busy ?? "";
     }

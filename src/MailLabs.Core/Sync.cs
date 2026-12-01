@@ -23,12 +23,22 @@ public static class Mailer
     public static Settings S { get; private set; } = new();
     static readonly Dictionary<string, AccountSync> syncs = [];
 
-    /// <summary>accountId, text, isError — what the sidebar shows under each account.</summary>
-    public static event Action<string, string, bool>? Status;
+    /// <summary>
+    /// accountId, text, isError, bar — what the sidebar shows under each account. The bar is a long sync's progress: 0 to 1,
+    /// -1 while the total isn't known, null when there is nothing to wait for.
+    /// </summary>
+    public static event Action<string, string, bool, double?>? Status;
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Text, bool Error, double? Bar)> said = new();
+    /// <summary>What was last said about an account: the sidebar is rebuilt (a new account, new folders) while a sync is under way.</summary>
+    public static (string Text, bool Error, double? Bar) Said(string accountId) => said.GetValueOrDefault(accountId, ("", false, null));
     /// <summary>New mail that stayed in an inbox: (account, sender, subject) for the notification.</summary>
     public static event Action<string, List<(string From, string Subject)>>? NewMail;
 
-    internal static void Report(Account a, string text, bool error = false) => Status?.Invoke(a.Id, text, error);
+    internal static void Report(Account a, string text, bool error = false, double? bar = null)
+    {
+        said[a.Id] = (text, error, bar);
+        Status?.Invoke(a.Id, text, error, bar);
+    }
     internal static void Announce(Account a, List<(string, string)> items) { if (items.Count > 0) NewMail?.Invoke(a.Title, items); }
 
     public static void Start(Settings s)
@@ -554,7 +564,12 @@ public sealed class AccountSync(Account account)
     HashSet<string> onServer = [];   // the folders the server listed at the last full check
     string problem = "";             // something the server refused that is still waiting here: stays under the account's name
     readonly HashSet<long> unfetchable = [];   // the server sent no body for these (gone meanwhile): not asked again until the next full check
-    int bodiesTotal = -1, bodiesHere;          // for "Downloading messages… 1,240 of 8,500"; -1: to be counted
+    int bodiesTotal = -1, bodiesHere;          // for "1,240 of 8,500 · downloading messages"; -1: to be counted
+    // A first reading of the message lists: what the server says each folder holds, and the messages of the folders
+    // already read. Null on an ordinary check, which says nothing; listTotalKnown is false when a folder's count was refused.
+    Dictionary<string, int>? listCounts;
+    bool listTotalKnown;
+    int listed;
     DateTime lastFull;
 
     public void Start() => _ = Task.Run(Loop);
@@ -842,7 +857,9 @@ public sealed class AccountSync(Account account)
             // While the reader fetches a message the user is waiting for, the line is its own.
             if (readerLock.CurrentCount == 0) { await readerLock.WaitAsync(ct); readerLock.Release(); }
             if (bodiesTotal < 0) (bodiesTotal, bodiesHere) = Store.BodyCounts(Account.Id);
-            Mailer.Report(Account, T("Downloading messages… {0:N0} of {1:N0}", Math.Min(bodiesHere, bodiesTotal), bodiesTotal));
+            // The bar is for a long download; the last batch (a few new messages, most days) only has the words.
+            Mailer.Report(Account, T("{0:N0} of {1:N0} · downloading messages", Math.Min(bodiesHere, bodiesTotal), bodiesTotal),
+                bar: bodiesTotal - bodiesHere > BatchCount ? Fraction(bodiesHere, bodiesTotal) : null);
             HashSet<long> got;
             try { got = await FetchMany(await Open(c, row.Path, FolderAccess.ReadOnly, ct), [.. batch.Select(b => (b.Id, b.Uid))], ct); }
             catch (Exception e) when (e is ImapCommandException or FolderNotFoundException) { got = []; }   // refused: tried again after the next full check
@@ -852,6 +869,17 @@ public sealed class AccountSync(Account account)
         }
         return false;
     }
+
+    /// <summary>Where a progress bar stands, 0 to 1; -1 when the total isn't known (the bar then moves without a length).</summary>
+    internal static double Fraction(long done, long total) => total > 0 ? Math.Clamp((double)done / total, 0, 1) : -1;
+
+    /// <summary>
+    /// What is said while the message lists are first read (senders and subjects; the messages themselves are downloaded
+    /// after): how many of the account's messages are listed, out of what the server counted, and the folder being read.
+    /// </summary>
+    internal static (string Text, double Bar) ListStatus(string folder, int done, int? total) => total is { } t
+        ? (T("{0:N0} of {1:N0} · message list ({2})", Math.Min(done, t), t, folder), Fraction(done, t))
+        : (T("{0:N0} · message list ({1})", done, folder), -1);
 
     static string RoleOf(IMailFolder f, IMailFolder inbox)
     {
@@ -898,11 +926,30 @@ public sealed class AccountSync(Account account)
         // Inbox first, then the folders people look at; Gmail's "All Mail" and "Starred" repeat every other folder, so they are skipped.
         var order = Store.Folders(Account.Id).Where(f => f.Role is not ("all" or "flagged") && seen.Contains(f.Path))
             .OrderBy(f => f.Role switch { "inbox" => 0, "sent" => 1, "drafts" => 2, "" => 3, "archive" => 4, _ => 5 }).ToList();
+        listCounts = null;
+        listed = 0;
+        if (order.Any(f => !f.Synced))
+        {
+            // A new account, or a reading that was cut short: one STATUS per folder tells how much there is to list.
+            var counts = new Dictionary<string, int>();
+            listTotalKnown = true;
+            foreach (var row in order)
+                try
+                {
+                    var f = await c.GetFolderAsync(row.Path, ct);
+                    await f.StatusAsync(StatusItems.Count, ct);
+                    counts[row.Path] = f.Count;
+                }
+                catch (Exception e) when (e is ImapCommandException or FolderNotFoundException or NotSupportedException) { listTotalKnown = false; }
+            // A new folder with a few messages is read in a moment: nothing to show.
+            if (!listTotalKnown || counts.Values.Sum() - Store.BodyCounts(Account.Id).Total > 250) listCounts = counts;
+        }
         foreach (var row in order)
         {
             await RunJobs(c, ct);
             await SyncFolder(c, row, ct);
         }
+        listCounts = null;
         lastFull = DateTime.UtcNow;
         unfetchable.Clear();
         bodiesTotal = -1;
@@ -961,12 +1008,18 @@ public sealed class AccountSync(Account account)
             .GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
 
         var fresher = server.Where(u => !local.ContainsKey(u.Id)).OrderByDescending(u => u.Id).ToList();
+        if (listCounts is not null) listCounts[row.Path] = server.Count;   // exactly, now that the folder is open
         var arrived = new List<(Msg Msg, uint Uid)>();
         var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags | MessageSummaryItems.Size
                     | MessageSummaryItems.BodyStructure | MessageSummaryItems.References | MessageSummaryItems.PreviewText;
         for (int i = 0; i < fresher.Count; i += 250)
         {
-            if (fresher.Count > 250) Mailer.Report(Account, $"{f.Name}: {Math.Min(i + 250, fresher.Count):N0} / {fresher.Count:N0}");
+            if (listCounts is not null)
+            {
+                var (text, bar) = ListStatus(row.Role == "inbox" ? T("Inbox") : f.Name, listed + server.Count - fresher.Count + i, listTotalKnown ? listCounts.Values.Sum() : null);
+                Mailer.Report(Account, text, bar: bar);
+            }
+            else if (fresher.Count > 250) Mailer.Report(Account, $"{f.Name}: {Math.Min(i + 250, fresher.Count):N0} / {fresher.Count:N0}");
             var batch = fresher.Skip(i).Take(250).ToList();
             var sums = await f.FetchAsync(batch, new FetchRequest(items, Kinds.Headers), ct);
             var rows = new List<NewMsg>();
@@ -990,6 +1043,8 @@ public sealed class AccountSync(Account account)
             // Let a click on a message (or any other job) in between, then carry on where we were.
             if (jobs.Reader.Count > 0) { await RunJobs(c, ct); f = await Open(c, row.Path, FolderAccess.ReadOnly, ct); }
         }
+
+        listed += server.Count;
 
         // Flag changes made elsewhere (read on the phone, starred on the web).
         IList<IMessageSummary> changed;
