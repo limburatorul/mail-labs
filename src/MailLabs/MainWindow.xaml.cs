@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     bool remoteAllowed;
     List<CalEvent> invite = [];
     int listVersion;
+    bool early;   // the inbox's list was asked for before the tree selected it
     readonly HashSet<long> dirty = [];
     readonly DispatcherTimer reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
@@ -71,6 +72,8 @@ public partial class MainWindow : Window
         InitUpdates();
         InitExtras();
         InitTools();
+        // The first list is read while the window is being drawn, not after it shows: the tree's selection then finds it here.
+        if ((folder = All(roots).FirstOrDefault(n => n.Role == "inbox")) is not null) { early = true; Reload(); }
         if (s.Accounts.Count == 0) Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);   // at its first showing: started with --tray there is no window yet
     }
 
@@ -232,6 +235,7 @@ public partial class MainWindow : Window
         GroupToggle.IsChecked = Grouped;
         UpdateSort();
         UpdateKinds();
+        if (early) { early = false; if (same) return; }   // the start already reads this list (the constructor)
         Reload(keep: same);
     }
 
