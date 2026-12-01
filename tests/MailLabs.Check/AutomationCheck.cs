@@ -88,7 +88,7 @@ static class AutomationCheck
         var old = Mail("sofia@harborcoffee.example", "Menu last year");
         old.Date = DateTimeOffset.Now.AddDays(-400);
         long m5 = Put(inbox, old, MF.Seen);
-        List<long> Ids(params string[] opts) => [.. Automation.Select(Automation.Parse(["list", .. opts], tmp)).Select(m => m.Id)];
+        List<long> Ids(params string[] opts) => Automation.Parse(["list", .. opts], tmp) is var la ? [.. Automation.Select(la, sort: Automation.SortOf(la)).Select(m => m.Id)] : [];
         check(Ids("--search", "menu").Order().SequenceEqual(new[] { m1, m5 }.Order()), "cli: a search looks everywhere but Trash and Spam");
         check(Ids("--search", "menu", "--folder", "trash") is [var t1] && t1 == m4 && Ids("--search", "from:billing subject:invoice") is [var t2] && t2 == m2, "cli: --folder names one; from: and subject: narrow the search");
         check(Ids("--id", m2.ToString(), "--id", m4.ToString(), "--id", "999999").Order().SequenceEqual(new[] { m2, m4 }.Order()), "cli: --id takes those messages, a number that isn't there is left out");
@@ -100,6 +100,16 @@ static class AutomationCheck
             "cli: --account by name or address; no such account or folder, a bad date or id are exit 2");
         s.SavedSearches.Add(new SavedSearch { Name = "Unread invoices", Query = "from:billing", Quick = Store.Quick.Unread, AccountId = "AU1" });
         check(Ids("--saved-search", "unread INVOICES") is [var t5] && t5 == m3 && Do("list", "--saved-search", "none") is { Code: 2 }, "cli: a saved search by its name");
+        Store.Sort SortOf(params string[] opts) => Automation.SortOf(Automation.Parse(["list", .. opts], tmp));
+        check(SortOf() == default && SortOf("--sort", "FROM") == new Store.Sort(Store.SortKey.From, true) && SortOf("--sort", "from", "--desc") == new Store.Sort(Store.SortKey.From, false)
+            && SortOf("--sort", "subject") == new Store.Sort(Store.SortKey.Subject, true) && SortOf("--sort", "size") == new Store.Sort(Store.SortKey.Size, false)
+            && SortOf("--asc") == new Store.Sort(Store.SortKey.Date, true) && SortOf("--sort", "date", "--desc") == default,
+            "cli: --sort date|from|subject|size in each key's own direction (from, subject A to Z), --asc and --desc turn it");
+        check(Do("list", "--sort", "colour") is { Code: 2 } && Do("list", "--asc", "--desc") is { Code: 2 } && Do("list", "--sort") is { Code: 2 }
+            && Do("list", "--id", m1.ToString(), "--sort", "from") is { Code: 2 } && Do("mark", "--read", "--folder", "inbox", "--sort", "from") is { Code: 2 } r9 && r9.Err.Contains("Unknown option"),
+            "cli: an unknown --sort, --asc with --desc, --sort with --id or outside list are exit 2");
+        check(Ids("--search", "menu") is [var s1, var s2] && s1 == m1 && s2 == m5 && Ids("--search", "menu", "--sort", "subject", "--desc") is [var s3, var s4] && s3 == m5 && s4 == m1,
+            "cli: list --sort orders the selection");
 
         // ---- list ----
         var line = Do("list", "--id", m1.ToString());

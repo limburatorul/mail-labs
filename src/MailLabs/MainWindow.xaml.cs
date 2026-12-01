@@ -222,6 +222,7 @@ public partial class MainWindow : Window
         folder = n;
         ListTitle.Text = n.IsAccount ? n.Name + " · " + T("Inbox") : n.Name;
         GroupToggle.IsChecked = Grouped;
+        UpdateSort();
         UpdateKinds();
         Reload();
     }
@@ -254,7 +255,8 @@ public partial class MainWindow : Window
             var quick = Quick | (saved?.Quick ?? 0);
             var text = saved?.Query ?? search;
             bool conversations = Grouped;
-            list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k)) : Store.List(folders, text, quick, k));
+            var sort = SortHere;   // a search keeps the order of the view it was typed in
+            list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true)) : Store.List(folders, text, quick, k, sort: sort));
         }
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -274,11 +276,13 @@ public partial class MainWindow : Window
                 }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
-        SetList(list, keep ? Messages.SelectedItem as Msg : null);
+        SetList(list, keep ? Messages.SelectedItem as Msg : null, reveal);
+        reveal = false;
         SelectPending(list);
     }
 
-    void SetList(List<Msg> list, Msg? select)
+    /// <summary><paramref name="reveal"/>: the rows moved (another order): the selected one is scrolled into view instead of keeping the scroll position.</summary>
+    void SetList(List<Msg> list, Msg? select, bool reveal = false)
     {
         var sv = FindScroll(Messages);
         var offset = sv?.VerticalOffset ?? 0;
@@ -288,7 +292,8 @@ public partial class MainWindow : Window
         foreach (var m in selected.Where(list.Contains)) Messages.SelectedItems.Add(m);
         if (select is not null && list.Contains(select) && !Messages.SelectedItems.Contains(select)) Messages.SelectedItem = select;
         Messages.SelectionChanged += Messages_SelectionChanged;
-        if (sv is not null && select is not null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => sv.ScrollToVerticalOffset(offset));
+        if (sv is not null && select is not null)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, reveal && list.Contains(select) ? () => Messages.ScrollIntoView(select) : () => sv.ScrollToVerticalOffset(offset));
         ListEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ListSkeleton.Hide(Messages);
         if (Messages.SelectedItems.Count == 0 && current is not null && !list.Contains(current)) ShowNothing();
@@ -324,10 +329,62 @@ public partial class MainWindow : Window
         if (current is not null) Show(current);
     }
 
+    // ---------- sorting ----------
+
+    /// <summary>This folder's or view's order (kept per folder, as grouping is); newest first unless chosen.</summary>
+    Store.Sort SortHere => s.Sorts.GetValueOrDefault(FolderKey);
+    bool reveal;   // the next reload comes in another order: show the selected row where it went
+
+    /// <summary>The sort button: accent while the order isn't newest first, the order in its tooltip. Scheduled, Snoozed,
+    /// Awaiting reply and the Screener keep their own order (by time), so it isn't there.</summary>
+    void UpdateSort()
+    {
+        var sort = SortHere;
+        if (sort != default) SortButton.SetResourceReference(ForegroundProperty, "AccentText");
+        else SortButton.ClearValue(ForegroundProperty);
+        SortButton.ToolTip = sort.ToString();
+        System.Windows.Automation.AutomationProperties.SetName(SortButton, sort.ToString());
+        SortButton.Visibility = folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Apple Mail's "Sort by" menu: the keys, then the two directions in words that fit the key; checkmarks on the current ones.</summary>
+    void Sort_Click(object sender, RoutedEventArgs e)
+    {
+        var sort = SortHere;
+        var menu = new ContextMenu();
+        menu.Items.Add(new MenuItem { Header = T("Sort by"), IsEnabled = false });
+        foreach (var key in Enum.GetValues<Store.SortKey>()) Add(Store.Sort.Name(key), key == sort.Key, sort.Pick(key));
+        menu.Items.Add(new Separator());
+        bool natural = Store.Sort.Of(sort.Key).Ascending;
+        Add(sort.Direction(natural), sort.Ascending == natural, sort with { Ascending = natural });
+        Add(sort.Direction(!natural), sort.Ascending != natural, sort with { Ascending = !natural });
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = T("Pinned messages stay on top"), IsEnabled = false });
+        SortButton.ContextMenu = menu;
+        OpenBelow(SortButton, menu);
+
+        void Add(string header, bool on, Store.Sort pick)
+        {
+            var item = new MenuItem { Header = header, IsCheckable = true, IsChecked = on };
+            item.Click += (_, _) => SetSort(pick);
+            menu.Items.Add(item);
+        }
+    }
+
+    void SetSort(Store.Sort sort)
+    {
+        if (sort == default) s.Sorts.Remove(FolderKey);
+        else s.Sorts[FolderKey] = sort;
+        s.Save();
+        UpdateSort();
+        reveal = true;
+        Reload(keep: true);   // same rows, new order: the selection stays, and in view
+    }
+
     /// <summary>The messages behind the selected rows: a conversation row stands for all of its messages.</summary>
     List<Msg> Selected() => [.. Messages.SelectedItems.Cast<Msg>().SelectMany(m => m.Members ?? [m])];
 
-    /// <summary>One row per conversation, at the place of its newest message. The list comes newest first.</summary>
+    /// <summary>One row per conversation, at the place of its first message in the list (Store.List with threads: its newest, in the list's order).</summary>
     static List<Msg> Group(List<Msg> flat)
     {
         var rows = new List<Msg>();
@@ -852,9 +909,13 @@ public partial class MainWindow : Window
 
     void More_Click(object sender, RoutedEventArgs e)
     {
-        // Opens below the button, right edges lined up, so it never runs off the window's right side.
         var b = (Button)sender;
-        var menu = b.ContextMenu;
+        OpenBelow(b, b.ContextMenu);
+    }
+
+    /// <summary>Opens below the button, right edges lined up, so it never runs off the window's right side.</summary>
+    static void OpenBelow(FrameworkElement b, ContextMenu menu)
+    {
         menu.PlacementTarget = b;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         menu.Opened -= AlignRight;

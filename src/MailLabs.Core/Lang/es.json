@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} se conserva en este equipo; el servidor no lo aceptó: {1}",
   "The server has no folder for it.": "El servidor no tiene una carpeta para ello.",
   "Downloading messages… {0:N0} of {1:N0}": "Descargando mensajes… {0:N0} de {1:N0}",
-  "Mail stored on this computer: {0}": "Correo guardado en este equipo: {0}"
+  "Mail stored on this computer: {0}": "Correo guardado en este equipo: {0}",
+  "Date": "Fecha",
+  "Newest first": "Más recientes arriba",
+  "Oldest first": "Más antiguos arriba",
+  "A to Z": "De la A a la Z",
+  "Z to A": "De la Z a la A",
+  "Largest first": "Más grandes arriba",
+  "Smallest first": "Más pequeños arriba",
+  "On top": "Arriba",
+  "At the bottom": "Abajo",
+  "Sort by": "Ordenar por",
+  "Sort: {0} · {1}": "Orden: {0} · {1}",
+  "Pinned messages stay on top": "Los mensajes anclados se quedan arriba"
 }

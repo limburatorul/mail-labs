@@ -158,10 +158,10 @@ public sealed class SavedSearch
         return [.. Store.Folders(AccountId).Where(r => r.Role is not ("trash" or "spam" or "all" or "flagged")).Select(r => r.Id)];
     }
 
-    public List<Msg> Run(int limit = 5000)
+    public List<Msg> Run(int limit = 5000, Store.Sort sort = default, bool threads = false)
     {
         var folders = Folders();
-        return folders.Count == 0 ? [] : Store.List(folders, Query, Quick, limit: limit);
+        return folders.Count == 0 ? [] : Store.List(folders, Query, Quick, limit: limit, sort: sort, threads: threads);
     }
 
     /// <summary>For the folder tree's badge. A full search: run it off the window's thread, and not on every refresh.</summary>

@@ -193,6 +193,7 @@ public partial class MainWindow : Window
         if (tool) { OpenTool(n.Id); return; }
         ListTitle.Text = n.IsAccount ? n.Name + " · " + T("Inbox") : n.Name;
         GroupToggle.IsChecked = Grouped;
+        UpdateSort();
         UpdateKinds();
         UpdateSaveSearch();
         Reload();
@@ -225,11 +226,12 @@ public partial class MainWindow : Window
         if (!keep && Messages.ItemCount == 0) { ListEmpty.IsVisible = false; ListSkeleton.Show(); }   // rows in the shape of mail, after 150 ms
         List<Msg> list;
         bool grouped = Grouped;
+        var sort = SortHere;   // a search keeps the order of the view it was typed in
         if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or SearchesHeader or <= SearchBase)
         {
             var id = folder.Id;
             var saved = SavedSearchOf(id);
-            list = await Task.Run(() => id == ScreenerView ? Screener.List() : saved is not null ? (grouped ? Group(saved.Run()) : saved.Run()) : VirtualList(id));
+            list = await Task.Run(() => id == ScreenerView ? Screener.List() : saved is not null ? (grouped ? Group(saved.Run(sort: sort, threads: true)) : saved.Run(sort: sort)) : VirtualList(id));
         }
         else
         {
@@ -237,7 +239,7 @@ public partial class MainWindow : Window
             if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
             var quick = Quick;
             int k = kind;
-            list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k)) : Store.List(folders, search, quick, k));
+            list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k, sort: sort, threads: true)) : Store.List(folders, search, quick, k, sort: sort));
         }
         if (version != listVersion) return;
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -258,10 +260,61 @@ public partial class MainWindow : Window
                 }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
-        SetList(list, keep ? Messages.SelectedItem as Msg : null);
+        SetList(list, keep ? Messages.SelectedItem as Msg : null, reveal);
+        reveal = false;
     }
 
-    /// <summary>One row per conversation, at the place of its newest message. The list comes newest first.</summary>
+    // ---------- sorting ----------
+
+    /// <summary>This folder's or view's order (kept per folder, as grouping is); newest first unless chosen.</summary>
+    Store.Sort SortHere => s.Sorts.GetValueOrDefault(FolderKey);
+    bool reveal;   // the next reload comes in another order: show the selected row where it went
+
+    /// <summary>The sort button: accent while the order isn't newest first, the order in its tooltip. Scheduled, Snoozed,
+    /// Awaiting reply and the Screener keep their own order (by time), so it isn't there.</summary>
+    void UpdateSort()
+    {
+        var sort = SortHere;
+        SortButton.IsChecked = sort != default;
+        ToolTip.SetTip(SortButton, sort.ToString());
+        Avalonia.Automation.AutomationProperties.SetName(SortButton, sort.ToString());
+        SortButton.IsVisible = folder?.Id is not (Scheduled or Snoozed or Waiting or ScreenerView);
+    }
+
+    /// <summary>Apple Mail's "Sort by" menu: the keys, then the two directions in words that fit the key; checkmarks on the current ones.</summary>
+    void SortMenu_Opening(object? sender, EventArgs e)
+    {
+        var sort = SortHere;
+        SortButton.IsChecked = sort != default;   // the click toggled it; it shows the order, not the click
+        var items = new List<Control> { new MenuItem { Header = T("Sort by"), IsEnabled = false } };
+        foreach (var key in Enum.GetValues<Store.SortKey>()) Add(Store.Sort.Name(key), key == sort.Key, sort.Pick(key));
+        items.Add(new Separator());
+        bool natural = Store.Sort.Of(sort.Key).Ascending;
+        Add(sort.Direction(natural), sort.Ascending == natural, sort with { Ascending = natural });
+        Add(sort.Direction(!natural), sort.Ascending != natural, sort with { Ascending = !natural });
+        items.Add(new Separator());
+        items.Add(new MenuItem { Header = T("Pinned messages stay on top"), IsEnabled = false });
+        ((MenuFlyout)sender!).ItemsSource = items;
+
+        void Add(string header, bool on, Store.Sort pick)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = on };
+            item.Click += (_, _) => SetSort(pick);
+            items.Add(item);
+        }
+    }
+
+    void SetSort(Store.Sort sort)
+    {
+        if (sort == default) s.Sorts.Remove(FolderKey);
+        else s.Sorts[FolderKey] = sort;
+        s.Save();
+        UpdateSort();
+        reveal = true;
+        Reload(keep: true);   // same rows, new order: the selection stays, and in view
+    }
+
+    /// <summary>One row per conversation, at the place of its first message in the list (Store.List with threads: its newest, in the list's order).</summary>
     static List<Msg> Group(List<Msg> flat)
     {
         var rows = new List<Msg>();
@@ -278,7 +331,8 @@ public partial class MainWindow : Window
 
     ScrollViewer? ListScroll => Messages.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
 
-    void SetList(List<Msg> list, Msg? select)
+    /// <summary><paramref name="reveal"/>: the rows moved (another order): the selected one is scrolled into view instead of keeping the scroll position.</summary>
+    void SetList(List<Msg> list, Msg? select, bool reveal = false)
     {
         var sv = ListScroll;
         var offset = sv?.Offset ?? default;
@@ -289,7 +343,8 @@ public partial class MainWindow : Window
         if (select is not null && list.Contains(select) && !keepSel.Contains(select)) keepSel.Add(select);
         foreach (var m in keepSel) Messages.SelectedItems?.Add(m);
         Messages.SelectionChanged += Messages_SelectionChanged;
-        if (sv is not null && select is not null) Dispatcher.UIThread.Post(() => sv.Offset = offset, DispatcherPriority.Loaded);
+        if (sv is not null && select is not null)
+            Dispatcher.UIThread.Post(reveal && list.Contains(select) ? () => Messages.ScrollIntoView(select) : () => sv.Offset = offset, DispatcherPriority.Loaded);
         ListEmpty.IsVisible = list.Count == 0;
         ListSkeleton.Hide(Messages);
         if (keepSel.Count == 0 && current is not null && !list.Contains(current)) ShowNothing();

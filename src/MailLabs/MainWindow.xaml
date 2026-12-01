@@ -65,6 +65,30 @@
             </Setter>
         </Style>
 
+        <!-- ModeChip's look for a button that opens a menu (the sort order): the icon turns accent while it isn't the default. -->
+        <Style x:Key="ModeButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Text1}" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingCapsule}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource RowHover}" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressFill}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="MsgItem" TargetType="ListBoxItem">
             <Setter Property="Padding" Value="12,9" />
             <Setter Property="Margin" Value="0,1" />
@@ -424,6 +448,7 @@
                         <TextBlock x:Name="ListTitle" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
                         <TextBlock x:Name="ListCount" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="8,2,0,0" />
                         <StackPanel x:Name="ListTools" DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="SortButton" Content="&#xE8CB;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeButton}" Click="Sort_Click" />
                             <ToggleButton x:Name="GroupToggle" Content="&#xE8BD;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeChip}" Click="Group_Click" IsChecked="True"
                                           ToolTip="{local:T 'Group by conversation in this folder'}" />
                             <ToggleButton x:Name="QuickUnread" Content="{local:T 'Unread'}" Style="{StaticResource Chip}" Click="Quick_Click" />

@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} 保留在这台计算机上；服务器未接受：{1}",
   "The server has no folder for it.": "服务器上没有对应的文件夹。",
   "Downloading messages… {0:N0} of {1:N0}": "正在下载邮件… {0:N0} / {1:N0}",
-  "Mail stored on this computer: {0}": "存储在这台计算机上的邮件：{0}"
+  "Mail stored on this computer: {0}": "存储在这台计算机上的邮件：{0}",
+  "Date": "日期",
+  "Newest first": "最新的在顶部",
+  "Oldest first": "最旧的在顶部",
+  "A to Z": "A 到 Z",
+  "Z to A": "Z 到 A",
+  "Largest first": "最大的在顶部",
+  "Smallest first": "最小的在顶部",
+  "On top": "在顶部",
+  "At the bottom": "在底部",
+  "Sort by": "排序依据",
+  "Sort: {0} · {1}": "排序：{0} · {1}",
+  "Pinned messages stay on top": "置顶邮件始终在最上方"
 }

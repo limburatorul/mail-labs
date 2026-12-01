@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} はこのコンピューターに保存されています。サーバーが受け付けませんでした: {1}",
   "The server has no folder for it.": "サーバーに該当するフォルダーがありません。",
   "Downloading messages… {0:N0} of {1:N0}": "メッセージをダウンロード中… {0:N0} / {1:N0}",
-  "Mail stored on this computer: {0}": "このコンピューターに保存されているメール: {0}"
+  "Mail stored on this computer: {0}": "このコンピューターに保存されているメール: {0}",
+  "Date": "日付",
+  "Newest first": "新しい順",
+  "Oldest first": "古い順",
+  "A to Z": "A から Z",
+  "Z to A": "Z から A",
+  "Largest first": "大きい順",
+  "Smallest first": "小さい順",
+  "On top": "上に表示",
+  "At the bottom": "下に表示",
+  "Sort by": "並べ替え",
+  "Sort: {0} · {1}": "並べ替え: {0} · {1}",
+  "Pinned messages stay on top": "ピン留めしたメッセージは常に先頭に表示されます"
 }

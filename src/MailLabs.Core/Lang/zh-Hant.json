@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} 保留在這台電腦上；伺服器未接受：{1}",
   "The server has no folder for it.": "伺服器上沒有對應的資料夾。",
   "Downloading messages… {0:N0} of {1:N0}": "正在下載郵件… {0:N0} / {1:N0}",
-  "Mail stored on this computer: {0}": "儲存在這台電腦上的郵件：{0}"
+  "Mail stored on this computer: {0}": "儲存在這台電腦上的郵件：{0}",
+  "Date": "日期",
+  "Newest first": "最新的在上方",
+  "Oldest first": "最舊的在上方",
+  "A to Z": "A 到 Z",
+  "Z to A": "Z 到 A",
+  "Largest first": "最大的在上方",
+  "Smallest first": "最小的在上方",
+  "On top": "在上方",
+  "At the bottom": "在下方",
+  "Sort by": "排序依據",
+  "Sort: {0} · {1}": "排序：{0} · {1}",
+  "Pinned messages stay on top": "釘選的郵件會留在頂端"
 }

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using MimeKit;
 using static MailLabs.Strings;
@@ -375,8 +376,91 @@ public static partial class Store
 
     [Flags] public enum Quick { None = 0, Unread = 1, Flagged = 2, Attachments = 4 }
 
-    /// <summary>The list for some folders, newest first, optionally narrowed by a full-text search and quick filters.</summary>
-    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000)
+    /// <summary>Settings keep these by name: new keys go at the END.</summary>
+    public enum SortKey { Date, From, Subject, Size, Unread, Starred, Attachments }
+
+    /// <summary>
+    /// The list's order. The default (Date, descending) is newest first; the second key is always the date, newest first,
+    /// and pinned messages stay on top whatever it is.
+    /// </summary>
+    public readonly record struct Sort(SortKey Key, bool Ascending)
+    {
+        /// <summary>A key in its natural direction: A to Z for senders and subjects, the rest highest (newest, largest, unread…) first.</summary>
+        public static Sort Of(SortKey key) => new(key, key is SortKey.From or SortKey.Subject);
+
+        /// <summary>A key chosen in the menu: the same one again turns the direction round.</summary>
+        public Sort Pick(SortKey key) => key == Key ? this with { Ascending = !Ascending } : Of(key);
+
+        public static string Name(SortKey key) => key switch
+        {
+            SortKey.From => T("From"), SortKey.Subject => T("Subject"), SortKey.Size => T("Size"), SortKey.Unread => T("Unread"),
+            SortKey.Starred => T("Starred"), SortKey.Attachments => T("Attachments"), _ => T("Date"),
+        };
+
+        /// <summary>The words for a direction of this key: "Newest first", "A to Z", "Largest first", "On top"…</summary>
+        public string Direction(bool ascending) => Key switch
+        {
+            SortKey.Date => ascending ? T("Oldest first") : T("Newest first"),
+            SortKey.From or SortKey.Subject => ascending ? T("A to Z") : T("Z to A"),
+            SortKey.Size => ascending ? T("Smallest first") : T("Largest first"),
+            _ => ascending ? T("At the bottom") : T("On top"),
+        };
+
+        /// <summary>"Sort: Date · Newest first", the sort button's tooltip and name.</summary>
+        public override string ToString() => T("Sort: {0} · {1}", Name(Key), Direction(Ascending));
+    }
+
+    /// <summary>Which conversation a message is in, as the list groups them (the windows' Group).</summary>
+    const string ConversationSql = "CASE WHEN m.thread<>'' THEN m.thread WHEN m.msgid<>'' THEN m.msgid ELSE '#'||m.id END";
+
+    /// <summary>What a sort compares, per message.</summary>
+    static string SortKeySql(SortKey key) => key switch
+    {
+        SortKey.From => "sort_text(CASE WHEN m.from_name<>'' THEN m.from_name ELSE m.from_addr END)",
+        SortKey.Subject => "sort_text(subject_base(m.subject))",
+        SortKey.Size => "m.size",
+        SortKey.Unread => "(m.flags & 1)=0",
+        SortKey.Starred => "(m.flags & 2)<>0",
+        SortKey.Attachments => "m.attach<>0",
+        _ => "m.date",
+    };
+
+    /// <summary>
+    /// The list's query. Flat: ORDER BY the key. With <paramref name="threads"/> each conversation's messages come together,
+    /// newest first, the conversation placed by its newest message (Date, From, Subject), its total size (Size), or any of
+    /// its messages being unread, starred, with attachments, pinned: window functions over the conversation, on the
+    /// messages' ids only (a narrow sort), then the rows joined by id. Newest first needs no windows: the flat order,
+    /// grouped by the window in the order rows come, is the same.
+    /// </summary>
+    static string ListSql(string where, Sort sort, bool threads, int limitArg)
+    {
+        var key = SortKeySql(sort.Key);
+        var dir = sort.Ascending ? "ASC" : "DESC";
+        if (!threads || sort == default)
+            return $"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, {key} {dir}, m.date DESC LIMIT ${limitArg}";
+        var whole = sort.Key switch { SortKey.Size => "sum", SortKey.From or SortKey.Subject => "first_value", _ => "max" };
+        return $"""
+            SELECT {MsgColsM} FROM (
+                SELECT m.id AS id_, m.date AS date_, max(m.pinned) OVER w AS pin_, {whole}({key}) OVER w AS key_, max(m.date) OVER w AS newest_, {ConversationSql} AS conv_
+                FROM messages m WHERE {where}
+                WINDOW w AS (PARTITION BY {ConversationSql} ORDER BY m.date DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+                ORDER BY pin_ DESC, key_ {dir}, newest_ DESC, conv_, date_ DESC LIMIT ${limitArg}) o
+            CROSS JOIN messages m ON m.id=o.id_
+            """;   // CROSS JOIN: o stays the outer loop, so its order is the rows' order
+    }
+
+    /// <summary>"Re: Fwd: AW: Budget" → "Budget": what Subject sorts by.</summary>
+    public static string BaseSubject(string subject) => ReplyPrefixes().Replace(subject, "");
+    [GeneratedRegex(@"^(\s*(re|fwd?|aw|wg|sv|vs|tr|rv|enc|odp|pd|ynt|rif|res|antw|回复|答复|转发|回覆|答覆|轉寄|轉送)\s*(\[\d+\]|\(\d+\))?\s*[:：])+\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReplyPrefixes();
+
+    /// <summary>What From and Subject compare: no accents and lower case, so "Ștefan" sorts with "Stefan", not after "Z".</summary>
+    // ponytail: code-point order after folding (fine for Latin and Cyrillic); a culture collation if a script ever needs it.
+    public static string SortText(string s) => Fold(s).ToLowerInvariant();
+
+    /// <summary>The list for some folders, in the given order (newest first by default), optionally narrowed by a full-text
+    /// search and quick filters. <paramref name="threads"/>: sorted as conversations, for the windows' Group.</summary>
+    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000, Sort sort = default, bool threads = false)
     {
         // Snoozed messages are away until their time comes; a search still finds them.
         var where = new StringBuilder(search.Trim().Length > 0 ? "1=1" : "m.id NOT IN (SELECT id FROM snooze)" + HideHeld("m.id"));   // and the Screener's held mail (StoreTools.cs)
@@ -394,8 +478,12 @@ public static partial class Store
             where.Append(" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH $1)");
         }
         args.Add(limit);
-        return Marked(Query($"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, m.date DESC LIMIT ${args.Count}",
-            ReadMsg, [.. args]));   // notes, muted, colours (StoreTools.cs)
+        using var c = Open();
+        c.CreateFunction("sort_text", (string s) => SortText(s), isDeterministic: true);
+        c.CreateFunction("subject_base", (string s) => BaseSubject(s), isDeterministic: true);
+        // A sort of 60,000 rows that doesn't follow the date spilled to a temp file with the default 2 MB cache (from 250 to 700 ms).
+        Exec(c, "PRAGMA cache_size=-65536; PRAGMA temp_store=MEMORY;");
+        return Marked(Query(c, ListSql(where.ToString(), sort, threads, args.Count), ReadMsg, [.. args]));   // notes, muted, colours (StoreTools.cs)
     }
 
     /// <summary>"from:ana invoice" → every word must appear, as a prefix; from:/to:/subject: pick the column.</summary>

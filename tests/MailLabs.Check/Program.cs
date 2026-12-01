@@ -196,6 +196,51 @@ Check(Store.WakeUp(DateTime.Now).Count == 0 && Store.WakeUp(DateTime.Now.AddHour
 Check(Store.List([folder], "", Store.Quick.None).Any(m => m.Id == first.Id), "and is in the list again");
 Store.SetPinned([first.Id], true);
 Check(Store.List([folder], "", Store.Quick.None)[0].Id == first.Id, "a pinned message is on top");
+
+// ---- sorting the list ----
+Check(Store.BaseSubject("Re: Fwd: AW: Budget") == "Budget" && Store.BaseSubject("RE[2]:  x") == "x" && Store.BaseSubject("Re:Re: x") == "x" && Store.BaseSubject("回复：会议") == "会议"
+    && Store.BaseSubject("Reply needed") == "Reply needed" && Store.BaseSubject("Report: Q3") == "Report: Q3", "sort: Re:, Fwd:, AW:, RE[2]: and 回复： come off a subject; words that only start like them stay");
+var sf = Store.EnsureFolder("A1", "Sorting", "Sorting", "");
+NewMsg Row(int uid, string thread, string subject, string name, string addr, int day, MF flags, long size, bool attach = false) =>
+    new(uid, $"<{uid}@s>", thread, subject, name, addr, "me@example.com", "", new DateTimeOffset(2026, 1, day, 9, 0, 0, TimeSpan.Zero), flags, size, "", attach);
+var sid = Store.Insert(sf, [
+    Row(1, "<1@s>", "Budget", "Ana", "ana@x.com", 1, MF.Seen, 200),
+    Row(2, "<1@s>", "Re: Budget", "Carol", "carol@x.com", 6, MF.Seen, 300),   // answers 1: one conversation, newest on the 6th
+    Row(3, "<3@s>", "Fwd: AW: apples", "", "bob@x.com", 2, MF.Seen | MF.Flagged, 5000),   // no name: sorts by the address
+    Row(4, "<4@s>", "Zebra", "Ștefan", "s@x.com", 5, MF.None, 100, attach: true),   // Ș sorts as S, not after Z
+    Row(5, "<5@s>", "RE: cherries", "Zoe", "zoe@x.com", 3, MF.Seen, 1000),
+]);
+long[] Order(Store.SortKey key, bool asc, bool threads = false) => [.. Store.List([sf], "", Store.Quick.None, sort: new(key, asc), threads: threads).Select(m => sid.IndexOf(m.Id) + 1L)];
+bool Is(long[] got, params long[] want) => got.SequenceEqual(want);
+Check(Is(Order(Store.SortKey.Date, false), 2, 4, 5, 3, 1) && Is(Order(Store.SortKey.Date, true), 1, 3, 5, 4, 2), "sort: date, newest or oldest first");
+Check(Is(Order(Store.SortKey.From, true), 1, 3, 2, 4, 5) && Is(Order(Store.SortKey.From, false), 5, 4, 2, 3, 1), "sort: from by name, else address, accents and case ignored, A to Z and Z to A");
+Check(Is(Order(Store.SortKey.Subject, true), 3, 2, 1, 5, 4) && Is(Order(Store.SortKey.Subject, false), 4, 5, 2, 1, 3), "sort: subject without Re:/Fwd:, equal subjects newest first");
+Check(Is(Order(Store.SortKey.Size, false), 3, 5, 2, 1, 4) && Is(Order(Store.SortKey.Size, true), 4, 1, 2, 5, 3), "sort: size, largest or smallest first");
+Check(Is(Order(Store.SortKey.Unread, false), 4, 2, 5, 3, 1) && Is(Order(Store.SortKey.Starred, false), 3, 2, 4, 5, 1) && Is(Order(Store.SortKey.Attachments, false), 4, 2, 5, 3, 1)
+    && Is(Order(Store.SortKey.Unread, true), 2, 5, 3, 1, 4), "sort: unread, starred, with attachments on top (or at the bottom), then newest first");
+// Conversations: each one's messages together, newest first; the conversation placed by its newest message, or its total size.
+// Newest first comes flat (the windows' Group puts a conversation where its first message is): 1 and 2 are one conversation.
+long[] Rows(long[] order) => [.. order.Select(x => x == 1 ? 2 : x).Distinct()];
+Check(Is(Rows(Order(Store.SortKey.Date, false, true)), 2, 4, 5, 3) && Is(Order(Store.SortKey.Date, true, true), 3, 5, 4, 2, 1), "sort: a conversation goes by its newest message");
+Check(Is(Order(Store.SortKey.From, true, true), 3, 2, 1, 4, 5) && Is(Order(Store.SortKey.Size, false, true), 3, 5, 2, 1, 4) && Is(Order(Store.SortKey.Size, true, true), 4, 2, 1, 5, 3),
+    "sort: a conversation goes by its newest message's sender, by its total size");
+Store.SetFlags([(sid[0], MF.None)]);   // the older message of the conversation unread
+Check(Is(Order(Store.SortKey.Unread, false, true), 2, 1, 4, 5, 3) && Is(Order(Store.SortKey.Unread, false), 4, 1, 2, 5, 3), "sort: a conversation is unread when any of its messages is");
+Store.SetPinned([sid[0]], true);
+Check(Is(Order(Store.SortKey.From, false), 1, 5, 4, 2, 3) && Is(Order(Store.SortKey.Size, false, true), 2, 1, 3, 5, 4), "sort: pinned stays on top whatever the order, and takes its conversation with it");
+Check(new Store.Sort(Store.SortKey.Date, false) == default && Store.Sort.Of(Store.SortKey.From).Ascending && !Store.Sort.Of(Store.SortKey.Size).Ascending
+    && default(Store.Sort).Pick(Store.SortKey.Date) == new Store.Sort(Store.SortKey.Date, true) && default(Store.Sort).Pick(Store.SortKey.Subject) == new Store.Sort(Store.SortKey.Subject, true)
+    && new Store.Sort(Store.SortKey.Subject, true).Pick(Store.SortKey.Subject) == new Store.Sort(Store.SortKey.Subject, false), "sort: newest first by default; a key in its own direction; the same key again turns it round");
+// Kept per folder in settings.json (Settings' own JSON options), and an older file without them loads as newest first everywhere.
+var sortJson = new System.Text.Json.JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
+var kept = new Settings();
+kept.Sorts["A1|INBOX"] = new(Store.SortKey.From, true);
+kept.Sorts["all-1"] = new(Store.SortKey.Size, false);
+var back = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(kept, sortJson), sortJson)!;
+var older = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"FlatFolders":["A1|Sent"],"ListWidth":380}""", sortJson)!;
+Check(back.Sorts.Count == 2 && back.Sorts["A1|INBOX"] == new Store.Sort(Store.SortKey.From, true) && back.Sorts["all-1"].Key == Store.SortKey.Size
+    && System.Text.Json.JsonSerializer.Serialize(kept, sortJson).Contains("\"From\"") && older.Sorts.Count == 0 && older.Sorts.GetValueOrDefault("A1|Sent") == default,
+    "sort: each folder's order goes through settings.json by name; an older file loads with newest first");
 var task = new TaskItem { Title = "Call Ana", Due = DateTime.Today.AddHours(9) };
 Store.SaveTask(task);
 task.Done = true; Store.SaveTask(task);

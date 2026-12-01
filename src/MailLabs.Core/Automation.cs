@@ -136,7 +136,8 @@ public static partial class Automation
         check             Checks the accounts for new mail now and waits for it; counts what arrived since the
                           previous check (or since Mail Labs started).  --account
         list              Lists the messages: id, date, from, subject, separated by tabs; 1 when none.
-                          selection, --json (dates in UTC)
+                          selection, --json (dates in UTC), --sort date|from|subject|size (pinned first, then
+                          newest first; from and subject A to Z, size largest first), --asc or --desc
         save-attachments  Saves the attached files into a folder; never overwrites.
                           selection, --to <folder>, --types pdf,xlsx, --name "{date}-{from}-{subject}-{name}",
                           --mark-read
@@ -163,7 +164,7 @@ public static partial class Automation
     {
         ["send"] = (["account", "from", "to", "cc", "bcc", "subject", "body", "body-file", "attach", "template", "signature"], ["html", "sign", "encrypt", "no-signature"]),
         ["check"] = (["account"], []),
-        ["list"] = (SelectValues, [.. SelectFlags, "json"]),
+        ["list"] = ([.. SelectValues, "sort"], [.. SelectFlags, "json", "asc", "desc"]),
         ["save-attachments"] = ([.. SelectValues, "to", "types", "name"], [.. SelectFlags, "mark-read"]),
         ["export"] = ([.. SelectValues, "to", "format"], SelectFlags),
         ["apply"] = ([.. SelectValues, "quick-step", "filter"], SelectFlags),
@@ -256,6 +257,7 @@ public static partial class Automation
             case "empty":
                 if (!a.Has("trash") && !a.Has("spam")) throw new Fail("empty takes --trash and/or --spam.");
                 break;
+            case "list": SortOf(a); break;
             case "save-attachments": a.Need("to"); break;
             case "export":
                 a.Need("to");
@@ -510,11 +512,11 @@ public static partial class Automation
     }
 
     /// <summary>
-    /// The messages the selection options name, newest first: --id (repeatable), or a search (--search, or a saved one
+    /// The messages the selection options name, newest first or as <paramref name="sort"/> says: --id (repeatable, in its order), or a search (--search, or a saved one
     /// by name; neither: everything) in --account / --folder (default: every folder but Spam and Trash), narrowed by
     /// --unread, --attachments and --since, at most --limit (500).
     /// </summary>
-    internal static List<Msg> Select(Args a, bool unreadIsFilter = true)
+    internal static List<Msg> Select(Args a, bool unreadIsFilter = true, Store.Sort sort = default)
     {
         var ids = Ids(a);
         string? search = a.One("search"), saved = a.One("saved-search"), folder = a.One("folder");
@@ -537,9 +539,9 @@ public static partial class Automation
             list = ids.Select(Store.Message).OfType<Msg>().Where(m => !scoped || scope.Contains(m.Folder));
         else if (saved is not null)
             list = (Mailer.S.SavedSearches.ToArray().FirstOrDefault(x => x.Name.Equals(saved, ic)) ?? throw new Fail($"No such saved search: {saved}"))
-                .Run(200_000).Where(m => !scoped || scope.Contains(m.Folder));
+                .Run(200_000, sort).Where(m => !scoped || scope.Contains(m.Folder));
         else
-            list = scope.Count == 0 ? [] : Store.List(scope, search ?? "", quick, limit: since is null ? limit : 200_000);
+            list = scope.Count == 0 ? [] : Store.List(scope, search ?? "", quick, limit: since is null ? limit : 200_000, sort: sort);
 
         if (quick.HasFlag(Store.Quick.Unread)) list = list.Where(m => !m.Flags.HasFlag(MF.Seen));
         if (since is { } from) list = list.Where(m => m.Date >= from);
@@ -549,6 +551,20 @@ public static partial class Automation
     }
 
     static List<long> Ids(Args a) => [.. a.All("id").Select(t => long.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : throw new Fail($"--id takes a message's number, not {t}")).Distinct()];
+
+    /// <summary>list's --sort date|from|subject|size, --asc or --desc (neither: the key's own direction, as in the window's menu).</summary>
+    internal static Store.Sort SortOf(Args a)
+    {
+        if (a.Has("asc") && a.Has("desc")) throw new Fail("Use --asc or --desc, not both.");
+        bool given = a.Values.ContainsKey("sort") || a.Has("asc") || a.Has("desc");
+        if (given && a.Values.ContainsKey("id")) throw new Fail("--id lists the messages in the order given: no --sort, --asc or --desc with it.");
+        var sort = Store.Sort.Of((a.One("sort") ?? "date").ToLowerInvariant() switch
+        {
+            "date" => Store.SortKey.Date, "from" => Store.SortKey.From, "subject" => Store.SortKey.Subject, "size" => Store.SortKey.Size,
+            _ => throw new Fail("--sort is date, from, subject or size."),
+        });
+        return a.Has("asc") || a.Has("desc") ? sort with { Ascending = a.Has("asc") } : sort;
+    }
 
     static int Limit(Args a) => a.One("limit") is not { } lim ? 500 : int.TryParse(lim, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : throw new Fail("--limit takes a number above 0.");
 
@@ -566,7 +582,7 @@ public static partial class Automation
 
     static Result List(Args a)
     {
-        var msgs = Select(a);
+        var msgs = Select(a, sort: SortOf(a));
         var folders = Store.Folders().ToDictionary(f => f.Id);
         var accounts = Mailer.S.Accounts.ToArray().ToDictionary(x => x.Id);
         if (!a.Has("json"))

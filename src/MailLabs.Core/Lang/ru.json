@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} остается на этом компьютере; сервер не принял сообщение: {1}",
   "The server has no folder for it.": "На сервере нет подходящей папки.",
   "Downloading messages… {0:N0} of {1:N0}": "Загрузка сообщений… {0:N0} из {1:N0}",
-  "Mail stored on this computer: {0}": "Почта на этом компьютере: {0}"
+  "Mail stored on this computer: {0}": "Почта на этом компьютере: {0}",
+  "Date": "Дата",
+  "Newest first": "Сначала новые",
+  "Oldest first": "Сначала старые",
+  "A to Z": "От А до Я",
+  "Z to A": "От Я до А",
+  "Largest first": "Сначала большие",
+  "Smallest first": "Сначала маленькие",
+  "On top": "Сверху",
+  "At the bottom": "Снизу",
+  "Sort by": "Сортировка",
+  "Sort: {0} · {1}": "Сортировка: {0} · {1}",
+  "Pinned messages stay on top": "Закреплённые сообщения остаются вверху"
 }

@@ -101,6 +101,11 @@
           </Grid>
           <DockPanel DockPanel.Dock="Top" Margin="6,0,4,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <ToggleButton x:Name="SortButton" Classes="chip mode" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Sort}">
+                <ToggleButton.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="SortMenu_Opening" />
+                </ToggleButton.Flyout>
+              </ToggleButton>
               <ToggleButton x:Name="GroupToggle" Classes="chip mode" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Conversation}" IsChecked="True" Click="Group_Click" ToolTip.Tip="{local:T 'Group by conversation in this folder'}" />
               <ToggleButton x:Name="QuickUnread" Classes="chip" Content="{local:T 'Unread'}" Click="Quick_Click" />
               <ToggleButton x:Name="QuickFlagged" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Star}" Click="Quick_Click" ToolTip.Tip="{local:T 'Starred'}" />

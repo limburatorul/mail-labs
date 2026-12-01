@@ -766,5 +766,17 @@
   "{0} is kept on this computer; the server didn't take it: {1}": "{0} bu bilgisayarda tutuluyor; sunucu kabul etmedi: {1}",
   "The server has no folder for it.": "Sunucuda bunun için bir klasör yok.",
   "Downloading messages… {0:N0} of {1:N0}": "İletiler indiriliyor… {0:N0} / {1:N0}",
-  "Mail stored on this computer: {0}": "Bu bilgisayarda depolanan postalar: {0}"
+  "Mail stored on this computer: {0}": "Bu bilgisayarda depolanan postalar: {0}",
+  "Date": "Tarih",
+  "Newest first": "En yeni üstte",
+  "Oldest first": "En eski üstte",
+  "A to Z": "A'dan Z'ye",
+  "Z to A": "Z'den A'ya",
+  "Largest first": "En büyük üstte",
+  "Smallest first": "En küçük üstte",
+  "On top": "Üstte",
+  "At the bottom": "Altta",
+  "Sort by": "Sıralama ölçütü",
+  "Sort: {0} · {1}": "Sıralama: {0} · {1}",
+  "Pinned messages stay on top": "Sabitlenen iletiler üstte kalır"
 }
