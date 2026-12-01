@@ -94,10 +94,11 @@ public partial class MainWindow : Window
             roots.Add(new FolderNode { Id = AllUnread, Name = T("Unread"), Role = "all" });
             roots.Add(new FolderNode { Id = AllStarred, Name = T("Starred"), Role = "flagged" });
         }
-        var (scheduled, snoozed, waiting) = VirtualPresence();
+        var (scheduled, snoozed, waiting, reminders) = VirtualPresence();
         if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
         if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
         if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
+        if (reminders) roots.Add(new FolderNode { Id = Reminded, Name = T(Reminders.ViewName), Role = "reminders", Unread = Reminders.List().Count });
         AddToolNodes();
         foreach (var a in s.Accounts)
         {
@@ -187,6 +188,7 @@ public partial class MainWindow : Window
         foreach (var r in roots.Where(r => r.IsAccount)) r.Unread = r.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
         UpdateUnifiedCounts(counts);
         RefreshToolCounts();
+        if (roots.FirstOrDefault(r => r.Id == Reminded) is { } rem) rem.Unread = Reminders.List().Count;
         var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
         if (tray is not null) tray.Text = total > 0 ? T("Mail Labs ({0} unread)", total) : "Mail Labs";
         Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
@@ -211,7 +213,7 @@ public partial class MainWindow : Window
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
             AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
-            ScreenerView or SendersView or AttachmentsView => [],   // they span every folder: any change reloads them
+            ScreenerView or SendersView or AttachmentsView or Reminded => [],   // they span every folder: any change reloads them
             <= FirstSearch => SearchOf(folder)?.Folders() ?? [],
             _ => [folder.Id],
         };
@@ -220,12 +222,14 @@ public partial class MainWindow : Window
     void Folders_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (e.NewValue is not FolderNode n) return;
+        // The tree built again (a view came or went: Reminders, Snoozed…) selects the same folder anew: the list and the open message stay.
+        bool same = folder is { } old && old.Id == n.Id && old.AccountId == n.AccountId && old.Path == n.Path;
         folder = n;
         ListTitle.Text = n.IsAccount ? n.Name + " · " + T("Inbox") : n.Name;
         GroupToggle.IsChecked = Grouped;
         UpdateSort();
         UpdateKinds();
-        Reload();
+        Reload(keep: same);
     }
 
     // ---------- the list ----------
@@ -242,7 +246,7 @@ public partial class MainWindow : Window
         if (ReloadTool(version, ref search)) return;   // Senders, Attachments (MainWindow.Tools.cs)
         if (!keep) ListLoading();
         List<Msg> list;
-        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView)
+        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or Reminded)
         {
             var id = folder.Id;
             list = await Task.Run(() => VirtualList(id));
@@ -271,7 +275,7 @@ public partial class MainWindow : Window
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
                     o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color;
+                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }
@@ -337,7 +341,7 @@ public partial class MainWindow : Window
     bool reveal;   // the next reload comes in another order: show the selected row where it went
 
     /// <summary>The sort button: accent while the order isn't newest first, the order in its tooltip. Scheduled, Snoozed,
-    /// Awaiting reply and the Screener keep their own order (by time), so it isn't there.</summary>
+    /// Awaiting reply, the Screener and Reminders keep their own order (by time), so it isn't there.</summary>
     void UpdateSort()
     {
         var sort = SortHere;
@@ -345,7 +349,7 @@ public partial class MainWindow : Window
         else SortButton.ClearValue(ForegroundProperty);
         SortButton.ToolTip = sort.ToString();
         System.Windows.Automation.AutomationProperties.SetName(SortButton, sort.ToString());
-        SortButton.Visibility = folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView ? Visibility.Collapsed : Visibility.Visible;
+        SortButton.Visibility = folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or Reminded ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Apple Mail's "Sort by" menu: the keys, then the two directions in words that fit the key; checkmarks on the current ones.</summary>
@@ -573,6 +577,7 @@ public partial class MainWindow : Window
             UpdateReadButton();
         });
         UpdateReadButton();
+        UpdateRemindButton();
 
         if (Grouped)
         {
@@ -971,6 +976,7 @@ public partial class MainWindow : Window
             TagMenu.Items.Add(item);
         }
         SnoozeMenu_Opening(SnoozeMenu, sel);
+        FillRemindMenu(RemindMenu, sel);
         PinMenu.Header = sel.All(m => m.Pinned) ? T("Unpin") : T("Pin to top");
         EditScheduledMenu.Visibility = sel[0].OutboxId > 0 ? Visibility.Visible : Visibility.Collapsed;
         StopWaitingMenu.Visibility = folder?.Id == Waiting ? Visibility.Visible : Visibility.Collapsed;
@@ -1206,7 +1212,13 @@ public partial class MainWindow : Window
         menu.Items.Add(T("Exit"), null, (_, _) => Exit());
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray(); };
-        tray.BalloonTipClicked += (_, _) => ShowFromTray();
+        tray.BalloonTipClicked += (_, _) =>
+        {
+            ShowFromTray();
+            if (balloonMessage is { } id) GoToMessage(id);   // a reminder's: its message opens
+            balloonMessage = null;
+        };
+        tray.BalloonTipClosed += (_, _) => balloonMessage = null;
     }
 
     void Notify(string account, List<(string From, string Subject)> items)

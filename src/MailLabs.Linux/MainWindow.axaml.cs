@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     public bool Quitting { get; set; }
     bool ending;
 
-    const long AllInboxes = -1, AllUnread = -2, AllStarred = -3, Scheduled = -4, Snoozed = -5, Waiting = -6;
+    const long AllInboxes = -1, AllUnread = -2, AllStarred = -3, Scheduled = -4, Snoozed = -5, Waiting = -6, Reminded = -10;
     // The mail tools (MainWindow.Tools.cs): saved search i is SearchBase - i.
     const long ScreenerView = -7, SendersView = -8, FilesView = -9, SearchesHeader = -99, SearchBase = -100;
 
@@ -81,10 +81,11 @@ public partial class MainWindow : Window
             roots.Add(new FolderNode { Id = AllUnread, Name = T("Unread"), Role = "all" });
             roots.Add(new FolderNode { Id = AllStarred, Name = T("Starred"), Role = "flagged" });
         }
-        var (scheduled, snoozed, waiting) = VirtualPresence();
+        var (scheduled, snoozed, waiting, reminders) = VirtualPresence();
         if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
         if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
         if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
+        if (reminders) roots.Add(new FolderNode { Id = Reminded, Name = T(Reminders.ViewName), Role = "reminders", Unread = Reminders.List().Count });
         if (s.ScreenerOn) roots.Add(new FolderNode { Id = ScreenerView, Name = T(Screener.ViewName), Role = "screener", Unread = Screener.Count() });
         if (s.SavedSearches.Count > 0)
         {
@@ -157,6 +158,7 @@ public partial class MainWindow : Window
         foreach (var n in All(roots).Where(n => n.Id > 0)) n.Unread = counts.GetValueOrDefault(n.Id);
         foreach (var r in roots.Where(r => r.IsAccount)) r.Unread = r.Children.Where(c => c.Role == "inbox").Sum(c => c.Unread);
         if (roots.FirstOrDefault(r => r.Id == ScreenerView) is { } screener) screener.Unread = Screener.Count();
+        if (roots.FirstOrDefault(r => r.Id == Reminded) is { } rem) rem.Unread = Reminders.List().Count;
         UpdateUnifiedCounts(counts);
         var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
         (Application.Current as App)?.SetTrayText(total > 0 ? T("Mail Labs ({0} unread)", total) : "Mail Labs");
@@ -177,7 +179,7 @@ public partial class MainWindow : Window
         {
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
             AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
-            Scheduled or Snoozed or Waiting or ScreenerView or SendersView or FilesView or SearchesHeader => [],
+            Scheduled or Snoozed or Waiting or ScreenerView or SendersView or FilesView or SearchesHeader or Reminded => [],
             <= SearchBase => SavedSearchOf(folder.Id)?.Folders() ?? [],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
             _ => [folder.Id],
@@ -187,6 +189,8 @@ public partial class MainWindow : Window
     void Folders_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (Folders.SelectedItem is not FolderNode n) return;
+        // The tree built again (a view came or went: Reminders, Snoozed…) selects the same folder anew: the list and the open message stay.
+        bool same = folder is { } old && old.Id == n.Id && old.AccountId == n.AccountId && old.Path == n.Path;
         folder = n;
         bool tool = n.Id is SendersView or FilesView;
         ToolView.IsVisible = tool;
@@ -197,7 +201,7 @@ public partial class MainWindow : Window
         UpdateSort();
         UpdateKinds();
         UpdateSaveSearch();
-        Reload();
+        Reload(keep: same);
     }
 
     // ---------- the list ----------
@@ -228,7 +232,7 @@ public partial class MainWindow : Window
         List<Msg> list;
         bool grouped = Grouped;
         var sort = SortHere;   // a search keeps the order of the view it was typed in
-        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or SearchesHeader or <= SearchBase)
+        if (search.Length == 0 && folder?.Id is Scheduled or Snoozed or Waiting or ScreenerView or Reminded or SearchesHeader or <= SearchBase)
         {
             var id = folder.Id;
             var saved = SavedSearchOf(id);
@@ -255,7 +259,7 @@ public partial class MainWindow : Window
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
                     o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members; o.Pinned = n.Pinned;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color;
+                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }
@@ -272,14 +276,14 @@ public partial class MainWindow : Window
     bool reveal;   // the next reload comes in another order: show the selected row where it went
 
     /// <summary>The sort button: accent while the order isn't newest first, the order in its tooltip. Scheduled, Snoozed,
-    /// Awaiting reply and the Screener keep their own order (by time), so it isn't there.</summary>
+    /// Awaiting reply, the Screener and Reminders keep their own order (by time), so it isn't there.</summary>
     void UpdateSort()
     {
         var sort = SortHere;
         SortButton.IsChecked = sort != default;
         ToolTip.SetTip(SortButton, sort.ToString());
         Avalonia.Automation.AutomationProperties.SetName(SortButton, sort.ToString());
-        SortButton.IsVisible = folder?.Id is not (Scheduled or Snoozed or Waiting or ScreenerView);
+        SortButton.IsVisible = folder?.Id is not (Scheduled or Snoozed or Waiting or ScreenerView or Reminded);
     }
 
     /// <summary>Apple Mail's "Sort by" menu: the keys, then the two directions in words that fit the key; checkmarks on the current ones.</summary>
@@ -457,6 +461,7 @@ public partial class MainWindow : Window
             UpdateReadButton();
         });
         UpdateReadButton();
+        UpdateRemindButton();
 
         if (Grouped && m.OutboxId == 0)
         {
@@ -841,6 +846,7 @@ public partial class MainWindow : Window
         }
         TagMenu.ItemsSource = tags;
         SnoozeMenu.ItemsSource = SnoozeItems(sel);
+        RemindMenu.ItemsSource = RemindItems(sel);
         PinMenu.Header = sel.All(m => m.Pinned) ? T("Unpin") : T("Pin to top");
         EditScheduledMenu.IsVisible = sel[0].OutboxId > 0;
         StopWaitingMenu.IsVisible = folder?.Id == Waiting;

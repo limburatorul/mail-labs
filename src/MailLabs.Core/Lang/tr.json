@@ -784,5 +784,15 @@
   "Mark messages as read": "İletileri okundu olarak işaretle",
   "When opened": "Açıldığında",
   "After 3 seconds": "3 saniye sonra",
-  "Never (mark by hand)": "Hiçbir zaman (elle işaretle)"
+  "Never (mark by hand)": "Hiçbir zaman (elle işaretle)",
+  "Reminders": "Anımsatıcılar",
+  "Remind me": "Bana anımsat",
+  "Remind me…": "Bana anımsat…",
+  "Reminder: {0}": "Anımsatıcı: {0}",
+  "Reminder": "Anımsatıcı",
+  "{0} reminders": "{0} anımsatıcı",
+  "This evening": "Bu akşam",
+  "Tomorrow morning": "Yarın sabah",
+  "Pick a date and time…": "Tarih ve saat seç…",
+  "Remove reminder": "Anımsatıcıyı kaldır"
 }

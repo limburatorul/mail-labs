@@ -137,6 +137,7 @@
                   <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
                   <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
                   <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
+                  <MenuItem x:Name="RemindMenu" Header="{local:T 'Remind me'}" />
                   <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGesture="P" Click="Pin_Click" />
                   <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
                   <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
@@ -180,6 +181,7 @@
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Reply}" Foreground="{DynamicResource Text2}" IsVisible="{Binding Answered}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" Foreground="{DynamicResource Text2}" IsVisible="{Binding Clip}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Star}" Foreground="{DynamicResource Star}" IsVisible="{Binding Flagged}" />
+                      <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Bell}" Foreground="{DynamicResource AccentText}" IsVisible="{Binding HasReminder}" ToolTip.Tip="{Binding ReminderTip}" />
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Pin}" Foreground="{DynamicResource AccentText}" IsVisible="{Binding Pinned}" />
                     </StackPanel>
                     <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
@@ -200,6 +202,7 @@
                       <StackPanel Orientation="Horizontal">
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Bell}" ToolTip.Tip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{Binding ReadLabel}" Click="QuickRead_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
                         <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.QuickStep}" ToolTip.Tip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickSteps_Click" />
@@ -249,6 +252,7 @@
                   <Button x:Name="SpamButton" Classes="icon" Content="{x:Static local:Icons.Spam}" ToolTip.Tip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
                   <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
                   <Button x:Name="ReadButton" Classes="icon" Content="{x:Static local:Icons.Mail}" Click="ToggleRead_Click" />
+                  <Button x:Name="RemindButton" Classes="icon" Content="{x:Static local:Icons.Bell}" Click="Remind_Click" />
                   <Button x:Name="StarButton" Classes="icon" Content="{x:Static local:Icons.Star}" ToolTip.Tip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
                   <Button x:Name="NoteButton" Classes="icon" Content="{x:Static local:Icons.Note}" ToolTip.Tip="{local:T 'Note'}" AutomationProperties.Name="{local:T 'Note'}" Click="ReaderNote_Click" />
                   <Button x:Name="MoreButton" Classes="icon" Content="{x:Static local:Icons.More}" ToolTip.Tip="{local:T 'More'}">

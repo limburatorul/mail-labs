@@ -784,5 +784,15 @@
   "Mark messages as read": "Отмечать сообщения как прочитанные",
   "When opened": "При открытии",
   "After 3 seconds": "Через 3 секунды",
-  "Never (mark by hand)": "Никогда (отмечать вручную)"
+  "Never (mark by hand)": "Никогда (отмечать вручную)",
+  "Reminders": "Напоминания",
+  "Remind me": "Напомнить",
+  "Remind me…": "Напомнить…",
+  "Reminder: {0}": "Напоминание: {0}",
+  "Reminder": "Напоминание",
+  "{0} reminders": "{0} напоминание|{0} напоминания|{0} напоминаний",
+  "This evening": "Сегодня вечером",
+  "Tomorrow morning": "Завтра утром",
+  "Pick a date and time…": "Выбрать дату и время…",
+  "Remove reminder": "Удалить напоминание"
 }

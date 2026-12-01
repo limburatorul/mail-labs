@@ -784,5 +784,15 @@
   "Mark messages as read": "メッセージを既読にする",
   "When opened": "開いたとき",
   "After 3 seconds": "3 秒後",
-  "Never (mark by hand)": "しない (手動で既読にする)"
+  "Never (mark by hand)": "しない (手動で既読にする)",
+  "Reminders": "リマインダー",
+  "Remind me": "リマインド",
+  "Remind me…": "リマインド…",
+  "Reminder: {0}": "リマインダー: {0}",
+  "Reminder": "リマインダー",
+  "{0} reminders": "{0} 件のリマインダー",
+  "This evening": "今晩",
+  "Tomorrow morning": "明日の朝",
+  "Pick a date and time…": "日時を選択…",
+  "Remove reminder": "リマインダーを削除"
 }

@@ -251,6 +251,10 @@
     <Style Selector="Button.icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource PressFill}" />
     </Style>
+    <!-- An icon button that shows a state (the reader's bell while a reminder is set): the icon in the accent. -->
+    <Style Selector="Button.icon.on /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+    </Style>
     <Style Selector="Button.icon:disabled">
       <Setter Property="Opacity" Value="0.3" />
     </Style>

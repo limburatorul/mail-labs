@@ -784,5 +784,15 @@
   "Mark messages as read": "Nachrichten als gelesen markieren",
   "When opened": "Beim Öffnen",
   "After 3 seconds": "Nach 3 Sekunden",
-  "Never (mark by hand)": "Nie (von Hand markieren)"
+  "Never (mark by hand)": "Nie (von Hand markieren)",
+  "Reminders": "Erinnerungen",
+  "Remind me": "Erinnern",
+  "Remind me…": "Erinnern…",
+  "Reminder: {0}": "Erinnerung: {0}",
+  "Reminder": "Erinnerung",
+  "{0} reminders": "{0} Erinnerung|{0} Erinnerungen",
+  "This evening": "Heute Abend",
+  "Tomorrow morning": "Morgen früh",
+  "Pick a date and time…": "Datum und Uhrzeit wählen…",
+  "Remove reminder": "Erinnerung entfernen"
 }

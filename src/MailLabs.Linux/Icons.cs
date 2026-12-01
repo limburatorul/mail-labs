@@ -26,7 +26,8 @@ public static class Icons
     public static readonly string ChevronUp = "\uF2B6";   // chevron_up
     public static readonly string ChevronLeft = "\uF2AA";   // chevron_left
     public static readonly string Conversation = "\uF8C8";   // chat_multiple
-    public static readonly string Sort = "";   // arrow_sort
+    public static readonly string Sort = "\uF18A";   // arrow_sort
+    public static readonly string Bell = "\uF114";   // alert
     public static readonly string Pin = "\uF601";   // pin
     public static readonly string Snooze = "\uEB2D";   // snooze
     public static readonly string MailRead = "\uF521";   // mail_read

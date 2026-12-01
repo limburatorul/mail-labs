@@ -784,5 +784,15 @@
   "Mark messages as read": "將郵件標示為已讀",
   "When opened": "開啟時",
   "After 3 seconds": "3 秒後",
-  "Never (mark by hand)": "從不（手動標示）"
+  "Never (mark by hand)": "從不（手動標示）",
+  "Reminders": "提醒",
+  "Remind me": "提醒我",
+  "Remind me…": "提醒我…",
+  "Reminder: {0}": "提醒：{0}",
+  "Reminder": "提醒",
+  "{0} reminders": "{0} 個提醒",
+  "This evening": "今晚",
+  "Tomorrow morning": "明天早上",
+  "Pick a date and time…": "選擇日期和時間…",
+  "Remove reminder": "移除提醒"
 }

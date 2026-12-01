@@ -784,5 +784,15 @@
   "Mark messages as read": "Oznaczaj wiadomości jako przeczytane",
   "When opened": "Po otwarciu",
   "After 3 seconds": "Po 3 sekundach",
-  "Never (mark by hand)": "Nigdy (oznaczaj ręcznie)"
+  "Never (mark by hand)": "Nigdy (oznaczaj ręcznie)",
+  "Reminders": "Przypomnienia",
+  "Remind me": "Przypomnij mi",
+  "Remind me…": "Przypomnij mi…",
+  "Reminder: {0}": "Przypomnienie: {0}",
+  "Reminder": "Przypomnienie",
+  "{0} reminders": "{0} przypomnienie|{0} przypomnienia|{0} przypomnień",
+  "This evening": "Dziś wieczorem",
+  "Tomorrow morning": "Jutro rano",
+  "Pick a date and time…": "Wybierz datę i godzinę…",
+  "Remove reminder": "Usuń przypomnienie"
 }

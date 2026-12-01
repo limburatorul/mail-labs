@@ -108,6 +108,11 @@ static class AutomationCheck
         check(Do("list", "--sort", "colour") is { Code: 2 } && Do("list", "--asc", "--desc") is { Code: 2 } && Do("list", "--sort") is { Code: 2 }
             && Do("list", "--id", m1.ToString(), "--sort", "from") is { Code: 2 } && Do("mark", "--read", "--folder", "inbox", "--sort", "from") is { Code: 2 } r9 && r9.Err.Contains("Unknown option"),
             "cli: an unknown --sort, --asc with --desc, --sort with --id or outside list are exit 2");
+        check(Do("remind", "--id", m1.ToString(), "--at", "2030-01-02 08:00") is { Code: 0, Out: "1 set" } && Reminders.List().Single().At == new DateTime(2030, 1, 2, 8, 0, 0)
+            && Do("remind", "--id", m1.ToString(), "--clear") is { Code: 0, Out: "1 cleared" } && !Reminders.Any()
+            && Do("remind", "--id", m1.ToString()) is { Code: 2 } && Do("remind", "--id", m1.ToString(), "--at", "tomorrow") is { Code: 2 } && Do("remind", "--at", "2030-01-02 08:00") is { Code: 2 }
+            && Do("remind", "--id", m1.ToString(), "--clear", "--at", "2030-01-02 08:00") is { Code: 2 } && Do("remind", "--id", "999999", "--clear") is { Code: 1 },
+            "cli: remind --id --at sets a reminder, --clear takes it off; neither, both, a bad time or no --id are exit 2");
         check(Ids("--search", "menu") is [var s1, var s2] && s1 == m1 && s2 == m5 && Ids("--search", "menu", "--sort", "subject", "--desc") is [var s3, var s4] && s3 == m5 && s4 == m1,
             "cli: list --sort orders the selection");
 

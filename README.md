@@ -27,6 +27,7 @@ A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and 
 
 **Inbox tools**
 - Snooze (Later today, Tomorrow, This weekend, Next week, any time): the message leaves the list and comes back unread at that time.
+- Remind me (Later today, This evening, Tomorrow morning, Next week, any time): the message stays where it is; at that time a notification, the message marked unread and on top of the Reminders view. A reminder follows its message to another folder, and one missed while Mail Labs was closed comes at the next start.
 - Pin to top (P). Quick actions on hover: archive, snooze, read/unread, pin, delete.
 - One-click unsubscribe (RFC 8058) when the sender allows it, otherwise by mail or on their page.
 - Tracking pixels stay blocked even when a sender's images are allowed, and the message says so.
@@ -119,6 +120,7 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 | `export` | Writes the messages as files. | selection, `--to <folder or file>`, `--format eml` (one `date-subject.eml` each) or `mbox` (`--to` is the file; messages are added to its end) | the count; 1 when none |
 | `apply` | Runs a Quick Step, or a filter's actions, on the messages. | selection (required), `--quick-step "<name>"` or `--filter "<name>"` | the count; 1 when none; 2 when there is no such name |
 | `mark` | Marks the messages. | selection (required), one of `--read` `--unread` `--star` `--unstar` | the count |
+| `remind` | Sets "Remind me" on messages (a notification at that time, the message marked unread and listed under Reminders), or takes it off. | `--id` (required, repeatable), `--at "yyyy-MM-dd HH:mm"` (local time) or `--clear` | `N set` / `N cleared`; 1 when none of the ids is there |
 | `empty` | Empties Trash and/or Spam, for good. | `--trash`, `--spam`, `--account` | the count |
 | `status` | Whether Mail Labs is running, its version, data folder and number of accounts. Doesn't start it. | `--json` | 0 |
 | `quit` | Closes Mail Labs completely and returns once the process is gone: `mail.db-wal` is merged, the data folder is plain files. Doesn't start it. | | 0 (also when it wasn't running); 2 if it didn't close in time |

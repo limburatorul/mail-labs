@@ -784,5 +784,15 @@
   "Mark messages as read": "Segna i messaggi come letti",
   "When opened": "All'apertura",
   "After 3 seconds": "Dopo 3 secondi",
-  "Never (mark by hand)": "Mai (segna a mano)"
+  "Never (mark by hand)": "Mai (segna a mano)",
+  "Reminders": "Promemoria",
+  "Remind me": "Ricordamelo",
+  "Remind me…": "Ricordamelo…",
+  "Reminder: {0}": "Promemoria: {0}",
+  "Reminder": "Promemoria",
+  "{0} reminders": "{0} promemoria|{0} promemoria",
+  "This evening": "Stasera",
+  "Tomorrow morning": "Domani mattina",
+  "Pick a date and time…": "Scegli data e ora…",
+  "Remove reminder": "Rimuovi promemoria"
 }

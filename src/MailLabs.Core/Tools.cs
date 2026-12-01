@@ -32,6 +32,12 @@ public sealed partial class Msg
     public bool Muted { get => muted; set { muted = value; Raise(); } }
     /// <summary>"#RRGGBB" from the first colour rule that matches, or null.</summary>
     public string? Color { get => color; set { color = value; Raise(); } }
+    DateTime? remindAt;
+    /// <summary>When "Remind me" brings it back (<see cref="Reminders"/>), local time; null without a reminder.</summary>
+    public DateTime? RemindAt { get => remindAt; set { remindAt = value; Raise(); Raise(nameof(HasReminder)); Raise(nameof(ReminderTip)); } }
+    /// <summary>The row's bell: this message, or one in its conversation, has a reminder.</summary>
+    public bool HasReminder => (Members ?? [this]).Any(x => x.remindAt is not null);
+    public string ReminderTip => (Members ?? [this]).Select(x => x.remindAt).FirstOrDefault(t => t is not null) is { } at ? T("Reminder: {0}", DayAndTime(at)) : "";
     /// <summary>"Mark as read" or "Mark as unread": what the row's toggle does (<see cref="ReadMarker.MarksRead"/>).</summary>
     public string ReadLabel => ReadMarker.Label(Members ?? [this]);
 }
@@ -127,6 +133,68 @@ public static class MailTools
 
     /// <summary>Whether a message should stay quiet: muted or held. Mailer already doesn't announce such new mail; this is for the window's own decisions.</summary>
     public static bool Quiet(Msg m) => Mute.Is(m) || Screener.IsHeld(m.Id);
+}
+
+/// <summary>
+/// "Remind me" on received mail (Outlook's follow-up reminder, Apple Mail's Remind Me): the message stays where it is;
+/// at the time the window notifies, marks it unread and puts it at the top of the Reminders view. Kept by Message-ID
+/// (as notes are), so a reminder follows its message to another folder; one missed while the app was closed fires at the next start.
+/// </summary>
+public static class Reminders
+{
+    public const string ViewName = /*T*/ "Reminders";
+
+    public static void Set(IEnumerable<Msg> msgs, DateTime at)
+    {
+        using (var c = Store.Open())
+            foreach (var m in msgs.Where(m => m.OutboxId == 0))
+            {
+                Store.Exec(c, "INSERT OR REPLACE INTO reminders(msgid, at, fired) VALUES($1,$2,0)", MessageNotes.Key(m), at.Ticks);
+                m.RemindAt = at;
+            }
+        Store.Touch(0);
+    }
+
+    public static void Clear(IEnumerable<Msg> msgs)
+    {
+        using (var c = Store.Open())
+            foreach (var m in msgs)
+            {
+                Store.Exec(c, "DELETE FROM reminders WHERE msgid=$1", MessageNotes.Key(m));
+                m.RemindAt = null;
+            }
+        Store.Touch(0);
+    }
+
+    /// <summary>The reminders whose time has come, each once (marked as fired in the same statement): their messages, to notify and mark unread.</summary>
+    public static List<Msg> Due(DateTime now) =>
+        [.. Store.Query("UPDATE reminders SET fired=1 WHERE fired=0 AND at <= $1 RETURNING msgid, at", r => (Key: r.GetString(0), At: new DateTime(r.GetInt64(1))), now.Ticks)
+            .Select(x => { var m = Of(x.Key); if (m is not null) m.RemindAt = x.At; return m; }).OfType<Msg>()];
+
+    /// <summary>
+    /// The Reminders view: those that came (the latest on top), then those waiting, soonest first. Messages no longer in
+    /// the cache are left out; their rows stay (a folder downloaded again brings the message back with its reminder).
+    /// </summary>
+    public static List<(Msg Msg, DateTime At, bool Fired)> List() =>
+        [.. Store.Query("SELECT msgid, at, fired FROM reminders ORDER BY fired DESC, CASE WHEN fired THEN -at ELSE at END", r => (Key: r.GetString(0), At: new DateTime(r.GetInt64(1)), Fired: r.GetInt64(2) != 0))
+            .Select(x => (Msg: Of(x.Key), x.At, x.Fired)).Where(x => x.Msg is not null).Select(x => { x.Msg!.RemindAt = x.At; return (x.Msg, x.At, x.Fired); })];
+
+    public static bool Any() => Store.Scalar("SELECT 1 FROM reminders LIMIT 1") is not null;
+
+    /// <summary>The message a reminder's key names: by Message-ID (the newest copy), or "#id" for one without.</summary>
+    static Msg? Of(string key) => key.StartsWith('#') ? long.TryParse(key[1..], out var id) ? Store.Message(id) : null : Store.MessageByMsgId(key);
+
+    /// <summary>The Remind me menu's times: Later today (3 hours), This evening (18:00), Tomorrow morning (8:00), Next week (Monday 8:00); the first two only while they are ahead.</summary>
+    public static List<(string Label, DateTime At)> Choices(DateTime now)
+    {
+        var list = new List<(string, DateTime)>();
+        if (now.AddHours(3).Date == now.Date) list.Add((T("Later today"), now.AddHours(3)));
+        if (now.Hour < 17) list.Add((T("This evening"), now.Date.AddHours(18)));
+        list.Add((T("Tomorrow morning"), now.Date.AddDays(1).AddHours(8)));
+        int toMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
+        list.Add((T("Next week"), now.Date.AddDays(toMonday == 0 ? 7 : toMonday).AddHours(8)));
+        return list;
+    }
 }
 
 /// <summary>Private notes on messages, kept by Message-ID so they follow a message to other folders and survive a re-download.</summary>

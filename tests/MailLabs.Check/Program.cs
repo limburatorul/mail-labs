@@ -261,6 +261,30 @@ Check(!firstOpen.GetAwaiter().GetResult() && secondOpen.GetAwaiter().GetResult()
 var third = marker.Opened(MarkReadWhen.AfterDelay, () => marks += 1000);
 marker.Cancel();   // marked by hand meanwhile
 Check(!third.GetAwaiter().GetResult() && marks == 101, "read: marking by hand during the wait isn't undone by it");
+
+// ---- remind me ----
+var rt0 = new DateTime(2026, 12, 1, 9, 0, 0);   // a Tuesday
+Msg Kept(int n) => Store.Message(sid[n - 1])!;
+Reminders.Set([Kept(3)], rt0.AddHours(3));
+Check(Store.List([sf], "", Store.Quick.None).Single(m => m.Id == sid[2]) is { HasReminder: true } r3 && r3.RemindAt == rt0.AddHours(3) && r3.ReminderTip.Length > 0
+    && Reminders.List() is [var only] && only.Msg.Id == sid[2] && !only.Fired, "remind: set, on the row (bell and time), in the Reminders view");
+var keptF = Store.EnsureFolder("A1", "Kept", "Kept", "");
+Store.MoveRow(sid[2], keptF, 1);
+Check(Store.List([keptF], "", Store.Quick.None).Single().RemindAt == rt0.AddHours(3) && Reminders.List()[0].Msg.Folder == keptF, "remind: follows its message to another folder (kept by Message-ID)");
+Reminders.Set([Kept(4)], rt0.AddHours(1));
+Reminders.Set([Kept(5)], rt0.AddDays(1));
+long[] Viewed() => [.. Reminders.List().Select(x => sid.IndexOf(x.Msg.Id) + 1L)];
+Check(Is(Viewed(), 4, 3, 5), "remind: the view lists them soonest first");
+var dueNow = Reminders.Due(rt0.AddHours(4));
+Check(Reminders.Due(rt0).Count == 0 && dueNow.Select(m => sid.IndexOf(m.Id) + 1).Order().SequenceEqual([3, 4]) && dueNow.All(m => m.RemindAt is not null) && Reminders.Due(rt0.AddHours(5)).Count == 0,
+    "remind: due ones fire once, the others wait");
+Check(Is(Viewed(), 3, 4, 5) && Reminders.List().Take(2).All(x => x.Fired), "remind: those that came go on top of the view, the latest first");
+Reminders.Set([Kept(5)], rt0.AddDays(-2));   // its time passed while Mail Labs was closed
+Check(Reminders.Due(rt0) is [var missed] && missed.Id == sid[4], "remind: one missed while closed fires at the next check (at start)");
+Reminders.Clear([Kept(3), Kept(4), Kept(5)]);
+Check(Reminders.List().Count == 0 && !Reminders.Any() && Store.Message(sid[3])!.RemindAt is null && Store.List([sf], "", Store.Quick.None).All(m => !m.HasReminder), "remind: Remove reminder takes it off");
+Check(Reminders.Choices(rt0) is [var c1, var c2, var c3, var c4] && c1.At == rt0.AddHours(3) && c2.At == rt0.Date.AddHours(18) && c3.At == rt0.Date.AddDays(1).AddHours(8) && c4.At == new DateTime(2026, 12, 7, 8, 0, 0)
+    && Reminders.Choices(rt0.Date.AddHours(22)).Count == 2, "remind: Later today, This evening, Tomorrow morning, Next week (Monday 8:00); late at night only the last two");
 var task = new TaskItem { Title = "Call Ana", Due = DateTime.Today.AddHours(9) };
 Store.SaveTask(task);
 task.Done = true; Store.SaveTask(task);

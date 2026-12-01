@@ -110,7 +110,7 @@ public static partial class Automation
 
     // ---------- arguments ----------
 
-    public const string Usage = "Usage: mail-labs --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, empty, quit, status, export-secrets, import-secrets. mail-labs --help lists their options.";
+    public const string Usage = "Usage: mail-labs --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, remind, empty, quit, status, export-secrets, import-secrets. mail-labs --help lists their options.";
 
     /// <summary>--help: the README's command table as text.</summary>
     public const string Help = """
@@ -147,6 +147,8 @@ public static partial class Automation
                           selection (required), --quick-step "<name>" or --filter "<name>"
         mark              Marks the messages.
                           selection (required), one of --read --unread --star --unstar
+        remind            Sets "Remind me" on messages, or takes it off.
+                          --id (required, repeatable), --at "yyyy-MM-dd HH:mm" (local time) or --clear
         empty             Empties Trash and/or Spam, for good.  --trash, --spam, --account
         status            Whether Mail Labs is running, its version, data folder and accounts. Doesn't start it.
                           --json
@@ -169,6 +171,7 @@ public static partial class Automation
         ["export"] = ([.. SelectValues, "to", "format"], SelectFlags),
         ["apply"] = ([.. SelectValues, "quick-step", "filter"], SelectFlags),
         ["mark"] = (SelectValues, [.. SelectFlags, "read", "star", "unstar"]),
+        ["remind"] = (["id", "at"], ["clear"]),
         ["empty"] = (["account"], ["trash", "spam"]),
         ["quit"] = ([], []),
         ["status"] = ([], ["json"]),
@@ -253,6 +256,11 @@ public static partial class Automation
             case "apply":
                 if (a.Values.ContainsKey("quick-step") == a.Values.ContainsKey("filter")) throw new Fail("apply takes --quick-step or --filter, with its name.");
                 NeedSelection(a);
+                break;
+            case "remind":
+                if (!a.Values.ContainsKey("id")) throw new Fail("remind takes --id.");
+                if (a.Values.ContainsKey("at") == a.Has("clear")) throw new Fail("remind takes --at \"yyyy-MM-dd HH:mm\" or --clear.");
+                if (a.One("at") is { } at) RemindAt(at);
                 break;
             case "empty":
                 if (!a.Has("trash") && !a.Has("spam")) throw new Fail("empty takes --trash and/or --spam.");
@@ -483,6 +491,7 @@ public static partial class Automation
                 "export" => await Export(a, cts.Token),
                 "apply" => await Apply(a),
                 "mark" => Mark(a),
+                "remind" => Remind(a),
                 "empty" => Empty(a),
                 "status" => Status(a, running: true, Mailer.S.Accounts.Count),
                 "quit" => Quit is null ? new(2, "", "This Mail Labs can't be closed from the command line.") : new(0, "", "", Environment.ProcessId),
@@ -610,6 +619,17 @@ public static partial class Automation
         var msgs = Select(a, unreadIsFilter: read);
         Mailer.SetFlag(msgs, read || unread ? MF.Seen : MF.Flagged, read || star);
         return Count(msgs.Count, "marked");
+    }
+
+    static DateTime RemindAt(string text) => DateTime.TryParseExact(text, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var at) ? at
+        : throw new Fail("--at takes a local date and time: yyyy-MM-dd HH:mm.");
+
+    static Result Remind(Args a)
+    {
+        var msgs = Ids(a).Select(Store.Message).OfType<Msg>().ToList();
+        if (a.Has("clear")) Reminders.Clear(msgs);
+        else Reminders.Set(msgs, RemindAt(a.One("at")!));
+        return Count(msgs.Count, a.Has("clear") ? "cleared" : "set");
     }
 
     static async Task<Result> Apply(Args a)

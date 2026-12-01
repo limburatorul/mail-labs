@@ -187,7 +187,7 @@ public sealed class FolderNode : Notify
     public string Icon => Role switch
     {
         "inbox" => "", "sent" => "", "drafts" => "", "trash" => "",
-        "spam" => "", "archive" => "", "account" => "", "all" => "", "flagged" => "", "scheduled" => "", "snoozed" => "", "waiting" => "",
+        "spam" => "", "archive" => "", "account" => "", "all" => "", "flagged" => "", "scheduled" => "", "snoozed" => "", "waiting" => "", "reminders" => "",
         _ => "",
     };
     public bool IsAccount => Role == "account";

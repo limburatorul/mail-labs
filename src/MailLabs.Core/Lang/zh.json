@@ -784,5 +784,15 @@
   "Mark messages as read": "将邮件标记为已读",
   "When opened": "打开时",
   "After 3 seconds": "3 秒后",
-  "Never (mark by hand)": "从不（手动标记）"
+  "Never (mark by hand)": "从不（手动标记）",
+  "Reminders": "提醒",
+  "Remind me": "提醒我",
+  "Remind me…": "提醒我…",
+  "Reminder: {0}": "提醒：{0}",
+  "Reminder": "提醒",
+  "{0} reminders": "{0} 个提醒",
+  "This evening": "今晚",
+  "Tomorrow morning": "明天早上",
+  "Pick a date and time…": "选择日期和时间…",
+  "Remove reminder": "删除提醒"
 }

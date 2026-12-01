@@ -30,7 +30,7 @@ public partial class MainWindow
     {
         outboxTimer.Tick += async (_, _) => { await Outbox.Tick(); UpdateUndo(); };
         outboxTimer.Start();
-        laterTimer.Tick += (_, _) => { WakeSnoozed(); CheckWatches(); if (searchCountsDirty) UpdateSearchCounts(); };
+        laterTimer.Tick += (_, _) => { WakeSnoozed(); CheckWatches(); FireReminders(); if (searchCountsDirty) UpdateSearchCounts(); };
         filesTimer.Tick += (_, _) => { filesTimer.Stop(); LoadFiles(); };
         laterTimer.Start();
         reminders.Tick += (_, _) => Remind();
@@ -50,7 +50,7 @@ public partial class MainWindow
         var culture = CultureInfo.CurrentCulture;
         for (int i = 0; i < 7; i++)
             WeekDays.Children.Add(new TextBlock { Text = culture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)culture.DateTimeFormat.FirstDayOfWeek + i) % 7)), Classes = { "hint" }, Margin = new Thickness(8, 0, 0, 0) });
-        Opened += async (_, _) => { WakeSnoozed(); CheckWatches(); await Task.Delay(3000); await CheckForUpdate(false); };
+        Opened += async (_, _) => { WakeSnoozed(); CheckWatches(); FireReminders(); await Task.Delay(3000); await CheckForUpdate(false); };   // reminders that came due while closed, at once
     }
 
     // ---------- undo send ----------
@@ -136,13 +136,86 @@ public partial class MainWindow
             x.m!.Preview = (x.w.Due <= DateTime.Now ? T("No reply yet") : T("Waiting until {0}", x.w.Due.ToString("ddd d MMM", CultureInfo.CurrentCulture))) + " · " + x.m.Preview;
             return x.m;
         })],
+        Reminded => [.. Reminders.List().Select(x => { x.Msg.Preview = T("Reminder: {0}", DayAndTime(x.At)) + " · " + x.Msg.Preview; return x.Msg; })],
         _ => [],
     };
 
-    static (bool Scheduled, bool Snoozed, bool Waiting) VirtualPresence() =>
+    static (bool Scheduled, bool Snoozed, bool Waiting, bool Reminders) VirtualPresence() =>
         (Store.Scalar("SELECT count(*) FROM outbox") is long a && a > 0,
          Store.Scalar("SELECT count(*) FROM snooze") is long b && b > 0,
-         Store.Scalar("SELECT count(*) FROM watch") is long c && c > 0);
+         Store.Scalar("SELECT count(*) FROM watch") is long c && c > 0,
+         MailLabs.Reminders.Any());
+
+    // ---------- remind me ----------
+
+    /// <summary>The Remind me menu (reader button, list menu, row's quick action): the times, any time, and Remove reminder when one is set.</summary>
+    List<Control> RemindItems(List<Msg> msgs)
+    {
+        var items = new List<Control>();
+        var now = DateTime.Now;
+        foreach (var (label, at) in Reminders.Choices(now))
+        {
+            var item = new MenuItem { Header = $"{label}  ·  {(at.Date == now.Date ? at.ToString("t", CultureInfo.CurrentCulture) : DayAndTime(at, "ddd"))}" };
+            item.Click += (_, _) => RemindAt(msgs, at);
+            items.Add(item);
+        }
+        var pick = new MenuItem { Header = T("Pick a date and time…") };
+        pick.Click += async (_, _) => { if (await Dialogs.PickTime(this, T("Remind me"), now.Date.AddDays(1).AddHours(8)) is { } t) RemindAt(msgs, t); };
+        items.Add(pick);
+        if (msgs.Any(m => m.RemindAt is not null))
+        {
+            items.Add(new Separator());
+            var off = new MenuItem { Header = T("Remove reminder") };
+            off.Click += (_, _) => RemindAt(msgs, null);
+            items.Add(off);
+        }
+        return items;
+    }
+
+    void RemindAt(List<Msg> msgs, DateTime? at)
+    {
+        msgs = msgs.Where(m => m.OutboxId == 0).ToList();
+        if (msgs.Count == 0) return;
+        if (at is { } t) Reminders.Set(msgs, t); else Reminders.Clear(msgs);
+        if (Messages.ItemsSource is List<Msg> rows) foreach (var r in rows.Where(r => (r.Members ?? [r]).Intersect(msgs).Any())) r.Refresh();
+        UpdateRemindButton();
+        RefreshFolders();
+        if (folder?.Id == Reminded) Reload(keep: true);
+        if (at is { } shown) SyncStatus.Text = T("Reminder: {0}", DayAndTime(shown));
+    }
+
+    void Remind_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is null || sender is not Control c) return;
+        new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, ItemsSource = RemindItems(ReadTargets()) }.ShowAt(c);
+    }
+
+    void QuickRemind_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control c) return;
+        new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, ItemsSource = RemindItems(RowOf(sender)) }.ShowAt(c);
+    }
+
+    /// <summary>The reader's bell: accent, with the time in its tooltip, when there is a reminder.</summary>
+    void UpdateRemindButton()
+    {
+        var at = current is null ? null : (current.Members ?? [current]).Select(m => m.RemindAt).FirstOrDefault(t => t is not null);
+        var tip = at is { } t ? T("Reminder: {0}", DayAndTime(t)) : T("Remind me…");
+        ToolTip.SetTip(RemindButton, tip);
+        Avalonia.Automation.AutomationProperties.SetName(RemindButton, tip);
+        RemindButton.Classes.Set("on", at is not null);
+    }
+
+    /// <summary>Reminders whose time came (while running, or while Mail Labs was closed): notified, marked unread, on top of Reminders.</summary>
+    void FireReminders()
+    {
+        var due = Reminders.Due(DateTime.Now);
+        if (due.Count == 0) return;
+        Mailer.SetFlag(due, MF.Seen, false);
+        foreach (var f in due.Select(m => m.Folder).Distinct()) Store.Touch(f);
+        Store.Touch(0);
+        Desktop.Notify(due.Count == 1 ? T("Reminder") : N(due.Count, "{0} reminder", "{0} reminders"), string.Join("\n", due.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")));
+    }
 
     // ---------- snooze ----------
 
@@ -159,7 +232,7 @@ public partial class MainWindow
         options.Add((T("Next week"), now.Date.AddDays(toMonday == 0 ? 7 : toMonday).AddHours(8)));
         foreach (var (label, when) in options)
         {
-            var item = new MenuItem { Header = $"{label}  ·  {when.ToString(when.Date == now.Date ? "t" : "ddd t", CultureInfo.CurrentCulture)}" };
+            var item = new MenuItem { Header = $"{label}  ·  {(when.Date == now.Date ? when.ToString("t", CultureInfo.CurrentCulture) : DayAndTime(when, "ddd"))}" };
             item.Click += (_, _) => SnoozeUntil(msgs, when);
             items.Add(item);
         }
@@ -183,7 +256,7 @@ public partial class MainWindow
         Remove(msgs);
         Store.Touch(0);
         RefreshFolders();
-        SyncStatus.Text = T("Back {0}", when.ToString(when.Date == DateTime.Today ? "t" : "ddd t", CultureInfo.CurrentCulture));
+        SyncStatus.Text = T("Back {0}", (when.Date == DateTime.Today ? when.ToString("t", CultureInfo.CurrentCulture) : DayAndTime(when, "ddd")));
     }
 
     void WakeSnoozed()

@@ -511,6 +511,7 @@
                                     <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
                                     <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
                                     <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
+                                    <MenuItem x:Name="RemindMenu" Header="{local:T 'Remind me'}" />
                                     <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGestureText="P" Click="Pin_Click" />
                                     <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
                                     <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
@@ -570,6 +571,8 @@
                                                        Visibility="{Binding Clip, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE735;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource Star}" Margin="6,0,0,0"
                                                        Visibility="{Binding Flagged, Converter={StaticResource BoolVis}}" />
+                                            <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="{Binding ReminderTip}"
+                                                       Visibility="{Binding HasReminder, Converter={StaticResource BoolVis}}" />
                                             <TextBlock Text="&#xE840;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="6,0,0,0" ToolTip="{local:T 'Pinned'}"
                                                        Visibility="{Binding Pinned, Converter={StaticResource BoolVis}}" />
                                         </StackPanel>
@@ -591,6 +594,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
                                                 <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+                                                <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
                                                 <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
                                                 <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
                                                 <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
@@ -702,6 +706,7 @@
                                     <Button x:Name="SpamButton" Content="&#xE7BA;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Spam (J)'}" Click="SpamToggle_Click" />
                                     <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Delete (Del)'}" Click="Delete_Click" />
                                     <Button x:Name="ReadButton" Content="&#xE715;" Style="{StaticResource ToolButton}" Click="ToggleRead_Click" />
+                                    <Button x:Name="RemindButton" Content="&#xEA8F;" Style="{StaticResource ToolButton}" Click="Remind_Click" />
                                     <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
                                     <Button Content="&#xE945;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickStepsButton_Click">
                                         <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
