@@ -20,6 +20,20 @@
             </Style.Triggers>
         </Style>
 
+        <!-- A message row's quick actions, shown while the pointer is over it. -->
+        <DataTemplate x:Key="QuickActionsTemplate">
+            <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+                    <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+                    <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
+                    <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
+                    <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
+                    <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
         <Style x:Key="RailButton" TargetType="RadioButton">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
@@ -608,22 +622,14 @@
                                             <TextBlock Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis"
                                                        Visibility="{DynamicResource PreviewVis}" TextWrapping="{DynamicResource PreviewWrap}" MaxHeight="34" />
                                         </DockPanel>
-                                        <Border x:Name="QuickActions" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2" Visibility="Collapsed">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
-                                                <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
-                                                <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
-                                                <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
-                                                <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
-                                                <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
-                                            </StackPanel>
-                                        </Border>
+                                        <!-- Built for the row under the pointer only (QuickActionsTemplate): six buttons on every row made each row a third slower to build. -->
+                                        <ContentControl x:Name="QuickActions" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top" Focusable="False" />
                                     </Grid>
                                     </DockPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                            <Setter TargetName="QuickActions" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="QuickActions" Property="Content" Value="{Binding}" />
+                                            <Setter TargetName="QuickActions" Property="ContentTemplate" Value="{StaticResource QuickActionsTemplate}" />
                                         </DataTrigger>
                                     </DataTemplate.Triggers>
                                 </DataTemplate>
