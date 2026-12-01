@@ -863,14 +863,13 @@
                                 </DockPanel>
                             </Border>
                             <Border x:Name="RemoteBanner" Style="{StaticResource Notice}" Background="{DynamicResource AmberTint}" Visibility="Collapsed">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="{local:T 'Load images'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="LoadRemote_Click" />
-                                        <Button x:Name="TrustButton" Content="{local:T 'Always from this sender'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="6,0,0,0" Click="TrustSender_Click" />
-                                    </StackPanel>
+                                <!-- Wraps: in a narrow reader the buttons go under the words (the sender's address makes the second one long). -->
+                                <WrapPanel>
                                     <TextBlock Text="&#xEB9F;" Style="{StaticResource NoticeIcon}" Foreground="{DynamicResource Amber}" />
-                                    <TextBlock Text="{local:T 'Images from the web are blocked.'}" Style="{StaticResource NoticeText}" />
-                                </DockPanel>
+                                    <TextBlock Text="{local:T 'Images from the web are blocked.'}" Style="{StaticResource NoticeText}" Margin="0,4,12,4" />
+                                    <Button Content="{local:T 'Load images'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="0,2,6,2" Click="LoadRemote_Click" />
+                                    <Button x:Name="TrustButton" Content="{local:T 'Always from this sender'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="0,2,0,2" Click="TrustSender_Click" />
+                                </WrapPanel>
                             </Border>
                             <Border x:Name="SpamBanner" Style="{StaticResource Notice}" Background="{DynamicResource DangerTint}" Visibility="Collapsed">
                                 <DockPanel>

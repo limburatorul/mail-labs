@@ -390,14 +390,13 @@
                 </DockPanel>
               </Border>
               <Border x:Name="RemoteBanner" Classes="notice warning" IsVisible="False">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Classes="pill" Content="{local:T 'Load images'}" Click="LoadRemote_Click" />
-                    <Button x:Name="TrustButton" Classes="pill" Click="TrustSender_Click" />
-                  </StackPanel>
+                <!-- Wraps: in a narrow reader the buttons go under the words (the sender's address makes the second one long). -->
+                <WrapPanel>
                   <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Image}" />
-                  <TextBlock Classes="noticeText" Text="{local:T 'Images from the web are blocked.'}" />
-                </DockPanel>
+                  <TextBlock Classes="noticeText" Text="{local:T 'Images from the web are blocked.'}" Margin="0,4,12,4" />
+                  <Button Classes="pill" Content="{local:T 'Load images'}" Margin="0,2,6,2" Click="LoadRemote_Click" />
+                  <Button x:Name="TrustButton" Classes="pill" Margin="0,2,0,2" Click="TrustSender_Click" />
+                </WrapPanel>
               </Border>
               <Border x:Name="SpamBanner" Classes="notice danger" IsVisible="False">
                 <DockPanel>
