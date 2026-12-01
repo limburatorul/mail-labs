@@ -222,6 +222,7 @@ public partial class SettingsWindow : Window
     async Task Save(bool check)
     {
         if (ReadForm() is not { } a) return;
+        if (Mailer.Unencrypted(a) && !Dialogs.Confirm(this, T("This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure."), T("Continue"), danger: true)) return;
         if (check && a.Kind != "local")
         {
             SaveAccountButton.IsEnabled = false;

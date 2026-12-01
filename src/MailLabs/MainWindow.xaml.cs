@@ -790,8 +790,9 @@ public partial class MainWindow : Window
     static AttachmentItem? ItemOf(object sender) =>
         ((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget is FrameworkElement fe ? fe.Tag as AttachmentItem : null;
 
-    static void OpenAttachment(AttachmentItem a)
+    void OpenAttachment(AttachmentItem a)
     {
+        if (Safety.BeforeOpening(a.Part, a.FileName) is { } risk && !Dialogs.Confirm(this, risk.Text, T("Open anyway"), risk.Danger)) return;
         var dir = Path.Combine(Path.GetTempPath(), "Mail Labs", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, a.FileName);

@@ -170,6 +170,13 @@ static class ToolsCheck
             && Safety.Check(Html("ana@friend.org", "<a href=\"http://185.12.3.4/pay\">Pay</a>"), ctx).Any(w => w is { Kind: Safety.Kind.Link, Level: Safety.Level.Warning })
             && Safety.Check(Html("ana@friend.org", "<a href=\"https://paypa1.com/pay\">Pay now</a>"), ctx).Any(w => w is { Kind: Safety.Kind.Link, Level: Safety.Level.Danger } && w.Text.Contains("paypal.com")),
             "safety: links with a name before @, to a bare number, or to a lookalike site");
+        var exe = WithFile("ana@friend.org", "Tool", "setup.exe", [1]).BodyParts.OfType<MimePart>().First(p => p.FileName == "setup.exe");
+        var pdf = WithFile("ana@friend.org", "Doc", "report.pdf", [1], "application/pdf").BodyParts.OfType<MimePart>().First(p => p.FileName == "report.pdf");
+        check(Safety.BeforeOpening(exe, "setup.exe") is { Danger: true } && Safety.BeforeOpening(pdf, "report.pdf") is null, "safety: opening a program asks first, a PDF doesn't");
+        check(Mailer.Unencrypted(new Account { Kind = "imap", InHost = "mail.example.com", InSec = Sec.None, OutHost = "mail.example.com", OutSec = Sec.Ssl })
+            && !Mailer.Unencrypted(new Account { Kind = "imap", InHost = "127.0.0.1", InSec = Sec.None, OutHost = "127.0.0.1", OutSec = Sec.None })
+            && !Mailer.Unencrypted(new Account { Kind = "imap", InHost = "a.example.com", InSec = Sec.StartTls, OutHost = "a.example.com", OutSec = Sec.Ssl }),
+            "accounts: no encryption to a server on the network is pointed out, to one on this computer it isn't");
         var redirecting = Html("ana@friend.org", "<meta content=\"0;url=https://evil.ru\" HTTP-EQUIV='refresh'><p>Hi</p>");
         check(!MailLabs.Html.ReaderPage(redirecting, false).Contains("evil.ru") && MailLabs.Html.ReaderPage(redirecting, false).Contains("<p>Hi</p>") && MailLabs.Html.Csp(false).Contains("form-action 'none'") && MailLabs.Html.Csp(true).Contains("form-action 'none'"),
             "reader: a mail can't send the page elsewhere by itself, and its forms post nowhere");

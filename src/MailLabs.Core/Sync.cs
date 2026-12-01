@@ -532,6 +532,10 @@ public static class Mailer
     }
 
     internal static SecureSocketOptions Options(Sec s) => Opt(s);
+
+    /// <summary>Whether a server of the account is reached without encryption over a network (a server on this computer, like a mail bridge, needs none).</summary>
+    public static bool Unencrypted(Account a) => a.Kind != "local" &&
+        new[] { (a.InHost, a.InSec), (a.OutHost, a.OutSec) }.Any(x => x.Item2 == Sec.None && x.Item1.Length > 0 && x.Item1 is not ("localhost" or "127.0.0.1" or "::1"));
 }
 
 /// <summary>
@@ -1111,6 +1115,8 @@ public static class Autoconfig
                 (a.InHost, a.InPort, a.InSec, a.User) = Server(inc, email);
                 (a.OutHost, a.OutPort, a.OutSec, a.OutUser) = Server(outg, email);
                 if (a.OutUser == a.User) a.OutUser = "";
+                // An answer from the internet never sets up a connection that sends the password unencrypted: the next source, or the usual guess.
+                if (a.InSec == Sec.None || a.OutSec == Sec.None) continue;
                 return a;
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Xml.XmlException) { }   // not listed there: try the next source

@@ -25,6 +25,8 @@
   "{0} is a program or script. Open it only if you expected it.": "{0} 是程式或指令碼。只有在你預期收到它時才開啟。",
   "{0} is in your contacts with another address; this message comes from {1}.": "{0} 以另一個地址儲存在你的連絡人中；此郵件來自 {1}。",
   "{0} is password-protected, so it couldn't be checked.": "{0} 受密碼保護，因此無法檢查。",
+  "Open anyway": "仍然開啟",
+  "This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure.": "此帳戶的連線未加密: 網路上的任何人都可能讀到你的密碼和郵件。除非你確定，否則請選擇 SSL/TLS 或 STARTTLS。",
   "A link is written to look like {0} but leads to {1}.": "連結寫得像 {0}，實際卻連往 {1}。",
   "A link leads to a numeric address ({0}) instead of a site's name.": "連結連往的是數字位址 ({0})，而不是網站名稱。",
   "A link leads to {0}, which looks like {1} but is a different site.": "連結連往 {0}，它看起來像 {1}，卻是另一個網站。",

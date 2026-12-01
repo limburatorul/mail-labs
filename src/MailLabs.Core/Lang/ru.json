@@ -25,6 +25,8 @@
   "{0} is a program or script. Open it only if you expected it.": "{0} — программа или скрипт. Открывайте, только если вы его ждали.",
   "{0} is in your contacts with another address; this message comes from {1}.": "{0} есть в ваших контактах с другим адресом; это сообщение пришло с {1}.",
   "{0} is password-protected, so it couldn't be checked.": "{0} защищён паролем, поэтому его не удалось проверить.",
+  "Open anyway": "Всё равно открыть",
+  "This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure.": "Подключение этой учётной записи не шифруется: пароль и почту может прочитать любой в сети. Выберите SSL/TLS или STARTTLS, если не уверены.",
   "A link is written to look like {0} but leads to {1}.": "Ссылка написана так, чтобы выглядеть как {0}, но ведёт на {1}.",
   "A link leads to a numeric address ({0}) instead of a site's name.": "Ссылка ведёт на числовой адрес ({0}), а не на имя сайта.",
   "A link leads to {0}, which looks like {1} but is a different site.": "Ссылка ведёт на {0}: похоже на {1}, но это другой сайт.",

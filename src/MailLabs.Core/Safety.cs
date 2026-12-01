@@ -166,6 +166,10 @@ public static partial class Safety
         ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf", ".odt", ".csv", ".jpg", ".jpeg", ".png", ".gif", ".mp3", ".mp4", ".zip", ".htm", ".html",
     };
 
+    /// <summary>What to ask before a file is opened straight from a message (and whether it is the red kind), or null for an ordinary file.</summary>
+    public static (string Text, bool Danger)? BeforeOpening(MimeEntity part, string file) =>
+        part is MimePart p && AttachmentWarning(p, file) is { } w ? (w.Text, w.Level == Level.Danger) : null;
+
     static Warning? AttachmentWarning(MimePart p, string file)
     {
         var ext = Path.GetExtension(file.TrimEnd(' ', '.'));

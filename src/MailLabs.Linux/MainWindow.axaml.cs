@@ -569,7 +569,9 @@ public partial class MainWindow : Window
             web.NavigationStarted += (_, e) =>
             {
                 var u = e.Request;
-                if (u is null || u.Scheme is "about" or "data" || u.Host == "mail.local") return;
+                // about: and data: only for a page this window gave the browser: a "data:" link in a mail would be a page of
+                // the sender's with none of the reader's rules, scripts included.
+                if (u is null || u.Host == "mail.local" || (ownPage && u.Scheme is "about" or "data")) return;
                 e.Cancel = true;
                 OpenLink(u.AbsoluteUri);
             };
@@ -577,6 +579,7 @@ public partial class MainWindow : Window
             web.ProcessTerminated += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(ShowPage);   // WebKit's process died: the message is shown again
             web.NavigationCompleted += (_, _) =>
             {
+                ownPage = false;
                 if (!pageWanted) return;
                 pageWanted = false;
                 ReaderSkeleton.Hide();
@@ -589,11 +592,12 @@ public partial class MainWindow : Window
     void ShowPage()
     {
         if (currentMime is null) return;
-        pageWanted = true;
+        pageWanted = ownPage = true;
         Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage), new Uri("https://mail.local/"));
     }
 
     bool pageWanted;     // the message's page was asked for and hasn't come yet
+    bool ownPage;        // the browser is loading a page this window gave it (the message's, or the skeleton)
     bool skeletonPage;   // the skeleton stands in the page's place: the message's page fades in over it
 
     /// <summary>
@@ -604,6 +608,7 @@ public partial class MainWindow : Window
     {
         if (pageWanted || web is null) return;
         skeletonPage = true;
+        ownPage = true;
         web.NavigateToString(Html.LoadingPage(T("Loading…")), new Uri("https://mail.local/loading"));
     }
 
@@ -679,8 +684,9 @@ public partial class MainWindow : Window
     void Attachment_Click(object? sender, RoutedEventArgs e) { if (ItemOf(sender) is { } a) OpenAttachment(a); }
 
     /// <summary>Opens a file of a message (the reader, the attachments view, the contact pane) with its app, from a temporary copy.</summary>
-    static void OpenAttachment(AttachmentItem a)
+    async void OpenAttachment(AttachmentItem a)
     {
+        if (Safety.BeforeOpening(a.Part, a.FileName) is { } risk && !await Dialogs.Confirm(this, risk.Text, T("Open anyway"), risk.Danger)) return;
         var dir = Path.Combine(Path.GetTempPath(), "mail-labs", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, a.FileName);

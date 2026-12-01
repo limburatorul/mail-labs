@@ -25,6 +25,8 @@
   "{0} is a program or script. Open it only if you expected it.": "{0} es un programa o script. Ábrelo solo si lo esperabas.",
   "{0} is in your contacts with another address; this message comes from {1}.": "{0} está en tus contactos con otra dirección; este mensaje viene de {1}.",
   "{0} is password-protected, so it couldn't be checked.": "{0} está protegido con contraseña, así que no se pudo comprobar.",
+  "Open anyway": "Abrir de todos modos",
+  "This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure.": "La conexión de esta cuenta no está cifrada: cualquiera en la red puede leer su contraseña y su correo. Elija SSL/TLS o STARTTLS a menos que esté seguro.",
   "A link is written to look like {0} but leads to {1}.": "Un vínculo está escrito para parecer {0}, pero lleva a {1}.",
   "A link leads to a numeric address ({0}) instead of a site's name.": "Un vínculo lleva a una dirección numérica ({0}) en lugar del nombre de un sitio.",
   "A link leads to {0}, which looks like {1} but is a different site.": "Un vínculo lleva a {0}, que se parece a {1} pero es otro sitio.",

@@ -25,6 +25,8 @@
   "{0} is a program or script. Open it only if you expected it.": "{0} bir program veya betik. Yalnızca bekliyorsanız açın.",
   "{0} is in your contacts with another address; this message comes from {1}.": "{0} kişilerinizde başka bir adresle kayıtlı; bu ileti {1} adresinden geliyor.",
   "{0} is password-protected, so it couldn't be checked.": "{0} parola korumalı olduğu için denetlenemedi.",
+  "Open anyway": "Yine de aç",
+  "This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure.": "Bu hesabın bağlantısı şifrelenmiyor: parolanız ve postanız ağdaki herkes tarafından okunabilir. Emin değilseniz SSL/TLS veya STARTTLS seçin.",
   "A link is written to look like {0} but leads to {1}.": "Bir bağlantı {0} gibi görünecek şekilde yazılmış, ama {1} adresine gidiyor.",
   "A link leads to a numeric address ({0}) instead of a site's name.": "Bir bağlantı site adı yerine sayısal bir adrese ({0}) gidiyor.",
   "A link leads to {0}, which looks like {1} but is a different site.": "Bir bağlantı {0} adresine gidiyor; {1} gibi görünüyor ama başka bir site.",

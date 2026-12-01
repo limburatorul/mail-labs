@@ -25,6 +25,8 @@
   "{0} is a program or script. Open it only if you expected it.": "{0} はプログラムまたはスクリプトです。心当たりがある場合のみ開いてください。",
   "{0} is in your contacts with another address; this message comes from {1}.": "{0} は別のアドレスで連絡先に登録されています。このメッセージの差出人は {1} です。",
   "{0} is password-protected, so it couldn't be checked.": "{0} はパスワードで保護されているため、確認できませんでした。",
+  "Open anyway": "それでも開く",
+  "This account's connection isn't encrypted: your password and your mail can be read by anyone on the network. Choose SSL/TLS or STARTTLS unless you are sure.": "このアカウントの接続は暗号化されていません。パスワードとメールはネットワーク上のだれにでも読まれる可能性があります。確信がある場合を除き、SSL/TLS または STARTTLS を選んでください。",
   "A link is written to look like {0} but leads to {1}.": "リンクは {0} に見えるように書かれていますが、実際の移動先は {1} です。",
   "A link leads to a numeric address ({0}) instead of a site's name.": "リンクの移動先がサイト名ではなく数字のアドレス ({0}) です。",
   "A link leads to {0}, which looks like {1} but is a different site.": "リンクの移動先 {0} は {1} に似ていますが、別のサイトです。",
