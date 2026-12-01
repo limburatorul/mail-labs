@@ -247,7 +247,7 @@ public partial class MainWindow : Window
             if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
             var quick = Quick;
             int k = kind;
-            list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k, sort: sort, threads: true)) : Store.List(folders, search, quick, k, sort: sort));
+            list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, search, quick, k, sort: sort, words: false));
         }
         if (version != listVersion) return;
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -261,8 +261,8 @@ public partial class MainWindow : Window
                 {
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
-                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members; o.Pinned = n.Pinned;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color; o.RemindAt = n.RemindAt;
+                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Renew(n); o.Members = n.Members; o.Pinned = n.Pinned;
+                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }

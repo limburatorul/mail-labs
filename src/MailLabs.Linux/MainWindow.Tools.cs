@@ -135,7 +135,8 @@ public partial class MainWindow
         }
         if (ask && !await Dialogs.Confirm(this, s.BlockedToSpam ? T("Block {0}? Mail from them goes to Spam, now and in the future.", entry)
                 : T("Block {0}? Mail from them goes to Trash, now and in the future.", entry), T("Block"), danger: true)) return false;
-        var theirs = (Messages.ItemsSource as List<Msg> ?? []).Where(r => (r.Members ?? [r]).Any(m => MailTools.Covers(entry, m.FromAddr))).ToList();
+        // The rows that were drawn go at once; the others (their sender not read yet) with the reload the move brings.
+        var theirs = (Messages.ItemsSource as List<Msg> ?? []).Where(r => (r.Members ?? [r]).Any(m => !m.Wordless && MailTools.Covers(entry, m.FromAddr))).ToList();
         Senders.Block(entry);
         s.Save();
         if (theirs.Count > 0) Remove([.. theirs.SelectMany(r => r.Members ?? [r])]);
@@ -165,7 +166,7 @@ public partial class MainWindow
 
     void RemoveFrom(string addr)
     {
-        if (Messages.ItemsSource is List<Msg> list) Remove([.. list.SelectMany(r => r.Members ?? [r]).Where(m => MailTools.Covers(addr, m.FromAddr))]);
+        if (Messages.ItemsSource is List<Msg> list) Remove([.. list.SelectMany(r => r.Members ?? [r]).Where(m => !m.Wordless && MailTools.Covers(addr, m.FromAddr))]);
     }
 
     // ---------- Quick Steps ----------

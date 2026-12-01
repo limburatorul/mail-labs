@@ -268,7 +268,7 @@ public partial class MainWindow : Window
             var text = saved?.Query ?? search;
             bool conversations = Grouped;
             var sort = SortHere;   // a search keeps the order of the view it was typed in
-            list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true)) : Store.List(folders, text, quick, k, sort: sort));
+            list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, text, quick, k, sort: sort, words: false));
         }
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -281,8 +281,8 @@ public partial class MainWindow : Window
                 {
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
-                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Preview = n.Preview; o.Members = n.Members;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.Color = n.Color; o.RemindAt = n.RemindAt;
+                    o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Renew(n); o.Members = n.Members;
+                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }
