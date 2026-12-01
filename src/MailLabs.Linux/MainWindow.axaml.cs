@@ -1041,6 +1041,7 @@ public partial class MainWindow : Window
         if (DockPanel.GetDock(ReaderTools) == dock) return;
         DockPanel.SetDock(ReaderTools, dock);
         ReaderTools.Margin = narrow ? new Thickness(0, 0, 0, 8) : default;
+        ReaderTools.HorizontalAlignment = narrow ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;   // above the subject it wraps when even the row is too narrow
     }
 
     // A narrow window takes the room from the list, then the sidebar, so the reader keeps its 360 px instead of running

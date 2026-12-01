@@ -268,7 +268,7 @@
             <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
               <!-- Subject beside the toolbar; when the reader is narrow the toolbar goes above it (ReaderHead_SizeChanged). -->
               <DockPanel SizeChanged="ReaderHead_SizeChanged">
-                <StackPanel x:Name="ReaderTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
+                <WrapPanel x:Name="ReaderTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
                   <Button Classes="icon" Content="{x:Static local:Icons.Reply}" ToolTip.Tip="{local:T 'Reply (Ctrl+R)'}" Click="Reply_Click" />
                   <Button Classes="icon" Content="{x:Static local:Icons.ReplyAll}" ToolTip.Tip="{local:T 'Reply all (Ctrl+Shift+R)'}" Click="ReplyAll_Click" />
                   <Button Classes="icon" Content="{x:Static local:Icons.Forward}" ToolTip.Tip="{local:T 'Forward (Ctrl+L)'}" Click="Forward_Click" />
@@ -293,7 +293,7 @@
                       </MenuFlyout>
                     </Button.Flyout>
                   </Button>
-                </StackPanel>
+                </WrapPanel>
                 <SelectableTextBlock x:Name="RSubject" TextWrapping="Wrap" FontSize="20" FontWeight="SemiBold" Margin="0,2,12,0" />
               </DockPanel>
               <DockPanel Margin="0,12,0,0">

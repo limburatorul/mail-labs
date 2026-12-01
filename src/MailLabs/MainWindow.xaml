@@ -718,7 +718,7 @@
                         <StackPanel DockPanel.Dock="Top" Margin="22,16,16,0">
                             <!-- Subject beside the toolbar; when the reader is narrow the toolbar goes above it (ReaderHead_SizeChanged). -->
                             <DockPanel SizeChanged="ReaderHead_SizeChanged">
-                                <StackPanel x:Name="ReaderTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
+                                <WrapPanel x:Name="ReaderTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
                                     <Button Content="&#xE97A;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply (Ctrl+R)'}" Click="Reply_Click" />
                                     <Button Content="&#xE8C2;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Reply all (Ctrl+Shift+R)'}" Click="ReplyAll_Click" />
                                     <Button Content="&#xE72D;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Forward (Ctrl+L)'}" Click="Forward_Click" />
@@ -748,7 +748,7 @@
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
-                                </StackPanel>
+                                </WrapPanel>
                                 <TextBox x:Name="RSubject" Style="{x:Null}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap"
                                          FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Text0}" Margin="0,2,12,0" />
                             </DockPanel>

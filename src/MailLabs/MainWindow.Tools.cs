@@ -267,6 +267,7 @@ public partial class MainWindow
         if (DockPanel.GetDock(ReaderTools) == dock) return;
         DockPanel.SetDock(ReaderTools, dock);
         ReaderTools.Margin = narrow ? new Thickness(0, 0, 0, 8) : new Thickness(0);
+        ReaderTools.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;   // above the subject it wraps when even the row is too narrow
     }
 
     async void Sender_Click(object sender, RoutedEventArgs e)
