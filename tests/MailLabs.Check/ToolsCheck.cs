@@ -122,6 +122,8 @@ static class ToolsCheck
         authOk.Headers.Add("Authentication-Results", "older.hop; dmarc=fail");
         check(Safety.Check(auth, ctx).Any(w => w is { Kind: Safety.Kind.AuthFailed, Level: Safety.Level.Danger } && w.Text.Contains("DKIM, DMARC")) && !Has(authOk, Safety.Kind.AuthFailed),
             "safety: failed DKIM/DMARC in the topmost Authentication-Results");
+        var noSmtp = Outbox.SendNow(new Account { Email = "me@example.com", OutHost = "" }, Mail("me@example.com", "Hi")).GetAwaiter().GetResult();
+        check(noSmtp is { Length: > 0 } && noSmtp.Contains("SMTP"), "outbox: an account with no outgoing server is a send failure to show, not a crash");
         var brand = Mail("service@paypal.com", "Receipt");
         brand.Headers.Add("Authentication-Results", "mx.google.com; dkim=pass header.i=@paypal.com; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=paypal.com");
         var forged = Mail("service@paypal.com", "Receipt");

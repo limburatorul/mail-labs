@@ -304,6 +304,9 @@ public static class Mailer
 
     public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default)
     {
+        // An account without an outgoing server (half set up, or receive-only): a send failure the outbox shows and
+        // retries, not a crash of the window that ticks it.
+        if (a.OutHost.Trim().Length == 0 || a.OutPort is <= 0 or > 65535) throw new IOException(T("This account has no SMTP server set."));
         message = await Pgp.Shared.Outgoing(a, message, ct);   // Autocrypt header; signed / encrypted when compose asked (Pgp.cs)
         using (var smtp = new SmtpClient { Timeout = 60_000 })
         {

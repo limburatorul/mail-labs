@@ -804,5 +804,6 @@
   "Folders and accounts": "Ordner und Konten",
   "Message content": "Nachrichteninhalt",
   "Company logos for verified mail (BIMI)": "Firmenlogos für verifizierte E-Mails (BIMI)",
-  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Nur für E-Mails, die die Absenderprüfung bestanden haben. Das Logo jeder Firma wird in ihrem DNS nachgeschlagen, von ihrem Server geladen und einen Monat lang behalten."
+  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Nur für E-Mails, die die Absenderprüfung bestanden haben. Das Logo jeder Firma wird in ihrem DNS nachgeschlagen, von ihrem Server geladen und einen Monat lang behalten.",
+  "This account has no SMTP server set.": "Für dieses Konto ist kein SMTP-Server eingestellt."
 }

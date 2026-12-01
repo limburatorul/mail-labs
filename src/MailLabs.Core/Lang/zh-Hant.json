@@ -804,5 +804,6 @@
   "Folders and accounts": "資料夾和帳戶",
   "Message content": "郵件內容",
   "Company logos for verified mail (BIMI)": "為已驗證的郵件顯示公司標誌 (BIMI)",
-  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "僅適用於通過寄件者檢查的郵件。每家公司的標誌會在其 DNS 中查詢，從其伺服器下載，然後保留一個月。"
+  "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "僅適用於通過寄件者檢查的郵件。每家公司的標誌會在其 DNS 中查詢，從其伺服器下載，然後保留一個月。",
+  "This account has no SMTP server set.": "此帳戶未設定 SMTP 伺服器。"
 }
