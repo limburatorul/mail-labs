@@ -97,6 +97,8 @@ public static partial class Store
             CREATE UNIQUE INDEX IF NOT EXISTS messages_uid ON messages(folder, uid);
             CREATE INDEX IF NOT EXISTS messages_date ON messages(folder, date DESC);
             CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread);
+            CREATE INDEX IF NOT EXISTS messages_msgid ON messages(msgid);
+            CREATE INDEX IF NOT EXISTS messages_unread ON messages(folder) WHERE (flags & 1)=0;
             CREATE TABLE IF NOT EXISTS bodies(id INTEGER PRIMARY KEY, raw BLOB NOT NULL);
             CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(subject, sender, recipients, body, tokenize='unicode61 remove_diacritics 2');
             CREATE TABLE IF NOT EXISTS contacts(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL COLLATE NOCASE UNIQUE,
