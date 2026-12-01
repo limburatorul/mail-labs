@@ -5,9 +5,11 @@
         Title="Mail Labs" Icon="avares://mail-labs/Assets/mail-labs.png" Width="1400" Height="880" MinWidth="980" MinHeight="600"
         WindowStartupLocation="CenterScreen">
   <Window.Styles>
-    <!-- Quick actions float over the row under the pointer. -->
-    <Style Selector="ListBox#Messages > ListBoxItem Border.quick"><Setter Property="IsVisible" Value="False" /></Style>
-    <Style Selector="ListBox#Messages > ListBoxItem:pointerover Border.quick"><Setter Property="IsVisible" Value="True" /></Style>
+    <!-- Quick actions float over the row under the pointer, and are built for that row only: seven buttons on every row made the list slower to fill. -->
+    <Style Selector="ListBox#Messages > ListBoxItem:pointerover ContentControl.quick">
+      <Setter Property="Content" Value="{Binding}" />
+      <Setter Property="ContentTemplate" Value="{DynamicResource QuickActions}" />
+    </Style>
     <Style Selector="TextBlock.weighted"><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
     <Style Selector="TreeView.folders TreeViewItem"><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" /></Style>
     <!-- The list's density and avatars (Settings, Appearance; ApplyListLook sets the classes). -->
@@ -21,6 +23,20 @@
   <Window.Resources>
     <ScaleTransform x:Key="FolderScale" ScaleX="1" ScaleY="1" />
     <ScaleTransform x:Key="ListScale" ScaleX="1" ScaleY="1" />
+    <!-- A message row's quick actions, shown while the pointer is over it. -->
+    <DataTemplate x:Key="QuickActions">
+      <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Bell}" ToolTip.Tip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{Binding ReadLabel}" Click="QuickRead_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.QuickStep}" ToolTip.Tip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickSteps_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" Click="QuickDelete_Click" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
   </Window.Resources>
 
   <Grid ColumnDefinitions="68,*">
@@ -219,18 +235,7 @@
                       </ItemsControl>
                       <TextBlock Classes="preview" Text="{Binding Preview}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <Border Classes="quick" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top"
-                            CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
-                      <StackPanel Orientation="Horizontal">
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Bell}" ToolTip.Tip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{Binding ReadLabel}" Click="QuickRead_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Pin}" ToolTip.Tip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.QuickStep}" ToolTip.Tip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickSteps_Click" />
-                        <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" Click="QuickDelete_Click" />
-                      </StackPanel>
-                    </Border>
+                    <ContentControl Classes="quick" Grid.Column="1" Grid.ColumnSpan="2" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Top" Focusable="False" />
                   </Grid>
                   </DockPanel>
                   </LayoutTransformControl>
