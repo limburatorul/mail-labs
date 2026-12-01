@@ -5,3 +5,6 @@ publish/
 *.user
 graft/
 .ignore
+
+# Google OAuth client (GoogleAuth.cs says why)
+src/MailLabs.Core/GoogleAuth.Keys.cs

@@ -203,13 +203,20 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                     </DockPanel>
-                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                    <DockPanel Grid.Column="2">
+                    <!-- Above the form and outside its scrolling: saving is always in reach. -->
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,12,12" IsEnabled="{Binding IsEnabled, ElementName=AccountForm}">
+                        <Button x:Name="SaveAccountButton" Content="{local:T 'Check and save'}" Style="{StaticResource PrimaryPill}" Click="SaveAccount_Click" />
+                        <Button x:Name="SaveNoCheck" Content="{local:T 'Save without checking'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="SaveAccountNoCheck_Click" />
+                        <TextBlock x:Name="AccountStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="360" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="AccountForm" Margin="0,0,12,0" IsEnabled="False">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="{local:T 'Email address'}" Style="{StaticResource Label}" />
-                                    <TextBox x:Name="AEmail" />
+                                    <TextBox x:Name="AEmail" TextChanged="GoogleOffer" />
                                     <TextBlock Text="{local:T 'Your name'}" Style="{StaticResource Label}" />
                                     <TextBox x:Name="ADisplay" />
                                 </StackPanel>
@@ -227,6 +234,7 @@
                             <StackPanel x:Name="ServerFields">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                                     <Button Content="{local:T 'Find server settings'}" Style="{StaticResource Pill}" Click="Detect_Click" />
+                                    <Button x:Name="AGoogle" Content="{local:T 'Sign in with Google'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Visibility="Collapsed" Click="AGoogle_Click" />
                                     <TextBlock x:Name="DetectStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </StackPanel>
                                 <TextBlock Text="{local:T 'Incoming'}" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
@@ -234,7 +242,7 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition Width="80" /><ColumnDefinition Width="10" /><ColumnDefinition Width="120" />
                                     </Grid.ColumnDefinitions>
-                                    <StackPanel><TextBlock Text="{local:T 'Server'}" Style="{StaticResource Label}" /><TextBox x:Name="AInHost" /></StackPanel>
+                                    <StackPanel><TextBlock Text="{local:T 'Server'}" Style="{StaticResource Label}" /><TextBox x:Name="AInHost" TextChanged="GoogleOffer" /></StackPanel>
                                     <StackPanel Grid.Column="2"><TextBlock Text="{local:T 'Port'}" Style="{StaticResource Label}" /><TextBox x:Name="AInPort" /></StackPanel>
                                     <StackPanel Grid.Column="4"><TextBlock Text="{local:T 'Security'}" Style="{StaticResource Label}" /><ComboBox x:Name="AInSec" /></StackPanel>
                                 </Grid>
@@ -310,14 +318,9 @@
                                 </ItemsControl>
                                 <TextBlock x:Name="IdentityServerNote" Style="{StaticResource Hint}" Margin="0,0,0,10" Visibility="Collapsed" />
                             </StackPanel>
-
-                            <StackPanel Orientation="Horizontal" Margin="0,4,0,10">
-                                <Button x:Name="SaveAccountButton" Content="{local:T 'Check and save'}" Style="{StaticResource PrimaryPill}" Click="SaveAccount_Click" />
-                                <Button x:Name="SaveNoCheck" Content="{local:T 'Save without checking'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="SaveAccountNoCheck_Click" />
-                                <TextBlock x:Name="AccountStatus" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" MaxWidth="360" />
-                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
+                    </DockPanel>
                 </Grid>
                 </TabItem>
 

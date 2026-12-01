@@ -48,6 +48,76 @@ static class SyncCheck
         Mailer.Status -= Hear;
         check(heardBar is null && Mailer.Said("S1").Bar is null && Mailer.Said("nobody") == ("", false, null), "progress: the bar goes when the sync says anything else");
 
+        // ---- Google sign-in: the browser comes back to this computer, the code is exchanged with its PKCE proof ----
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            using var google = new HttpListener();
+            google.Prefixes.Add($"http://localhost:{port}/");
+            google.Start();
+            string challenge = "", proved = "";
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    HttpListenerContext cx;
+                    try { cx = await google.GetContextAsync(); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
+                    var form = System.Web.HttpUtility.ParseQueryString(await new StreamReader(cx.Request.InputStream).ReadToEndAsync());
+                    string answer = "{\"error\":\"invalid_grant\"}";
+                    if (form["grant_type"] == "authorization_code" && form["code"] == "c0de" && form["client_id"] == "check-client")
+                    {
+                        proved = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"] ?? ""))).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+                        answer = "{\"access_token\":\"A1\",\"refresh_token\":\"R1\",\"expires_in\":3600}";
+                    }
+                    else if (form["grant_type"] == "refresh_token" && form["refresh_token"] == "R2") answer = "{\"access_token\":\"A2\",\"expires_in\":3600}";
+                    cx.Response.StatusCode = answer.Contains("error") ? 400 : 200;
+                    await cx.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(answer));
+                    cx.Response.Close();
+                }
+            });
+            var (realId, realSecret) = (GoogleAuth.ClientId, GoogleAuth.ClientSecret);   // from GoogleAuth.Keys.cs, when the build has it
+            GoogleAuth.ClientId = GoogleAuth.ClientSecret = "";
+            check(!GoogleAuth.Offered("ana@gmail.com", ""), "google: with no client id the sign-in isn't offered");
+            GoogleAuth.ClientId = "check-client";
+            GoogleAuth.TokenUrl = $"http://localhost:{port}/token";
+            check(GoogleAuth.Offered("ana@gmail.com", "") && GoogleAuth.Offered("ana@firma.example", "imap.gmail.com") && !GoogleAuth.Offered("ana@example.com", "mail.example.com"),
+                "google: offered for a Gmail address or Gmail's server, and for no other");
+            using var browser = new System.Net.Http.HttpClient();
+            string stranger = "";
+            void Browser(string url)
+            {
+                var q = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query);
+                challenge = q["code_challenge"] ?? "";
+                var back = q["redirect_uri"]!;
+                _ = Task.Run(async () =>
+                {
+                    stranger = ((int)(await browser.GetAsync(back + "/?state=someone-else&code=stolen")).StatusCode).ToString();
+                    await browser.GetAsync(back + "/?state=" + Uri.EscapeDataString(q["state"]!) + "&code=c0de");
+                });
+            }
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var refresh = GoogleAuth.SignIn("ana@gmail.com", Browser, limit.Token).GetAwaiter().GetResult();
+            check(refresh == "R1" && challenge.Length > 40 && proved == challenge, "google: the code is exchanged with the proof of the challenge that was sent");
+            check(stranger == "404", "google: an answer with another state isn't taken");
+            check(GoogleAuth.AccessToken("R1", limit.Token).GetAwaiter().GetResult() == "A1" && GoogleAuth.AccessToken("R2", limit.Token).GetAwaiter().GetResult() == "A2",
+                "google: the access token is kept while it lasts, and asked for with the refresh token");
+            bool refused = false;
+            try { GoogleAuth.AccessToken("withdrawn", limit.Token).GetAwaiter().GetResult(); } catch (MailKit.Security.AuthenticationException) { refused = true; }
+            check(refused, "google: a sign-in Google has withdrawn is a failed sign-in, not a lost connection");
+            void Denied(string url)
+            {
+                var q = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query);
+                _ = browser.GetAsync(q["redirect_uri"] + "/?state=" + Uri.EscapeDataString(q["state"]!) + "&error=access_denied");
+            }
+            string said = "";
+            try { GoogleAuth.SignIn("ana@gmail.com", Denied, limit.Token).GetAwaiter().GetResult(); } catch (MailKit.Security.AuthenticationException e) { said = e.Message; }
+            check(said.Contains("access_denied"), "google: a refusal in the browser is said");
+            (GoogleAuth.ClientId, GoogleAuth.ClientSecret, GoogleAuth.TokenUrl) = (realId, realSecret, "https://oauth2.googleapis.com/token");
+            google.Stop();
+        }
+
         // ---- resume: what has its body is skipped, the newest first ----
         long inbox = Store.EnsureFolder("S1", "INBOX", "Inbox", "inbox");
         var now = DateTimeOffset.Now;

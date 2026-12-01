@@ -34,6 +34,8 @@ public sealed partial class Account
     /// <summary>Where the password is: on Windows the password itself, encrypted for this Windows user (DPAPI); on Linux a
     /// reference to it in the desktop's keyring. <see cref="Secrets"/> knows which.</summary>
     public string? Secret { get; set; }
+    /// <summary>"google": signed in with Google, and the secret is a refresh token (<see cref="GoogleAuth"/>). Empty: a password.</summary>
+    public string Auth { get; set; } = "";
 
     [JsonIgnore]
     public string? Password

@@ -213,6 +213,7 @@ public partial class SettingsWindow : Window
         account = a;
         AccountForm.IsEnabled = true;
         AEmail.Text = a.Email; ADisplay.Text = a.DisplayName; AName.Text = a.Name; APassword.Text = a.Password ?? "";
+        googleToken = a.Auth == "google" ? a.Password : null;
         AKind.SelectedIndex = a.Kind switch { "pop3" => 1, "local" => 2, _ => 0 };
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); Select(AInSec, a.InSec); AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); Select(AOutSec, a.OutSec); AOutUser.Text = a.OutUser;
@@ -334,6 +335,36 @@ public partial class SettingsWindow : Window
         DetectStatus.Text = T("Settings found.");
     }
 
+    // After Sign in with Google the password box holds Google's refresh token; the account is a Google one while it is still there.
+    string? googleToken;
+
+    void GoogleOffer(object? sender, TextChangedEventArgs e) => AGoogle.IsVisible = GoogleAuth.Offered(AEmail.Text ?? "", AInHost.Text ?? "");
+
+    async void AGoogle_Click(object? sender, RoutedEventArgs e)
+    {
+        var email = (AEmail.Text ?? "").Trim();
+        if (!email.Contains('@')) { DetectStatus.Text = T("Write the email address first."); return; }
+        AGoogle.IsEnabled = false;
+        DetectStatus.Text = T("Your browser has opened: sign in to Google there.");
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            APassword.Text = googleToken = await GoogleAuth.SignIn(email, Desktop.Open, cts.Token);
+            if ((AInHost.Text ?? "").Trim().Length == 0)
+            {
+                AKind.SelectedIndex = 0;
+                AInHost.Text = "imap.gmail.com"; AInPort.Text = "993"; Select(AInSec, Sec.Ssl); AUser.Text = email;
+                AOutHost.Text = "smtp.gmail.com"; AOutPort.Text = "465"; Select(AOutSec, Sec.Ssl);
+            }
+            if ((AName.Text ?? "").Length == 0) AName.Text = email;
+            DetectStatus.Text = T("Signed in with Google.");
+            Activate();
+        }
+        catch (MailKit.Security.AuthenticationException ex) { DetectStatus.Text = ex.Message; }
+        catch (Exception ex) when (ex is System.IO.IOException or OperationCanceledException) { DetectStatus.Text = T("Google didn't sign you in: {0}", ex.Message); }
+        AGoogle.IsEnabled = true;
+    }
+
     Account? ReadForm()
     {
         if (account is null) return null;
@@ -358,6 +389,7 @@ public partial class SettingsWindow : Window
             Aliases = identities, Autocrypt = account.Autocrypt,
         };
         a.Password = APassword.Text;
+        if (googleToken is not null && APassword.Text == googleToken) a.Auth = "google";
         return a;
     }
 

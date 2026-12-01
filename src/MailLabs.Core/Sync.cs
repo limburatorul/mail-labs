@@ -321,8 +321,8 @@ public static class Mailer
         using (var smtp = new SmtpClient { Timeout = 60_000 })
         {
             await smtp.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
-            if (a.Password is { } pw && smtp.Capabilities.Contains(SmtpCapability.Authentication))
-                await smtp.AuthenticateAsync(a.OutUser.Length > 0 ? a.OutUser : a.User, pw, ct);
+            if (a.Password is not null && smtp.Capabilities.Contains(SmtpCapability.Authentication))
+                await SignIn(smtp, a, a.OutUser.Length > 0 ? a.OutUser : a.User, ct);
             await smtp.SendAsync(message, ct);
             await smtp.DisconnectAsync(true, ct);
         }
@@ -510,6 +510,13 @@ public static class Mailer
         return mime;
     }
 
+    /// <summary>The account's password, or for one signed in with Google a fresh access token (XOAUTH2).</summary>
+    internal static async Task SignIn(IMailService server, Account a, string user, CancellationToken ct)
+    {
+        if (a.Auth == "google") await server.AuthenticateAsync(new SaslMechanismOAuth2(user, await GoogleAuth.AccessToken(a.Password ?? "", ct)), ct);
+        else await server.AuthenticateAsync(user, a.Password ?? "", ct);
+    }
+
     // ---------- checking an account before saving it ----------
 
     public static async Task<string?> Test(Account a, CancellationToken ct)
@@ -520,22 +527,23 @@ public static class Mailer
             {
                 using var c = new ImapClient { Timeout = 30_000 };
                 await c.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
-                await c.AuthenticateAsync(a.User, a.Password ?? "", ct);
+                await SignIn(c, a, a.User, ct);
                 await c.DisconnectAsync(true, ct);
             }
             else if (a.Kind == "pop3")
             {
                 using var p = new Pop3Client { Timeout = 30_000 };
                 await p.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
-                await p.AuthenticateAsync(a.User, a.Password ?? "", ct);
+                await SignIn(p, a, a.User, ct);
                 await p.DisconnectAsync(true, ct);
             }
             using var s = new SmtpClient { Timeout = 30_000 };
             await s.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
-            if (s.Capabilities.Contains(SmtpCapability.Authentication)) await s.AuthenticateAsync(a.OutUser.Length > 0 ? a.OutUser : a.User, a.Password ?? "", ct);
+            if (s.Capabilities.Contains(SmtpCapability.Authentication)) await SignIn(s, a, a.OutUser.Length > 0 ? a.OutUser : a.User, ct);
             await s.DisconnectAsync(true, ct);
             return null;
         }
+        catch (AuthenticationException e) when (a.Auth == "google") { return e.Message; }
         catch (AuthenticationException) { return T("The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet."); }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or SslHandshakeException or ProtocolException or CommandException or OperationCanceledException or TimeoutException)
         { return e.Message; }
@@ -657,7 +665,7 @@ public sealed class AccountSync(Account account)
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (AuthenticationException)
             {
-                Mailer.Report(Account, T("Wrong password"), true);
+                Mailer.Report(Account, Account.Auth == "google" ? T("Google sign-in has expired: sign in again in Settings, Accounts.") : T("Wrong password"), true);
                 CheckFailed("Wrong password");
                 await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
             }
@@ -685,7 +693,7 @@ public sealed class AccountSync(Account account)
         try
         {
             await c.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
-            await c.AuthenticateAsync(Account.User, Account.Password!, ct);
+            await Mailer.SignIn(c, Account, Account.User, ct);
             return c;
         }
         catch { c.Dispose(); throw; }
@@ -1124,7 +1132,7 @@ public sealed class AccountSync(Account account)
         Mailer.Report(Account, T("Checking mail…"));
         using var p = new Pop3Client { Timeout = 60_000 };
         await p.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
-        await p.AuthenticateAsync(Account.User, Account.Password!, ct);
+        await Mailer.SignIn(p, Account, Account.User, ct);
         var inbox = Store.FolderByRole(Account.Id, "inbox")!;
         var seen = Store.PopSeen(Account.Id);
         bool firstTime = seen.Count == 0;   // the mailbox as it was when the account was added isn't "new mail" for the other apps

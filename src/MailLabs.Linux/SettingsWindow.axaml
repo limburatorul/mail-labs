@@ -48,11 +48,18 @@
               </ListBox.ItemTemplate>
             </ListBox>
           </DockPanel>
-          <ScrollViewer Grid.Column="2">
+          <DockPanel Grid.Column="2">
+          <!-- Above the form and outside its scrolling: saving is always in reach. -->
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,12,12" IsEnabled="{Binding #AccountForm.IsEnabled}">
+            <Button x:Name="SaveAccountButton" Classes="pill primary" Content="{local:T 'Check and save'}" Click="SaveAccount_Click" />
+            <Button x:Name="SaveNoCheck" Classes="pill" Content="{local:T 'Save without checking'}" Click="SaveAccountNoCheck_Click" />
+            <TextBlock x:Name="AccountStatus" Classes="hint" VerticalAlignment="Center" MaxWidth="360" />
+          </StackPanel>
+          <ScrollViewer>
             <StackPanel x:Name="AccountForm" Margin="0,0,12,0" IsEnabled="False">
               <Grid ColumnDefinitions="*,14,*">
                 <StackPanel>
-                  <TextBlock Text="{local:T 'Email address'}" Classes="label" /><TextBox x:Name="AEmail" />
+                  <TextBlock Text="{local:T 'Email address'}" Classes="label" /><TextBox x:Name="AEmail" TextChanged="GoogleOffer" />
                   <TextBlock Text="{local:T 'Your name'}" Classes="label" /><TextBox x:Name="ADisplay" />
                 </StackPanel>
                 <StackPanel Grid.Column="2">
@@ -67,11 +74,12 @@
               <StackPanel x:Name="ServerFields">
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
                   <Button Classes="pill" Content="{local:T 'Find server settings'}" Click="Detect_Click" />
+                  <Button x:Name="AGoogle" Classes="pill" Content="{local:T 'Sign in with Google'}" IsVisible="False" Click="AGoogle_Click" />
                   <TextBlock x:Name="DetectStatus" Classes="hint" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock Text="{local:T 'Incoming'}" Classes="title" Margin="0,4,0,8" />
                 <Grid ColumnDefinitions="*,10,80,10,120">
-                  <StackPanel><TextBlock Text="{local:T 'Server'}" Classes="label" /><TextBox x:Name="AInHost" /></StackPanel>
+                  <StackPanel><TextBlock Text="{local:T 'Server'}" Classes="label" /><TextBox x:Name="AInHost" TextChanged="GoogleOffer" /></StackPanel>
                   <StackPanel Grid.Column="2"><TextBlock Text="{local:T 'Port'}" Classes="label" /><TextBox x:Name="AInPort" /></StackPanel>
                   <StackPanel Grid.Column="4"><TextBlock Text="{local:T 'Security'}" Classes="label" /><ComboBox x:Name="AInSec" /></StackPanel>
                 </Grid>
@@ -103,13 +111,9 @@
                 <StackPanel x:Name="AliasList" />
                 <Button Classes="pill" Content="{local:T 'Add identity'}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="AddAlias_Click" />
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,10">
-                <Button x:Name="SaveAccountButton" Classes="pill primary" Content="{local:T 'Check and save'}" Click="SaveAccount_Click" />
-                <Button x:Name="SaveNoCheck" Classes="pill" Content="{local:T 'Save without checking'}" Click="SaveAccountNoCheck_Click" />
-                <TextBlock x:Name="AccountStatus" Classes="hint" VerticalAlignment="Center" MaxWidth="360" />
-              </StackPanel>
             </StackPanel>
           </ScrollViewer>
+          </DockPanel>
         </Grid>
 
         <!-- ============ Calendar & Contacts: CalDAV / CardDAV accounts ============ -->
