@@ -93,11 +93,15 @@ public static class Outbox
             var t = part.Trim().TrimStart('<').TrimEnd('>').Trim();
             if (!Uri.TryCreate(t, UriKind.Absolute, out var u)) continue;
             if (u.Scheme == "https" && web is null) web = u;
-            else if (u.Scheme == "mailto" && mail is null) mail = u;
+            // An address that doesn't parse ("mailto:?subject=…", a broken header) is no way to unsubscribe.
+            else if (u.Scheme == "mailto" && mail is null && MailboxAddress.TryParse(MailtoAddress(u), out _)) mail = u;
         }
         bool oneClick = web is not null && (m.Headers["List-Unsubscribe-Post"] ?? "").Contains("List-Unsubscribe=One-Click", StringComparison.OrdinalIgnoreCase);
         return (web, mail, oneClick);
     }
+
+    /// <summary>The address of a mailto: link. Not Uri.AbsolutePath, which is empty for mailto: the app ended on every unsubscribe by mail.</summary>
+    internal static string MailtoAddress(Uri u) => Uri.UnescapeDataString(u.OriginalString["mailto:".Length..].Split('?')[0]).Trim();
 
     /// <summary>Unsubscribes the quiet way when the sender allows it; otherwise says what is left to do. Returns a sentence for the user.</summary>
     public static async Task<string> Unsubscribe(Account a, MimeMessage m)
@@ -118,13 +122,14 @@ public static class Outbox
             var q = System.Web.HttpUtility.ParseQueryString(mail.Query);
             var msg = new MimeMessage { Subject = q["subject"] ?? "unsubscribe", Body = new TextPart("plain") { Text = q["body"] ?? "unsubscribe" } };
             msg.From.Add(new MailboxAddress(a.DisplayName, a.Email));
-            msg.To.Add(MailboxAddress.Parse(Uri.UnescapeDataString(mail.AbsolutePath)));
+            msg.To.Add(MailboxAddress.Parse(MailtoAddress(mail)));
             Queue(a, msg, DateTime.Now, null, MF.None, 0);
             return T("Unsubscribe request sent.");
         }
         if (web is not null)
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(web.AbsoluteUri) { UseShellExecute = true });
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(web.AbsoluteUri) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { return web.AbsoluteUri; }   // no browser to hand it to: the address, to open by hand
             return T("Finish on the page that opened in your browser.");
         }
         return T("This sender doesn't offer a way to unsubscribe.");
