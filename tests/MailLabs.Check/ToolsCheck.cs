@@ -249,6 +249,10 @@ static class ToolsCheck
         var rows = Store.List([inbox], "", Store.Quick.None);
         check(rows.Single(m => m.FromAddr == "billing@vendor.com").Color == "#FF0000" && rows.Single(m => m.FromAddr == "files@docs.com").Color == "#00AA00"
               && rows.Single(m => m.FromAddr == "known@x.com").Color is null, "colour rules: first matching rule colours the row");
+        var light = Store.List([inbox], "", Store.Quick.None, words: false);
+        check(light.All(m => m.Wordless) && light.Select(m => m.Id).SequenceEqual(rows.Select(m => m.Id))
+              && light.Zip(rows).All(x => (x.First.Color, x.First.Subject, x.First.Sender, x.First.To, x.First.Preview, x.First.Flags) == (x.Second.Color, x.Second.Subject, x.Second.Sender, x.Second.To, x.Second.Preview, x.Second.Flags))
+              && light.All(m => !m.Wordless), "list: rows read without their words are the same rows, and find words and colour when asked");
         var tagged = rows.Single(m => m.FromAddr == "known@x.com");
         tagged.Tags = "$label1";
         check(Filters.Matches(new Cond { Field = Field.Tags, Op = Op.Is, Value = "$label1" }, tagged) && !Filters.Matches(new Cond { Field = Field.Tags, Op = Op.Is, Value = "$label2" }, tagged)

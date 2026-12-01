@@ -277,6 +277,16 @@ public static partial class Store
         Preview = r.GetString(13), HasAttachments = r.GetInt64(14) != 0, Tags = r.GetString(15), Category = r.GetInt32(16), Pinned = r.GetInt64(17) != 0,
     };
 
+    /// <summary>A list row without its words (Msg.Wordless): under half the time and a third of the memory of whole rows (50,000: 107 ms and 18 MB for 251 ms and 53 MB).</summary>
+    const string RowColsM = "m.id, m.folder, m.uid, m.msgid, m.thread, m.date, m.flags, m.size, m.attach, m.tags, m.category, m.pinned";
+
+    static Msg ReadRow(SqliteDataReader r) => new()
+    {
+        Id = r.GetInt64(0), Folder = r.GetInt64(1), Uid = r.GetInt64(2), MessageId = r.GetString(3), Thread = r.GetString(4),
+        Date = DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(5)), Flags = (MF)r.GetInt32(6), Size = r.GetInt64(7),
+        HasAttachments = r.GetInt64(8) != 0, Tags = r.GetString(9), Category = r.GetInt32(10), Pinned = r.GetInt64(11) != 0, Wordless = true,
+    };
+
     /// <summary>Writes new messages in one transaction; returns their ids in the same order (0 where the uid was already there).</summary>
     public static List<long> Insert(long folder, IReadOnlyList<NewMsg> msgs, IReadOnlyList<byte[]?>? raws = null)
     {
@@ -434,15 +444,15 @@ public static partial class Store
     /// messages' ids only (a narrow sort), then the rows joined by id. Newest first needs no windows: the flat order,
     /// grouped by the window in the order rows come, is the same.
     /// </summary>
-    static string ListSql(string where, Sort sort, bool threads, int limitArg)
+    static string ListSql(string where, Sort sort, bool threads, int limitArg, string cols)
     {
         var key = SortKeySql(sort.Key);
         var dir = sort.Ascending ? "ASC" : "DESC";
         if (!threads || sort == default)
-            return $"SELECT {MsgColsM} FROM messages m WHERE {where} ORDER BY m.pinned DESC, {key} {dir}, m.date DESC LIMIT ${limitArg}";
+            return $"SELECT {cols} FROM messages m WHERE {where} ORDER BY m.pinned DESC, {key} {dir}, m.date DESC LIMIT ${limitArg}";
         var whole = sort.Key switch { SortKey.Size => "sum", SortKey.From or SortKey.Subject => "first_value", _ => "max" };
         return $"""
-            SELECT {MsgColsM} FROM (
+            SELECT {cols} FROM (
                 SELECT m.id AS id_, m.date AS date_, max(m.pinned) OVER w AS pin_, {whole}({key}) OVER w AS key_, max(m.date) OVER w AS newest_, {ConversationSql} AS conv_
                 FROM messages m WHERE {where}
                 WINDOW w AS (PARTITION BY {ConversationSql} ORDER BY m.date DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
@@ -461,8 +471,9 @@ public static partial class Store
     public static string SortText(string s) => Fold(s).ToLowerInvariant();
 
     /// <summary>The list for some folders, in the given order (newest first by default), optionally narrowed by a full-text
-    /// search and quick filters. <paramref name="threads"/>: sorted as conversations, for the windows' Group.</summary>
-    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000, Sort sort = default, bool threads = false)
+    /// search and quick filters. <paramref name="threads"/>: sorted as conversations, for the windows' Group.
+    /// <paramref name="words"/> false, for the windows' list: rows that read their subject, people and preview when drawn.</summary>
+    public static List<Msg> List(IReadOnlyCollection<long> folders, string search, Quick quick, int kind = -2, int limit = 200_000, Sort sort = default, bool threads = false, bool words = true)
     {
         // Snoozed messages are away until their time comes; a search still finds them.
         var where = new StringBuilder(search.Trim().Length > 0 ? "1=1" : "m.id NOT IN (SELECT id FROM snooze)" + HideHeld("m.id"));   // and the Screener's held mail (StoreTools.cs)
@@ -487,7 +498,7 @@ public static partial class Store
             c.CreateFunction("subject_base", (string s) => BaseSubject(s), isDeterministic: true);
             // A sort of 60,000 rows that doesn't follow the date spilled to a temp file with the default 2 MB cache (from 250 to 700 ms).
             Exec(c, "PRAGMA cache_size=-65536; PRAGMA temp_store=MEMORY;");
-            rows = Query(c, ListSql(where.ToString(), sort, threads, args.Count), ReadMsg, [.. args]);
+            rows = Query(c, ListSql(where.ToString(), sort, threads, args.Count, words ? MsgColsM : RowColsM), words ? ReadMsg : (Func<SqliteDataReader, Msg>)ReadRow, [.. args]);
         }
         // After the connection went back: Marked takes one too, and a second one open at the same time would grow its own 64 MB cache.
         return Marked(rows);   // notes, muted, colours (StoreTools.cs)

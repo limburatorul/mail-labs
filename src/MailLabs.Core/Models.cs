@@ -136,13 +136,37 @@ public sealed partial class Msg : Notify
     public long Uid { get; set; }
     public string MessageId { get; init; } = "";
     public string Thread { get; init; } = "";
-    public string Subject { get; init; } = "";
-    public string FromName { get; init; } = "";
-    public string FromAddr { get; init; } = "";
-    public string To { get; init; } = "";
-    public string Cc { get; init; } = "";
+    string subject = "", fromName = "", fromAddr = "", to = "", cc = "", preview = "";
+    public string Subject { get { Load(); return subject; } init => subject = value; }
+    public string FromName { get { Load(); return fromName; } init => fromName = value; }
+    public string FromAddr { get { Load(); return fromAddr; } init => fromAddr = value; }
+    public string To { get { Load(); return to; } init => to = value; }
+    public string Cc { get { Load(); return cc; } init => cc = value; }
     public DateTimeOffset Date { get; init; }
-    public string Preview { get; set; } = "";
+    public string Preview { get { Load(); return preview; } set => preview = value; }
+
+    /// <summary>
+    /// A row of a big list (Store.List with words: false), read with what the list sorts, groups and acts by and without
+    /// its words: subject, people, preview and colour are read when first asked for, which is when the row is drawn.
+    /// One query a row: what looks through a whole list for its words skips the wordless rows or asks the store instead.
+    /// </summary>
+    public bool Wordless { get; internal set; }
+
+    void Load()
+    {
+        if (!Wordless) return;
+        Wordless = false;
+        if (Store.Message(Id) is not { } m) return;   // deleted meanwhile: an empty row until the list is read again
+        (subject, fromName, fromAddr, to, cc, preview) = (m.subject, m.fromName, m.fromAddr, m.to, m.cc, m.preview);
+        color = ColorRule.Of(this);
+    }
+
+    /// <summary>The same message read again for the list (<paramref name="n"/>): its preview and colour as they are now.</summary>
+    public void Renew(Msg n)
+    {
+        if (n.Wordless) Wordless = true;   // read again when next drawn
+        else { preview = n.preview; color = n.color; }
+    }
     public bool HasAttachments { get; init; }
     public int Category { get; set; } = -1;
     bool pinned;

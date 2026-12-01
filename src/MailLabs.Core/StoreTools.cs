@@ -109,7 +109,7 @@ public static partial class Store
             m.HasNote = notes.Count > 0 && notes.Contains(MessageNotes.Key(m));
             m.Muted = muted.Count > 0 && muted.Contains(Mute.Key(m));
             m.RemindAt = reminders.Count > 0 && reminders.TryGetValue(MessageNotes.Key(m), out var at) ? new DateTime(at) : null;
-            m.Color = ColorRule.Of(colors, m);
+            if (!m.Wordless) m.Color = ColorRule.Of(colors, m);   // a wordless row finds its colour with its words
             m.Verified = verified.Contains(m.Id);
         }
         return list;

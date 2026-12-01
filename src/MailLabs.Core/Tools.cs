@@ -31,7 +31,7 @@ public sealed partial class Msg
     /// <summary>In a muted conversation.</summary>
     public bool Muted { get => muted; set { muted = value; Raise(); } }
     /// <summary>"#RRGGBB" from the first colour rule that matches, or null.</summary>
-    public string? Color { get => color; set { color = value; Raise(); } }
+    public string? Color { get { Load(); return color; } set { color = value; Raise(); } }
     DateTime? remindAt;
     /// <summary>When "Remind me" brings it back (<see cref="Reminders"/>), local time; null without a reminder.</summary>
     public DateTime? RemindAt { get => remindAt; set { remindAt = value; Raise(); Raise(nameof(HasReminder)); Raise(nameof(ReminderTip)); } }
