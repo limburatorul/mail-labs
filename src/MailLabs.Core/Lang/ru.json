@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "Вход выполнен. Эту страницу можно закрыть и вернуться в Mail Labs.",
   "Google didn't sign you in: {0}": "Google не выполнил вход: {0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "Срок действия входа Google истек: войдите снова в разделе «Параметры», «Учетные записи».",
+  "Sync stopped: {0}": "Синхронизация остановлена: {0}",
   "Settings found.": "Параметры найдены.",
   "Settings, accounts and filters": "Параметры, учетные записи и фильтры",
   "Show completed": "Показать выполненные",

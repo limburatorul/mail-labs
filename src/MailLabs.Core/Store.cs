@@ -530,6 +530,9 @@ public static partial class Store
     /// </summary>
     public static string Fold(string s)
     {
+        // Half a surrogate pair (a subject cut in the middle of an emoji, a broken encoding) can't be normalized: it
+        // threw, and the one message stopped its whole account's sync. It becomes the replacement character.
+        if (s.AsSpan().IndexOfAnyInRange('\uD800', '\uDFFF') >= 0) s = Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(s));
         var d = s.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(d.Length);
         foreach (var ch in d)

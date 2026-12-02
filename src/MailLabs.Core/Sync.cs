@@ -677,6 +677,16 @@ public sealed class AccountSync(Account account)
                 backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
                 fullDue = true;
             }
+            catch (Exception e)
+            {
+                // Anything unforeseen (a message this app can't take in, the cache refusing a write): said under the account
+                // and tried again. Unhandled, it ended this loop without a word and the account stopped syncing until a restart.
+                Mailer.Report(Account, T("Sync stopped: {0}", e.Message), true);
+                CheckFailed("Sync stopped: " + e.Message);
+                try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
+                backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
+                fullDue = true;
+            }
         }
     }
 

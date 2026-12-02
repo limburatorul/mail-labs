@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "已登录。可以关闭此页面并返回 Mail Labs。",
   "Google didn't sign you in: {0}": "Google 未能让你登录：{0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "Google 登录已过期：请在“设置”、“帐户”中重新登录。",
+  "Sync stopped: {0}": "同步已停止：{0}",
   "Settings found.": "已找到设置。",
   "Settings, accounts and filters": "设置、帐户和过滤器",
   "Show completed": "显示已完成",

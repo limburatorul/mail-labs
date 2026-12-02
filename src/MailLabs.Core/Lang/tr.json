@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "Oturum açıldı. Bu sayfayı kapatıp Mail Labs'e dönebilirsiniz.",
   "Google didn't sign you in: {0}": "Google oturumunuzu açmadı: {0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "Google oturumunun süresi doldu: Ayarlar, Hesaplar bölümünden yeniden oturum açın.",
+  "Sync stopped: {0}": "Eşitleme durdu: {0}",
   "Settings found.": "Ayarlar bulundu.",
   "Settings, accounts and filters": "Ayarlar, hesaplar ve filtreler",
   "Show completed": "Tamamlananları göster",

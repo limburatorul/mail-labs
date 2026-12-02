@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "Sesión iniciada. Puede cerrar esta página y volver a Mail Labs.",
   "Google didn't sign you in: {0}": "Google no ha iniciado la sesión: {0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "El inicio de sesión de Google ha caducado: vuelva a iniciar sesión en Configuración, Cuentas.",
+  "Sync stopped: {0}": "Sincronización detenida: {0}",
   "Settings found.": "Configuración encontrada.",
   "Settings, accounts and filters": "Configuración, cuentas y filtros",
   "Show completed": "Mostrar completadas",

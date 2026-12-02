@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "Connecté. Vous pouvez fermer cette page et revenir à Mail Labs.",
   "Google didn't sign you in: {0}": "Google ne vous a pas connecté : {0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "La connexion Google a expiré : reconnectez-vous dans Paramètres, Comptes.",
+  "Sync stopped: {0}": "Synchronisation arrêtée : {0}",
   "Settings found.": "Paramètres trouvés.",
   "Settings, accounts and filters": "Paramètres, comptes et filtres",
   "Show completed": "Afficher les tâches terminées",

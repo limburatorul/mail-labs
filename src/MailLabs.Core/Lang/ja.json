@@ -356,6 +356,7 @@
   "Signed in. You can close this page and go back to Mail Labs.": "サインインしました。このページを閉じて Mail Labs に戻れます。",
   "Google didn't sign you in: {0}": "Google でサインインできませんでした: {0}",
   "Google sign-in has expired: sign in again in Settings, Accounts.": "Google のサインインの有効期限が切れました。[設定]、[アカウント] でもう一度サインインしてください。",
+  "Sync stopped: {0}": "同期が停止しました: {0}",
   "Settings found.": "設定が見つかりました。",
   "Settings, accounts and filters": "設定、アカウント、フィルター",
   "Show completed": "完了済みを表示",
