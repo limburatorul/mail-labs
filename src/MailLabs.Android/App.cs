@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Themes.Fluent;
@@ -10,21 +10,35 @@ using Avalonia.Threading;
 using MimeKit;
 using static MailLabs.Strings;
 using Button = Avalonia.Controls.Button;
+using Orientation = Avalonia.Layout.Orientation;
+using Side = Avalonia.Controls.Dock;
 
 namespace MailLabs;
 
 /// <summary>
-/// Mail Labs on a phone, one page at a time: the accounts and their folders, a folder's messages, a message, a new
-/// message. Back (the system's gesture or button) goes to the page before.
+/// Mail Labs on a phone, laid out the way Outlook's app is: a folder's messages, a drawer (the account's picture,
+/// top left) with every account down its edge and the chosen one's folders, a message, a new message. Back (the
+/// arrow at the top, or the system's gesture) closes the drawer or goes to the page before.
 /// </summary>
 public class App : Avalonia.Application
 {
     public static Settings S { get; private set; } = new();
     static ContentControl? root;
+    static SplitView? drawer;
     static readonly Stack<(Control Page, Action? Redraw)> back = [];
     static Action? refresh;   // the page on screen, drawn again when its mail changes
+    static string? accountId;   // the account and folder shown; the first account's inbox until another is chosen
+    static long folderId;
+    static (string? Text, bool Error) note;   // what the last scan came to, until the next
 
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        // One blue throughout, Outlook's, rather than whatever colour the phone's wallpaper gave the system.
+        foreach (var (key, c) in new[] { ("SystemAccentColor", 0x0f6cbd), ("SystemAccentColorDark1", 0x115ea3), ("SystemAccentColorDark2", 0x0f548c), ("SystemAccentColorDark3", 0x0c3b5e),
+                                         ("SystemAccentColorLight1", 0x2886de), ("SystemAccentColorLight2", 0x479ef5), ("SystemAccentColorLight3", 0x62abf5) })
+            Resources[key] = Color.FromUInt32(0xff000000 | (uint)c);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -35,9 +49,13 @@ public class App : Avalonia.Application
             root[!Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemRegionBrush");   // the theme's own, light or dark with the phone
             root.AttachedToVisualTree += (_, _) =>
             {
-                if (TopLevel.GetTopLevel(root) is { } top) top.BackRequested += (_, e) => { if (back.Count > 0) { e.Handled = true; Back(); } };
+                if (TopLevel.GetTopLevel(root) is { } top) top.BackRequested += (_, e) =>
+                {
+                    if (drawer is { IsPaneOpen: true } && root.Content == drawer) { e.Handled = true; drawer.IsPaneOpen = false; }
+                    else if (back.Count > 0) { e.Handled = true; Back(); }
+                };
             };
-            ShowHome();
+            ShowMain();
         }
         // Changes come from the sync's threads; the page on screen is drawn again once they settle.
         var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -65,85 +83,285 @@ public class App : Avalonia.Application
 
     // ---- pieces ----
 
-    static TextBlock Text(string text, double size = 16, FontWeight weight = FontWeight.Normal, IBrush? color = null)
+    static TextBlock Text(string text, double size = 16, FontWeight weight = FontWeight.Normal, IBrush? color = null, bool wrap = true)
     {
-        var t = new TextBlock { Text = text, FontSize = size, FontWeight = weight, TextWrapping = TextWrapping.Wrap };
+        var t = new TextBlock { Text = text, FontSize = size, FontWeight = weight, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        if (!wrap) t.TextTrimming = TextTrimming.CharacterEllipsis;
         if (color is not null) t.Foreground = color;   // otherwise the theme's
         return t;
     }
 
-    static readonly IBrush Grey = new SolidColorBrush(Color.FromRgb(0x6b, 0x6f, 0x76)), Red = new SolidColorBrush(Color.FromRgb(0xc4, 0x2b, 0x1c));
+    static readonly IBrush Grey = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x8b)), Red = new SolidColorBrush(Color.FromRgb(0xd1, 0x34, 0x38)),
+        Accent = new SolidColorBrush(Color.FromRgb(0x0f, 0x6c, 0xbd)), Chosen = new SolidColorBrush(Color.FromArgb(0x30, 0x0f, 0x6c, 0xbd)),
+        Line = new SolidColorBrush(Color.FromArgb(0x28, 0x80, 0x80, 0x80));
 
-    static Button Pill(string text, Action click, bool primary = false)
+    // Icons: Material Design's (Apache 2.0), drawn by the theme's text colour.
+    const string IconBack = "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+        IconClose = "M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+        IconEdit = "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+        IconDelete = "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+        IconMail = "M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
+        IconSend = "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z",
+        IconReply = "M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z",
+        IconAdd = "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+        IconInbox = "M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z",
+        IconFolder = "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
+        IconDrafts = "M21.99 8c0-.72-.37-1.35-.94-1.7L12 1 2.95 6.3C2.38 6.65 2 7.28 2 8v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2l-.01-10zM12 13L3.74 7.84 12 3l8.26 4.84L12 13z",
+        IconArchive = "M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z",
+        IconSpam = "M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM12 17.3c-.72 0-1.3-.58-1.3-1.3 0-.72.58-1.3 1.3-1.3.72 0 1.3.58 1.3 1.3 0 .72-.58 1.3-1.3 1.3zm1-4.3h-2V7h2v6z";
+
+    static PathIcon Icon(string path, double size = 22, IBrush? color = null)
     {
-        var b = new Button { Content = text, Padding = new Thickness(16, 10), MinHeight = 44 };   // 44: a finger's target
-        if (primary) b.Classes.Add("accent");
+        var i = new PathIcon { Data = StreamGeometry.Parse(path), Width = size, Height = size };
+        if (color is not null) i.Foreground = color;
+        return i;
+    }
+
+    /// <summary>A round button with only an icon: 48 across for a finger, named for a screen reader.</summary>
+    static Button IconButton(string path, string name, Action click, IBrush? color = null)
+    {
+        var b = new Button { Content = Icon(path, 22, color), Width = 48, Height = 48, Padding = new Thickness(0), Background = Brushes.Transparent,
+                             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(24) };
+        AutomationProperties.SetName(b, name);
+        ToolTip.SetTip(b, name);
         b.Click += (_, _) => click();
         return b;
     }
 
     /// <summary>A row to tap, as tall as a finger needs, read by a screen reader as one button.</summary>
-    static Button Row(Control content, Action click)
+    static Button Row(Control content, Action click, Thickness? padding = null)
     {
         var b = new Button { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                             Background = Brushes.Transparent, Padding = new Thickness(24, 12), MinHeight = 48, CornerRadius = new CornerRadius(0) };
+                             Background = Brushes.Transparent, Padding = padding ?? new Thickness(16, 12), MinHeight = 48, CornerRadius = new CornerRadius(0) };
         b.Click += (_, _) => click();
         return b;
     }
 
-    static Control Page(string title, Control body, params Control[] actions)
+    /// <summary>The bar at the top of a page: what leads (back, or the account's picture), a title, and icon buttons.</summary>
+    static Control Bar(Control lead, Control title, params Control[] right)
     {
-        var top = new StackPanel { Margin = new Thickness(24, 24, 24, 8), Spacing = 10 };
-        top.Children.Add(Text(title, 26, FontWeight.SemiBold));
-        if (actions.Length > 0) { var row = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 }; row.Children.AddRange(actions); top.Children.Add(row); }
+        var g = new DockPanel { Height = 56, Margin = new Thickness(4, 0) };
+        DockPanel.SetDock(lead, Side.Left);
+        g.Children.Add(lead);
+        var r = new StackPanel { Orientation = Orientation.Horizontal };
+        r.Children.AddRange(right);
+        DockPanel.SetDock(r, Side.Right);
+        g.Children.Add(r);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        title.Margin = new Thickness(8, 0);
+        g.Children.Add(title);
+        return g;
+    }
+
+    static Control Page(Control bar, Control body, Control? bottom = null)
+    {
         var dock = new DockPanel();
-        DockPanel.SetDock(top, Dock.Top);
-        dock.Children.Add(top);
+        DockPanel.SetDock(bar, Side.Top);
+        dock.Children.Add(bar);
+        if (bottom is not null) { DockPanel.SetDock(bottom, Side.Bottom); dock.Children.Add(bottom); }
         dock.Children.Add(body);
         return dock;
     }
 
+    static Control BackPage(string title, Control body, params Control[] right) =>
+        Page(Bar(IconButton(IconBack, T("Back"), Back), Text(title, 20, FontWeight.SemiBold, wrap: false), right), body);
+
     static TextBlock Status(string text, bool error = false)
     {
-        var line = Text(text, 15, color: error ? Red : null);
-        Avalonia.Automation.AutomationProperties.SetLiveSetting(line, Avalonia.Automation.AutomationLiveSetting.Polite);
+        var line = Text(text, 14, color: error ? Red : Grey);
+        AutomationProperties.SetLiveSetting(line, AutomationLiveSetting.Polite);
         return line;
     }
 
-    // ---- the accounts and their folders ----
+    // Avatars: the initials on a colour picked by the name, the same colour every time.
+    static readonly Color[] Shades = [Color.FromRgb(0x0f, 0x6c, 0xbd), Color.FromRgb(0x0e, 0x7a, 0x6d), Color.FromRgb(0xc2, 0x4e, 0x1d), Color.FromRgb(0x8e, 0x3a, 0xa8),
+                                      Color.FromRgb(0xb3, 0x26, 0x5a), Color.FromRgb(0x4f, 0x6b, 0x1e), Color.FromRgb(0x5b, 0x5f, 0xc7), Color.FromRgb(0x7a, 0x5c, 0x12)];
+
+    static string Initials(string name)
+    {
+        var words = name.Split([' ', '.', '_', '-', '@'], StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsLetterOrDigit(w[0])).ToArray();
+        return words.Length switch { 0 => "?", 1 => words[0][..1].ToUpper(), _ => (words[0][..1] + words[1][..1]).ToUpper() };
+    }
+
+    static Border Avatar(string name, double size = 40)
+    {
+        int h = 0;
+        foreach (var c in name.ToLowerInvariant()) h = h * 31 + c;
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = new SolidColorBrush(Shades[(h & 0x7fffffff) % Shades.Length]),
+                            Child = new TextBlock { Text = Initials(name), Foreground = Brushes.White, FontSize = size * 0.38, FontWeight = FontWeight.SemiBold,
+                                                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+    }
+
+    // ---- the folder on screen, and the drawer ----
 
     static readonly string[] RoleOrder = ["inbox", "drafts", "sent", "archive", "spam", "trash"];
 
-    /// <summary>The first page, drawn again as the sync goes. A problem from the last scan stays until the next one.</summary>
-    static void ShowHome(string? status = null, bool error = false) => Show(Home(status, error), push: false, () => ShowHome(status, error));
-
-    static Control Home(string? status = null, bool error = false)
+    static string FolderIcon(string role) => role switch
     {
-        var list = new StackPanel { Spacing = 2 };
-        if (S.Accounts.Count == 0)
-            list.Children.Add(new Border { Padding = new Thickness(24, 0), Child = Text(T("In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.")) });
-        if (status is not null) list.Children.Add(new Border { Padding = new Thickness(24, 8), Child = Status(status, error) });
-        var unread = Store.UnreadCounts();
-        foreach (var a in S.Accounts)
+        "inbox" => IconInbox, "drafts" => IconDrafts, "sent" => IconSend, "archive" => IconArchive, "spam" => IconSpam, "trash" => IconDelete, _ => IconFolder
+    };
+
+    static string FolderName(Store.FolderRow f) => f.Role switch
+    {
+        "inbox" => T("Inbox"), "drafts" => T("Drafts"), "sent" => T("Sent"), "archive" => T("Archive"), "spam" => T("Spam"), "trash" => T("Trash"), _ => f.Name
+    };
+
+    /// <summary>The first page, built once and filled again as the sync goes. A problem from the last scan stays until the next one.</summary>
+    static void ShowMain(string? status = null, bool error = false)
+    {
+        note = (status, error);
+        back.Clear();
+        if (S.Accounts.Count == 0) { drawer = null; Show(Welcome(), push: false, () => ShowMain(note.Text, note.Error)); return; }
+
+        var title = Text("", 20, FontWeight.SemiBold, wrap: false);
+        var subtitle = Text("", 13, color: Grey, wrap: false);
+        var me = new Button { Width = 48, Height = 48, Padding = new Thickness(4), Background = Brushes.Transparent, CornerRadius = new CornerRadius(24),
+                              HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(me, T("Accounts"));
+        var statusArea = new StackPanel { Margin = new Thickness(16, 0, 16, 4) };
+        var list = new StackPanel();
+        var scroll = new ScrollViewer { Content = list };
+        var pull = new RefreshContainer { Content = scroll };
+        pull.RefreshRequested += async (_, e) =>
         {
-            var (said, saidError, bar) = Mailer.Said(a.Id);
-            var head = new StackPanel { Margin = new Thickness(24, 18, 24, 4), Children = { Text(a.Title, 18, FontWeight.SemiBold) } };
-            if (said.Length > 0) head.Children.Add(Status(said, saidError));   // a sync under way, or why it can't
-            if (bar is double part)   // a first sync of thousands of messages: how far it has got
-                head.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 6, 0, 0) });
-            list.Children.Add(head);
-            var folders = Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase);
-            foreach (var f in folders)
+            var done = e.GetDeferral();
+            using var time = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            try { await Mailer.Check(accountId, time.Token); } catch (OperationCanceledException) { }
+            done.Complete();
+        };
+
+        var compose = new Button { Classes = { "accent" }, Height = 56, Padding = new Thickness(18, 0), CornerRadius = new CornerRadius(16),
+                                   HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16),
+                                   Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Icon(IconEdit, 20), new TextBlock { Text = T("New message"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center } } } };
+        compose.Click += (_, _) => { if (Current() is { } a) Compose(a, null); };
+
+        var content = new Panel { Children = { Page(Bar(me, new StackPanel { Children = { title, subtitle } }), new DockPanel { Children = { Docked(statusArea, Side.Top), pull } }), compose } };
+
+        var rail = new StackPanel { Spacing = 12, Margin = new Thickness(0, 16) };
+        var folders = new StackPanel();
+        var paneTop = new StackPanel { Margin = new Thickness(16, 20, 16, 12) };
+        var pane = new DockPanel
+        {
+            Children =
             {
-                int n = unread.GetValueOrDefault(f.Id);
+                Docked(new Border { Width = 72, BorderBrush = Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = new ScrollViewer { Content = rail } }, Side.Left),
+                Docked(paneTop, Side.Top),
+                new ScrollViewer { Content = folders },
+            }
+        };
+        drawer = new SplitView { UseLightDismissOverlayMode = true, DisplayMode = SplitViewDisplayMode.Overlay, OpenPaneLength = 320, Pane = pane, Content = content };
+        drawer[!SplitView.PaneBackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemRegionBrush");
+        var split = drawer;
+        me.Click += (_, _) => split.IsPaneOpen = true;
+
+        void Fill()
+        {
+            if (Current() is not { } a) { ShowMain(note.Text, note.Error); return; }   // its last account gone
+            var all = Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var f = all.FirstOrDefault(x => x.Id == folderId) ?? all.FirstOrDefault(x => x.Role == "inbox") ?? all.FirstOrDefault();
+            var unread = Store.UnreadCounts();
+
+            me.Content = Avatar(a.Title, 34);
+            title.Text = f is null ? a.Title : FolderName(f);
+            subtitle.Text = a.Email.Length > 0 ? a.Email : a.Title;
+
+            statusArea.Children.Clear();
+            if (note.Text is { } n) statusArea.Children.Add(Status(n, note.Error));
+            var (said, saidError, bar) = Mailer.Said(a.Id);
+            if (said.Length > 0) statusArea.Children.Add(Status(said, saidError));   // a sync under way, or why it can't
+            if (bar is double part)   // a first sync of thousands of messages: how far it has got
+                statusArea.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 4) });
+
+            list.Children.Clear();
+            var msgs = f is null ? [] : Store.List([f.Id], "", Store.Quick.None, limit: 300);
+            if (msgs.Count == 0) list.Children.Add(new Border { Padding = new Thickness(16, 32), Child = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center } });
+            foreach (var m in msgs) list.Children.Add(MessageRow(m));
+            list.Children.Add(new Border { Height = 88 });   // the last row clear of the new-message button
+
+            // The drawer: every account down the edge, the chosen one's folders beside.
+            rail.Children.Clear();
+            foreach (var x in S.Accounts)
+            {
+                var pick = new Button { Width = 56, Height = 56, Padding = new Thickness(0), CornerRadius = new CornerRadius(28), HorizontalAlignment = HorizontalAlignment.Center,
+                                        Background = Brushes.Transparent, BorderThickness = new Thickness(2.5), BorderBrush = x == a ? Accent : Brushes.Transparent,
+                                        HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Content = Avatar(x.Title, 44) };
+                AutomationProperties.SetName(pick, x.Title);
+                ToolTip.SetTip(pick, x.Title);
+                var acc = x;
+                pick.Click += (_, _) => { accountId = acc.Id; folderId = 0; Fill(); scroll.Offset = default; };
+                rail.Children.Add(pick);
+            }
+            var add = IconButton(IconAdd, T("Scan the code"), () => { split.IsPaneOpen = false; Scan(); });
+            add.HorizontalAlignment = HorizontalAlignment.Center;
+            add.BorderBrush = Grey;
+            add.BorderThickness = new Thickness(1);
+            rail.Children.Add(add);
+
+            paneTop.Children.Clear();
+            paneTop.Children.Add(Text(a.Title, 20, FontWeight.SemiBold, wrap: false));
+            if (a.Email.Length > 0 && a.Email != a.Title) paneTop.Children.Add(Text(a.Email, 14, color: Grey, wrap: false));
+
+            folders.Children.Clear();
+            foreach (var x in all)
+            {
+                int count = unread.GetValueOrDefault(x.Id);
                 var row = new DockPanel();
-                if (n > 0) { var count = Text(n.ToString(), 15, FontWeight.SemiBold); DockPanel.SetDock(count, Dock.Right); row.Children.Add(count); }
-                row.Children.Add(Text(f.Role.Length > 0 ? T(f.Name) : f.Name, 16, n > 0 ? FontWeight.SemiBold : FontWeight.Normal));
-                var folder = f;
-                list.Children.Add(Row(row, () => OpenFolder(folder)));
+                if (count > 0) { var c = Text(count.ToString(), 14, FontWeight.SemiBold, Accent); c.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(Docked(c, Side.Right)); }
+                row.Children.Add(Docked(Icon(FolderIcon(x.Role), 20), Side.Left));
+                row.Children.Add(new TextBlock { Text = FolderName(x), FontSize = 16, Margin = new Thickness(16, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                                                 FontWeight = x == f ? FontWeight.SemiBold : FontWeight.Normal });
+                var folder = x;
+                var b = Row(row, () => { folderId = folder.Id; split.IsPaneOpen = false; Fill(); scroll.Offset = default; }, new Thickness(16, 0));
+                b.Margin = new Thickness(8, 1);
+                b.CornerRadius = new CornerRadius(8);
+                if (x == f) b.Background = Chosen;
+                folders.Children.Add(b);
             }
         }
-        return Page("Mail Labs", new ScrollViewer { Content = list }, Pill(T("Scan the code"), Scan, primary: S.Accounts.Count == 0));
+        Fill();
+        Show(drawer, push: false, Fill);
+    }
+
+    static T Docked<T>(T c, Side side) where T : Control { DockPanel.SetDock(c, side); return c; }
+
+    static Account? Current() => S.Accounts.FirstOrDefault(a => a.Id == accountId) ?? S.Accounts.FirstOrDefault();
+
+    static Button MessageRow(Msg m)
+    {
+        var weight = m.Unread ? FontWeight.SemiBold : FontWeight.Normal;
+        var top = new DockPanel();
+        top.Children.Add(Docked(Text(When(m.Date), 13, m.Unread ? FontWeight.SemiBold : FontWeight.Normal, m.Unread ? Accent : Grey, wrap: false), Side.Right));
+        top.Children.Add(Text(m.Sender, 16, weight, wrap: false));
+        var lines = new StackPanel { Margin = new Thickness(12, 0, 0, 0), Spacing = 1, Children = { top, Text(m.ShownSubject, 15, weight, wrap: false), Text(m.Preview, 14, color: Grey, wrap: false) } };
+        var row = new DockPanel { Children = { Docked(new Border { Width = 4, Margin = new Thickness(-12, 0, 8, 0), Background = m.Unread ? Accent : Brushes.Transparent, CornerRadius = new CornerRadius(2) }, Side.Left),
+                                               Docked(Avatar(m.Sender, 40), Side.Left), lines } };
+        var b = Row(new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 12), Child = row }, () => OpenMessage(m), new Thickness(16, 0));
+        AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date));
+        return b;
+    }
+
+    static string When(DateTimeOffset d)
+    {
+        var t = d.LocalDateTime;
+        return t.Date == DateTime.Today ? t.ToString("t") : t.Date == DateTime.Today.AddDays(-1) ? T("Yesterday")
+             : t > DateTime.Today.AddDays(-6) ? t.ToString("ddd") : t.Year == DateTime.Today.Year ? t.ToString("d MMM") : t.ToString("d");
+    }
+
+    static Control Welcome()
+    {
+        var scan = new Button { Content = T("Scan the code"), Classes = { "accent" }, Padding = new Thickness(24, 12), MinHeight = 48, CornerRadius = new CornerRadius(24), HorizontalAlignment = HorizontalAlignment.Center };
+        scan.Click += (_, _) => Scan();
+        var body = new StackPanel { Margin = new Thickness(32), Spacing = 16, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new Border { Width = 88, Height = 88, CornerRadius = new CornerRadius(44), Background = Chosen, HorizontalAlignment = HorizontalAlignment.Center, Child = Icon(IconMail, 40, Accent) },
+                new TextBlock { Text = "Mail Labs", FontSize = 28, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
+                new TextBlock { Text = T("In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone."),
+                                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = 16, Foreground = Grey },
+                scan,
+            } };
+        if (note.Text is { } n) { var s = Status(n, note.Error); s.TextAlignment = TextAlignment.Center; body.Children.Add(s); }
+        return new ScrollViewer { Content = body };
     }
 
     static void Scan()
@@ -157,7 +375,7 @@ public class App : Avalonia.Application
                 if ((result as Xamarin.Google.MLKit.Vision.Barcode.Common.Barcode)?.RawValue is { } code) Dispatcher.UIThread.Post(() => Receive(code));
             }))
             .AddOnFailureListener(new Done(failure => Dispatcher.UIThread.Post(() =>
-                ShowHome(failure?.ToString() is { } why && why.Contains("download", StringComparison.OrdinalIgnoreCase)
+                ShowMain(failure?.ToString() is { } why && why.Contains("download", StringComparison.OrdinalIgnoreCase)
                     ? T("Google Play services is still installing the code scanner. Try again in a minute.")   // the first scan on a phone
                     : T("The camera couldn't scan: {0}", failure?.ToString() ?? "?"), true))));
     }
@@ -172,8 +390,7 @@ public class App : Avalonia.Application
     public static async void Receive(string code)
     {
         if (root is null) return;
-        back.Clear();
-        ShowHome(T("Getting the accounts…"));
+        ShowMain(T("Getting the accounts…"));
         string unreadable = T("What the computer sent couldn't be read. Show a new code and scan again.");
         string? problem;
         try
@@ -192,7 +409,7 @@ public class App : Avalonia.Application
         catch (FormatException) { problem = unreadable; }
         catch (IOException) { problem = T("The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again."); }
         catch (CryptographicException) { problem = unreadable; }
-        ShowHome(problem, problem is not null);
+        ShowMain(problem, problem is not null);
     }
 
 #if DEBUG
@@ -209,56 +426,28 @@ public class App : Avalonia.Application
     }
 #endif
 
-    // ---- a folder ----
-
-    static void OpenFolder(Store.FolderRow f)
-    {
-        var list = new StackPanel();
-        void Fill()
-        {
-            list.Children.Clear();
-            var msgs = Store.List([f.Id], "", Store.Quick.None, limit: 300);
-            if (msgs.Count == 0) list.Children.Add(new Border { Padding = new Thickness(24, 8), Child = Text(T("No messages here."), color: Grey) });
-            foreach (var m in msgs)
-            {
-                var weight = m.Unread ? FontWeight.SemiBold : FontWeight.Normal;
-                var top = new DockPanel();
-                var when = Text(When(m.Date), 13, color: Grey);
-                DockPanel.SetDock(when, Dock.Right);
-                top.Children.Add(when);
-                top.Children.Add(Text(m.Sender, 16, weight));
-                var msg = m;
-                list.Children.Add(Row(new StackPanel { Children = { top, Text(m.ShownSubject, 15, weight), Text(m.Preview, 13, color: Grey) } }, () => OpenMessage(msg)));
-            }
-        }
-        Fill();
-        var account = S.Accounts.FirstOrDefault(a => a.Id == f.Account);
-        Show(Page(f.Role.Length > 0 ? T(f.Name) : f.Name, new ScrollViewer { Content = list },
-                  Pill(T("New message"), () => { if (account is not null) Compose(account, null); }, primary: true)), redraw: Fill);
-    }
-
-    static string When(DateTimeOffset d) => d.LocalDateTime.Date == DateTime.Today ? d.LocalDateTime.ToString("t") : d.LocalDateTime.ToString("d MMM");
-
     // ---- a message ----
 
     static async void OpenMessage(Msg m)
     {
-        var body = new DockPanel();
-        var head = new StackPanel { Margin = new Thickness(24, 0, 24, 8), Spacing = 2 };
-        head.Children.Add(Text(m.Sender + (m.FromName.Length > 0 ? " <" + m.FromAddr + ">" : ""), 15));
-        head.Children.Add(Text(m.Date.LocalDateTime.ToString("f"), 13, color: Grey));
-        DockPanel.SetDock(head, Dock.Top);
-        body.Children.Add(head);
+        var head = new StackPanel { Margin = new Thickness(16, 4, 16, 12), Spacing = 12 };
+        head.Children.Add(Text(m.ShownSubject, 22, FontWeight.SemiBold));
+        var who = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                                   Children = { Text(m.Sender, 16, FontWeight.SemiBold, wrap: false), Text(m.FromAddr + " · " + m.Date.LocalDateTime.ToString("g"), 13, color: Grey, wrap: false) } };
+        head.Children.Add(new DockPanel { Children = { Docked(Avatar(m.Sender, 40), Side.Left), who } });
         var loading = Status(T("Loading…"));
-        var place = new ContentControl { Content = new Border { Padding = new Thickness(24, 8), Child = loading } };
-        body.Children.Add(place);
+        var place = new ContentControl { Content = new Border { Padding = new Thickness(16, 8), Child = loading } };
+        var body = new DockPanel { Children = { Docked(head, Side.Top), Docked(new Border { Height = 1, Background = Line }, Side.Top), place } };
 
         var account = Mailer.AccountOf(m.Folder);
         MimeMessage? mime = null;
-        Show(Page(m.ShownSubject, body,
-            Pill(T("Reply"), () => { if (account is not null && mime is not null) Compose(account, mime); }, primary: true),
-            Pill(T("Mark as unread"), () => { Mailer.SetFlag([m], MF.Seen, false); Back(); }),
-            Pill(T("Delete"), () => { Mailer.Delete([m]); Back(); })));
+        var reply = new Button { Classes = { "accent" }, Height = 48, CornerRadius = new CornerRadius(24), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 8, 16, 12),
+                                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Icon(IconReply, 20), new TextBlock { Text = T("Reply"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center } } } };
+        reply.Click += (_, _) => { if (account is not null && mime is not null) Compose(account, mime); };
+        Show(Page(Bar(IconButton(IconBack, T("Back"), Back), new Border(),
+                      IconButton(IconMail, T("Mark as unread"), () => { Mailer.SetFlag([m], MF.Seen, false); Back(); }),
+                      IconButton(IconDelete, T("Delete"), () => { Mailer.Delete([m]); Back(); })),
+                  body, reply));
 
         mime = await Mailer.LoadBody(m);
         if (mime is null) { loading.Text = T("This message can't be loaded now. Check the connection and try again."); return; }
@@ -278,7 +467,9 @@ public class App : Avalonia.Application
         web.NavigationCompleted += (_, _) => own = false;
         place.Content = web;
         // A phone's width, not a desktop page shrunk to fit it.
-        var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">");
+        var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            // A newsletter laid out for a desktop's width: its tables and pictures brought in to the phone's.
+            + "<style>table{max-width:100%!important;width:auto!important}td,th{max-width:100vw}img{max-width:100%!important;height:auto!important}body{overflow-wrap:anywhere}</style>");
         web.NavigateToString(page, new Uri("https://mail.local/"));
     }
 
@@ -286,26 +477,47 @@ public class App : Avalonia.Application
 
     // ---- a new message ----
 
+    static TextBox Field(string name, string? watermark = null)
+    {
+        var t = new TextBox { PlaceholderText = watermark, BorderThickness = new Thickness(0), Background = Brushes.Transparent, FontSize = 16, MinHeight = 48, VerticalContentAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(t, name);
+        return t;
+    }
+
+    static Control Labelled(string label, Control field) =>
+        new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(16, 0, 8, 0),
+                     Child = new DockPanel { Children = { Docked(new TextBlock { Text = label, Foreground = Grey, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, MinWidth = 64 }, Side.Left), field } } };
+
     static void Compose(Account a, MimeMessage? original)
     {
-        var to = new TextBox { PlaceholderText = T("To") };
-        var subject = new TextBox { PlaceholderText = T("Subject") };
-        var text = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 200 };
-        Avalonia.Automation.AutomationProperties.SetName(to, T("To"));
-        Avalonia.Automation.AutomationProperties.SetName(subject, T("Subject"));
-        Avalonia.Automation.AutomationProperties.SetName(text, T("Message"));
+        var to = Field(T("To"));
+        var subject = Field(T("Subject"), T("Subject"));
+        var text = Field(T("Message"), T("Message"));
+        text.AcceptsReturn = true;
+        text.TextWrapping = TextWrapping.Wrap;
+        text.MinHeight = 240;
+        text.VerticalContentAlignment = VerticalAlignment.Top;
+        text.Padding = new Thickness(16, 12);
         if (original is not null)
         {
             to.Text = string.Join(", ", (original.ReplyTo.Count > 0 ? original.ReplyTo : original.From).Mailboxes.Select(x => x.Address));
             subject.Text = "Re: " + Store.BaseSubject(original.Subject ?? "");
-            text.Text = "\n\n" + T("{0} wrote:", original.From.ToString()) + "\n" + string.Join("\n", Html.BodyText(original).Split('\n').Select(l => "> " + l));
+            text.Text = "\n\n" + T("{0} wrote:", original.From.ToString()) + "\n" + string.Join("\n", Html.BodyText(original).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => "> " + l));   // no empty quoted lines between the text's
         }
         var status = Status("");
-        var form = new StackPanel { Margin = new Thickness(24, 0, 24, 24), Spacing = 10, Children = { Text(T("From") + ": " + a.Email, 14, color: Grey), to, subject, text, status } };
-        Button? send = null;
-        send = Pill(T("Send"), async () =>
+        status.Margin = new Thickness(16, 8);
+        var form = new StackPanel
         {
-            if (!InternetAddressList.TryParse(to.Text ?? "", out var list) || list.Mailboxes.Count() == 0) { status.Text = T("Write at least one address in To."); return; }
+            Children =
+            {
+                Labelled(T("From"), new TextBlock { Text = a.Email, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, MinHeight = 48, Padding = new Thickness(10, 13), TextTrimming = TextTrimming.CharacterEllipsis }),
+                Labelled(T("To"), to), Labelled(T("Subject"), subject), status, text,
+            }
+        };
+        Button? send = null;
+        send = IconButton(IconSend, T("Send"), async () =>
+        {
+            if (!InternetAddressList.TryParse(to.Text ?? "", out var list) || list.Mailboxes.Count() == 0) { status.Text = T("Write at least one address in To."); status.Foreground = Red; return; }
             var m = new MimeMessage { Subject = subject.Text ?? "", Body = new TextPart("plain") { Text = text.Text ?? "" } };
             m.From.Add(new MailboxAddress(a.DisplayName, a.Email));
             m.To.AddRange(list);
@@ -316,10 +528,12 @@ public class App : Avalonia.Application
                 m.References.Add(id);
             }
             send!.IsEnabled = false;
+            status.Foreground = Grey;
             status.Text = T("Sending…");
-            if (await Outbox.SendNow(a, m) is { } error) { status.Text = T("Not sent: {0}", error); send.IsEnabled = true; return; }
+            if (await Outbox.SendNow(a, m) is { } error) { status.Text = T("Not sent: {0}", error); status.Foreground = Red; send.IsEnabled = true; return; }
             Back();
-        }, primary: true);
-        Show(Page(original is null ? T("New message") : T("Reply"), new ScrollViewer { Content = form }, send));
+        }, Accent);
+        Show(Page(Bar(IconButton(IconClose, T("Close"), Back), Text(original is null ? T("New message") : T("Reply"), 20, FontWeight.SemiBold, wrap: false), send),
+                  new ScrollViewer { Content = form }));
     }
 }
