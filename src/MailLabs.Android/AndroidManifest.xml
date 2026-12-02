@@ -2,5 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- No backup: the mail cache would leave the phone, and the passwords in it are sealed with a key that never does. -->
-  <application android:label="Mail Labs" android:allowBackup="false" android:supportsRtl="true" />
+  <application android:label="Mail Labs" android:allowBackup="false" android:supportsRtl="true">
+    <!-- The code scanner (Google Play services) fetched when the app is installed, not at the first scan. -->
+    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
+  </application>
 </manifest>

@@ -873,5 +873,13 @@
   "Getting the accounts…": "Hesaplar alınıyor…",
   "What the computer sent couldn't be read. Show a new code and scan again.": "Bilgisayarın gönderdiği okunamadı. Yeni bir kod gösterin ve yeniden tarayın.",
   "This isn't a Mail Labs code.": "Bu bir Mail Labs kodu değil.",
-  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Bilgisayara ulaşılamadı. Telefonun aynı Wi-Fi ağında olduğunu denetleyin, sonra yeni bir kod gösterin ve yeniden tarayın."
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Bilgisayara ulaşılamadı. Telefonun aynı Wi-Fi ağında olduğunu denetleyin, sonra yeni bir kod gösterin ve yeniden tarayın.",
+  "Message": "İleti",
+  "No messages here.": "Burada ileti yok.",
+  "Not sent: {0}": "Gönderilmedi: {0}",
+  "Scan the code": "Kodu tara",
+  "The camera couldn't scan: {0}": "Kamera tarayamadı: {0}",
+  "This message can't be loaded now. Check the connection and try again.": "Bu ileti şu anda yüklenemiyor. Bağlantıyı denetleyip yeniden deneyin.",
+  "Write at least one address in To.": "Kime alanına en az bir adres yazın.",
+  "{0} wrote:": "{0} şunu yazdı:"
 }

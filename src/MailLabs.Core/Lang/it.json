@@ -873,5 +873,13 @@
   "Getting the accounts…": "Recupero degli account…",
   "What the computer sent couldn't be read. Show a new code and scan again.": "Non è stato possibile leggere ciò che il computer ha inviato. Mostra un nuovo codice e scansiona di nuovo.",
   "This isn't a Mail Labs code.": "Questo non è un codice di Mail Labs.",
-  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Impossibile raggiungere il computer. Controlla che il telefono sia sulla stessa rete Wi-Fi, poi mostra un nuovo codice e scansiona di nuovo."
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Impossibile raggiungere il computer. Controlla che il telefono sia sulla stessa rete Wi-Fi, poi mostra un nuovo codice e scansiona di nuovo.",
+  "Message": "Messaggio",
+  "No messages here.": "Nessun messaggio qui.",
+  "Not sent: {0}": "Non inviato: {0}",
+  "Scan the code": "Scansiona il codice",
+  "The camera couldn't scan: {0}": "La fotocamera non è riuscita a scansionare: {0}",
+  "This message can't be loaded now. Check the connection and try again.": "Impossibile caricare il messaggio ora. Controlla la connessione e riprova.",
+  "Write at least one address in To.": "Scrivi almeno un indirizzo in A.",
+  "{0} wrote:": "{0} ha scritto:"
 }

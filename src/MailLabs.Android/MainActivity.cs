@@ -9,16 +9,36 @@ namespace MailLabs;
 [Application]
 public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(handle, transfer);
 
-[Activity(Label = "Mail Labs", Theme = "@style/MailLabs", MainLauncher = true, Exported = true,
+[Activity(Label = "Mail Labs", Theme = "@style/MailLabs", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public class MainActivity : AvaloniaMainActivity
 {
+    /// <summary>The activity on screen, for what needs one (the code scanner).</summary>
+    public static MainActivity? Current { get; private set; }
+
+    protected override void OnResume() { base.OnResume(); Current = this; }
+    protected override void OnDestroy() { if (Current == this) Current = null; base.OnDestroy(); }
+
 #if DEBUG
-    // An emulator has no camera to scan with: adb shell am start -n app.protagonistlabs.maillabs/… --es code "MAILLABS1:…"
+    // An emulator has no camera to scan with and no mail server: adb shell am start -n app.protagonistlabs.maillabs/…
+    //   --es code "MAILLABS1:…"     as if that code were scanned
+    //   --es eml <file in the app's files folder>   that message put in a folder on the phone, to read
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        if (Intent?.GetStringExtra("code") is { } code) App.Receive(code);
+        Debug(Intent);
+    }
+
+    protected override void OnNewIntent(Android.Content.Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        Debug(intent);
+    }
+
+    static void Debug(Android.Content.Intent? intent)
+    {
+        if (intent?.GetStringExtra("code") is { } code) App.Receive(code);
+        if (intent?.GetStringExtra("eml") is { } eml) App.ImportForTest(eml);
     }
 #endif
 }

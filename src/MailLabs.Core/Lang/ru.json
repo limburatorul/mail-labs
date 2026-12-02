@@ -873,5 +873,13 @@
   "Getting the accounts…": "Получение учётных записей…",
   "What the computer sent couldn't be read. Show a new code and scan again.": "Не удалось прочитать то, что отправил компьютер. Покажите новый код и отсканируйте снова.",
   "This isn't a Mail Labs code.": "Это не код Mail Labs.",
-  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Не удалось связаться с компьютером. Проверьте, что телефон в той же сети Wi-Fi, затем покажите новый код и отсканируйте снова."
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Не удалось связаться с компьютером. Проверьте, что телефон в той же сети Wi-Fi, затем покажите новый код и отсканируйте снова.",
+  "Message": "Сообщение",
+  "No messages here.": "Здесь нет сообщений.",
+  "Not sent: {0}": "Не отправлено: {0}",
+  "Scan the code": "Сканировать код",
+  "The camera couldn't scan: {0}": "Камера не смогла отсканировать: {0}",
+  "This message can't be loaded now. Check the connection and try again.": "Сейчас не удаётся загрузить это сообщение. Проверьте подключение и повторите попытку.",
+  "Write at least one address in To.": "Укажите хотя бы один адрес в поле «Кому».",
+  "{0} wrote:": "{0} пишет:"
 }

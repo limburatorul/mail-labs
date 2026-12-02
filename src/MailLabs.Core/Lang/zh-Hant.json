@@ -873,5 +873,13 @@
   "Getting the accounts…": "正在取得帳戶…",
   "What the computer sent couldn't be read. Show a new code and scan again.": "無法讀取電腦傳送的內容。請顯示新代碼並重新掃描。",
   "This isn't a Mail Labs code.": "這不是 Mail Labs 代碼。",
-  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "無法連線到電腦。請確認手機在同一個 Wi-Fi 網路中，然後顯示新代碼並重新掃描。"
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "無法連線到電腦。請確認手機在同一個 Wi-Fi 網路中，然後顯示新代碼並重新掃描。",
+  "Message": "郵件",
+  "No messages here.": "這裡沒有郵件。",
+  "Not sent: {0}": "未傳送: {0}",
+  "Scan the code": "掃描代碼",
+  "The camera couldn't scan: {0}": "相機無法掃描: {0}",
+  "This message can't be loaded now. Check the connection and try again.": "現在無法載入此郵件。請檢查連線後重試。",
+  "Write at least one address in To.": "請在「收件者」中至少填寫一個地址。",
+  "{0} wrote:": "{0} 寫道:"
 }
