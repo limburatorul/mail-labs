@@ -90,6 +90,7 @@
                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
                 <MenuItem x:Name="SearchRenameMenu" Header="{local:T 'Rename…'}" Click="SearchRename_Click" />
                 <MenuItem x:Name="SearchDeleteMenu" Header="{local:T 'Delete'}" Click="SearchDelete_Click" />
+                <MenuItem x:Name="DeleteFolderMenu" Header="{local:T 'Delete folder…'}" Click="DeleteFolder_Click" />
               </ContextMenu>
             </TreeView.ContextMenu>
             <TreeView.ItemTemplate>

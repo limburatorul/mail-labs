@@ -303,6 +303,18 @@ Check(Store.Fold("Ședință \uD83D") == "Sedinta \uFFFD" && Store.Fold("\uDE00x
     Store.DeleteAccount("NEWF");
 }
 
+// ---- a folder can be deleted, but not the ones an account needs ----
+{
+    long box = Store.EnsureFolder("DELF", "INBOX", "Inbox", "inbox"), mine = Store.EnsureFolder("DELF", "Shops", "Shops", ""), inner = Store.EnsureFolder("DELF", "Shops/Old", "Old", "");
+    Store.Insert(inner, [new NewMsg(1, "d1@x", "d1@x", "Order", "Shop", "shop@example.com", "me@example.com", "", DateTimeOffset.Now, MF.None, 10, "p", false)]);
+    Check(Mailer.DeleteFolder(box).GetAwaiter().GetResult() is { Length: > 0 } && Store.Folder(box) is not null, "delete folder: the inbox (and Sent, Trash…) is refused");
+    Check(Mailer.DeleteFolder(mine).GetAwaiter().GetResult() is { Length: > 0 } && Store.Folder(mine) is not null, "delete folder: one with folders inside is refused");
+    Check(Mailer.DeleteFolder(inner).GetAwaiter().GetResult() is null && Store.Folder(inner) is null && Store.List([inner], "", Store.Quick.None).Count == 0
+          && Mailer.DeleteFolder(mine).GetAwaiter().GetResult() is null && Store.Folder(mine) is null, "delete folder: an ordinary one goes with its mail, then its parent can go");
+    Check(Mailer.DeleteFolder(987654321).GetAwaiter().GetResult() is { Length: > 0 }, "delete folder: one that isn't there is said, not thrown");
+    Store.DeleteAccount("DELF");
+}
+
 // ---- unsubscribe ----
 var news = Mail("news@shop.com", "Deals", "x");
 news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");

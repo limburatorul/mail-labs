@@ -913,6 +913,7 @@ public partial class MainWindow : Window
         FolderReadMenu.IsVisible = FolderFiltersMenu.IsVisible = FolderImportMenu.IsVisible = EmptySeparator.IsVisible = !search;
         SearchRenameMenu.IsVisible = SearchDeleteMenu.IsVisible = search;
         EmptyMenu.IsVisible = !search && menuFolder.Role is "trash" or "spam";
+        DeleteFolderMenu.IsVisible = !search && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
 
@@ -923,6 +924,13 @@ public partial class MainWindow : Window
         var list = await Task.Run(() => Store.List([id], "", Store.Quick.Unread));
         Mailer.SetFlag(list, MF.Seen, true);
         Reload(keep: true);
+    }
+
+    async void DeleteFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } gone) return;
+        if (!await Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
+        if (await Mailer.DeleteFolder(gone.Id) is { } error) await Dialogs.Tell(this, error);
     }
 
     async void RunFilters_Click(object? sender, RoutedEventArgs e)

@@ -1061,7 +1061,9 @@ public partial class MainWindow : Window
         if (menuFolder is null || menuFolder.Id <= 0 && !saved) { e.Handled = true; return; }
         RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RenameSearchMenu.Visibility = DeleteSearchMenu.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
-        EmptySeparator.Visibility = saved || menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
+        bool mine = !saved && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
+        DeleteFolderMenu.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;
+        EmptySeparator.Visibility = saved || mine || menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Visibility = menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
@@ -1082,6 +1084,13 @@ public partial class MainWindow : Window
             : ss.Folders() is { Count: > 0 } fs ? Store.List(fs, ss.Query, ss.Quick | Store.Quick.Unread) : []);
         Mailer.SetFlag(list, MF.Seen, true);
         Reload(keep: true);
+    }
+
+    async void DeleteFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } gone) return;
+        if (!Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
+        if (await Mailer.DeleteFolder(gone.Id) is { } error) Dialogs.Tell(this, error);
     }
 
     async void RunFilters_Click(object sender, RoutedEventArgs e)

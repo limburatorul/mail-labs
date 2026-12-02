@@ -133,7 +133,7 @@ public static class Mailer
                 try
                 {
                     var parent = parentPath is null ? c.GetFolder(c.PersonalNamespaces.Count > 0 ? c.PersonalNamespaces[0] : new FolderNamespace('/', "")) : await c.GetFolderAsync(parentPath, ct);
-                    var made = await parent.CreateAsync(name, true, ct);
+                    if (await parent.CreateAsync(name, true, ct) is not { } made) { done.TrySetResult(T("Couldn't create the folder: {0}", name)); return; }
                     path = made.FullName;
                     Store.EnsureFolder(a.Id, made.FullName, made.Name, "");
                     done.TrySetResult(null);
@@ -147,6 +147,42 @@ public static class Mailer
         else Store.EnsureFolder(a.Id, path, name, "");
         Store.Touch(0);
         return (a.Id + "|" + path, null);
+    }
+
+    /// <summary>Whether a folder is one the user made and may delete: not the inbox, Sent, Drafts, Trash, Spam, Archive or Gmail's views.</summary>
+    public static bool CanDeleteFolder(Store.FolderRow? f) => f is { Role: "" };
+
+    /// <summary>
+    /// Deletes a folder with the mail in it: on the server for an IMAP account, here for the others. Null when done, or a
+    /// sentence saying why not. A folder with folders inside is refused: what a server does with those differs.
+    /// </summary>
+    public static async Task<string?> DeleteFolder(long folderId)
+    {
+        if (Store.Folder(folderId) is not { } row || !CanDeleteFolder(row)) return T("This folder can't be deleted.");
+        var delim = Store.Get("delim." + row.Account) is { Length: > 0 } d ? d : "/";
+        if (Store.Folders(row.Account).Any(f => f.Path.StartsWith(row.Path + delim, StringComparison.Ordinal))) return T("Delete the folders inside it first.");
+        if (syncs.TryGetValue(row.Account, out var sync) && sync.Account.Kind == "imap")
+        {
+            var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            sync.Enqueue(async (c, ct) =>
+            {
+                try
+                {
+                    var f = await c.GetFolderAsync(row.Path, ct);
+                    if (f.IsOpen) await f.CloseAsync(false, ct);
+                    await f.DeleteAsync(ct);
+                    done.TrySetResult(null);
+                }
+                catch (FolderNotFoundException) { done.TrySetResult(null); }   // gone from the server already: only this copy is left to remove
+                catch (Exception e) when (e is ImapCommandException or ArgumentException or InvalidOperationException) { done.TrySetResult(T("Couldn't delete the folder: {0}", e.Message)); }
+            });
+            if (await Task.WhenAny(done.Task, Task.Delay(TimeSpan.FromSeconds(20))) != done.Task) return T("Can't reach the server, trying again");
+            if (await done.Task is { } error) return error;
+        }
+        else if (S.Accounts.FirstOrDefault(a => a.Id == row.Account) is { Kind: "imap" }) return T("Can't reach the server, trying again");
+        Store.DeleteFolder(folderId);
+        Store.Touch(0);
+        return null;
     }
 
     // ---------- actions on messages ----------
