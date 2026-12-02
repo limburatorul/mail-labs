@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Input;
@@ -168,6 +169,7 @@ public class App : Avalonia.Application
         IconForward = "M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z",
         IconMore = "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
         IconCamera = "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z",
+        IconStar = "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
         IconFlag = "M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z",
         IconAdd = "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
         IconInbox = "M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z",
@@ -186,7 +188,7 @@ public class App : Avalonia.Application
     /// <summary>A round button with only an icon: 48 across for a finger, named for a screen reader.</summary>
     static Button IconButton(string path, string name, Action click, IBrush? color = null)
     {
-        var b = new Button { Content = Icon(path, 22, color), Width = 48, Height = 48, Padding = new Thickness(0), Background = Brushes.Transparent,
+        var b = new Button { Content = Icon(path, 20, color), Width = 42, Height = 42, Padding = new Thickness(0), Background = Brushes.Transparent,
                              HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = new CornerRadius(24) };
         AutomationProperties.SetName(b, name);
         ToolTip.SetTip(b, name);
@@ -290,8 +292,11 @@ public class App : Avalonia.Application
 
     /// <summary>
     /// A row that slides aside under the finger, as in Outlook: to the right archives, to the left deletes.
-    /// Past a third of the width it goes; short of that it springs back.
+    /// Past a third of the width it goes; short of that it springs back. The finger is followed by the list
+    /// (<see cref="FollowSwipes"/>): the list's own scrolling takes the pointer before a row could see it move.
     /// </summary>
+    sealed record Swipe(Action<double> Drag, Action Let);
+
     static Control Swipeable(Control front, Action right, Action left)
     {
         var icon = Icon(IconArchive, 24, Brushes.White);
@@ -300,46 +305,59 @@ public class App : Avalonia.Application
         var move = new TranslateTransform();
         front.RenderTransform = move;
         var box = new Panel { ClipToBounds = true, Children = { under, front } };
-        Point? start = null;
-        bool sliding = false;
-        void Reset() { move.X = 0; under.IsVisible = false; start = null; sliding = false; }
-        box.AddHandler(InputElement.PointerPressedEvent, (_, e) => { start = e.GetPosition(box); sliding = false; }, RoutingStrategies.Tunnel, true);
-        box.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+        box.Tag = new Swipe(dx =>
         {
-            if (start is not { } s) return;
-            var at = e.GetPosition(box);
-            double dx = at.X - s.X, dy = at.Y - s.Y;
-            if (!sliding)
-            {
-                if (Math.Abs(dy) > 16 && Math.Abs(dy) > Math.Abs(dx)) { start = null; return; }   // the list scrolling
-                if (Math.Abs(dx) < 16) return;
-                sliding = true;
-                e.Pointer.Capture(box);   // the row's own tap is off
-            }
             move.X = dx;
-            under.IsVisible = true;
+            under.IsVisible = dx != 0;
             under.Background = dx > 0 ? Green : Red;
             icon.Data = StreamGeometry.Parse(dx > 0 ? IconArchive : IconDelete);
             icon.HorizontalAlignment = dx > 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             icon.Opacity = Math.Abs(dx) > box.Bounds.Width / 3 ? 1 : 0.6;
-            e.Handled = true;
-        }, RoutingStrategies.Tunnel, true);
-        box.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
+        }, () =>
         {
-            if (!sliding) { start = null; return; }
-            e.Handled = true;
-            e.Pointer.Capture(null);
             if (Math.Abs(move.X) > box.Bounds.Width / 3)
             {
                 bool toRight = move.X > 0;
                 move.X = toRight ? box.Bounds.Width : -box.Bounds.Width;   // gone; the list drops it when the store says so
-                start = null; sliding = false;
                 (toRight ? right : left)();
             }
-            else Reset();
-        }, RoutingStrategies.Tunnel, true);
-        box.PointerCaptureLost += (_, _) => { if (sliding && Math.Abs(move.X) < box.Bounds.Width) Reset(); };
+            else { move.X = 0; under.IsVisible = false; }
+        });
         return box;
+    }
+
+    static void FollowSwipes(Control list)
+    {
+        Swipe? row = null;
+        Point start = default;
+        bool sliding = false;
+        list.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+        {
+            row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Panel>().Select(p => p.Tag).OfType<Swipe>().FirstOrDefault();
+            start = e.GetPosition(list);
+            sliding = false;
+        }, RoutingStrategies.Tunnel, true);
+        list.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+        {
+            if (row is null) return;
+            var at = e.GetPosition(list);
+            double dx = at.X - start.X, dy = at.Y - start.Y;
+            if (!sliding)
+            {
+                if (Math.Abs(dy) > 12 && Math.Abs(dy) > Math.Abs(dx)) { row = null; return; }   // the list scrolling
+                if (Math.Abs(dx) < 16) return;
+                sliding = true;
+                e.Pointer.Capture(list);   // neither the row's tap nor the scrolling now
+            }
+            row.Drag(dx);
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel, true);
+        list.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
+        {
+            if (sliding && row is not null) { e.Handled = true; e.Pointer.Capture(null); row.Let(); }
+            row = null; sliding = false;
+        }, RoutingStrategies.Tunnel, true);
+        list.PointerCaptureLost += (_, _) => { if (sliding) row?.Let(); row = null; sliding = false; };
     }
 
     // ---- the folder on screen, and the drawer ----
@@ -375,6 +393,7 @@ public class App : Avalonia.Application
                                       ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Msg?>((m, _) => m is null ? new Border() : MessageRow(m)), Margin = new Thickness(0, 0, 0, 88) };   // the last row clear of the new-message button
         var empty = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 32) };
         var scroll = new ScrollViewer { Content = new StackPanel { Children = { empty, rows } } };
+        FollowSwipes(scroll);
         var pull = new RefreshContainer { Content = scroll };
         pull.RefreshRequested += async (_, e) =>
         {
@@ -386,9 +405,9 @@ public class App : Avalonia.Application
             done.Complete();
         };
 
-        var compose = new Button { Classes = { "accent" }, Height = 56, Padding = new Thickness(18, 0), CornerRadius = new CornerRadius(16),
+        var compose = new Button { Classes = { "accent" }, Height = 48, Padding = new Thickness(16, 0), CornerRadius = new CornerRadius(24),
                                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16),
-                                   Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Icon(IconEdit, 20), new TextBlock { Text = T("New message"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center } } } };
+                                   Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Icon(IconEdit, 18), new TextBlock { Text = T("New message"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center } } } };
         compose.Click += (_, _) => { if (Current() is { } a) Compose(a, null); };
 
         var content = new Panel { Children = { Page(Bar(me, new StackPanel { Children = { title, subtitle } }), new DockPanel { Children = { Docked(statusArea, Side.Top), pull } }), compose } };
@@ -504,19 +523,22 @@ public class App : Avalonia.Application
 
     static Control MessageRow(Msg m)
     {
-        var weight = m.Unread ? FontWeight.SemiBold : FontWeight.Normal;
+        var weight = m.Unread ? FontWeight.Bold : FontWeight.Normal;
         var top = new DockPanel();
-        top.Children.Add(Docked(Text(When(m.Date), 13, weight, m.Unread ? Accent : Grey, wrap: false), Side.Right));
-        top.Children.Add(Text(m.Sender, 16, weight, wrap: false));
-        var subject = new DockPanel();
-        if (m.Flagged) { var flag = Icon(IconFlag, 16, Gold); flag.Margin = new Thickness(8, 0, 0, 0); subject.Children.Add(Docked(flag, Side.Right)); }
-        subject.Children.Add(Text(m.ShownSubject, 15, weight, m.Unread ? null : Grey, wrap: false));
-        var lines = new StackPanel { Margin = new Thickness(14, 0, 0, 0), Spacing = 2, Children = { top, subject, Text(m.Preview, 14, color: Grey, wrap: false) } };
-        var row = new DockPanel { Children = { Docked(new Border { Width = 4, Margin = new Thickness(-12, 0, 8, 0), Background = m.Unread ? Accent : Brushes.Transparent, CornerRadius = new CornerRadius(2) }, Side.Left),
-                                               Docked(Avatar(m.Sender, 44), Side.Left), lines } };
-        var b = Row(new Panel { Children = { new Border { Padding = new Thickness(0, 14), Child = row },
-                                              new Border { Height = 1, Background = Line, Margin = new Thickness(58, 0, -16, 0), VerticalAlignment = VerticalAlignment.Bottom } } },
-                    () => OpenMessage(m), new Thickness(16, 0));
+        top.Children.Add(Docked(Text(When(m.Date), 12, weight, m.Unread ? Accent : Grey, wrap: false), Side.Right));
+        if (m.Unread) top.Children.Add(Docked(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Accent, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, Side.Left));
+        top.Children.Add(Text(m.Sender, 15, weight, wrap: false));
+        var bottom = new DockPanel();
+        var star = Icon(IconStar, 18, m.Flagged ? Gold : Line);
+        star.Margin = new Thickness(8, 0, 0, 0);
+        bottom.Children.Add(Docked(star, Side.Right));
+        bottom.Children.Add(new StackPanel { Children = { Text(m.ShownSubject, 14, weight, wrap: false), Text(m.Preview, 13, color: Grey, wrap: false) } });
+        var row = new DockPanel { Children = { Docked(Avatar(m.Sender, 36), Side.Left),
+                                               new StackPanel { Margin = new Thickness(12, 0, 0, 0), Spacing = 1, Children = { top, bottom } } } };
+        var b = Row(new Panel { Children = { new Border { Padding = new Thickness(0, 9), Child = row },
+                                              new Border { Height = 1, Background = Line, Margin = new Thickness(0, 0, -12, 0), VerticalAlignment = VerticalAlignment.Bottom } } },
+                    () => OpenMessage(m), new Thickness(12, 0));
+        b.MinHeight = 0;
         b[!TemplatedControl.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemRegionBrush");   // the slide shows colour only beside it
         AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date));
         return Swipeable(b, () => Mailer.Archive([m]), () => Mailer.Delete([m]));
@@ -613,7 +635,7 @@ public class App : Avalonia.Application
     static async void OpenMessage(Msg m)
     {
         var head = new StackPanel { Margin = new Thickness(16, 4, 16, 12), Spacing = 12 };
-        head.Children.Add(Text(m.ShownSubject, 22, FontWeight.SemiBold));
+        head.Children.Add(Text(m.ShownSubject, 17, FontWeight.SemiBold));
         var who = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
                                    Children = { Text(m.Sender, 16, FontWeight.SemiBold, wrap: false), Text(m.FromAddr + " · " + m.Date.LocalDateTime.ToString("g"), 13, color: Grey, wrap: false) } };
         head.Children.Add(new DockPanel { Children = { Docked(Avatar(m.Sender, 40), Side.Left), who } });
@@ -626,14 +648,35 @@ public class App : Avalonia.Application
         // As in Outlook: answering along the bottom, where the thumb is; keeping, deleting and the rest at the top.
         Button Answer(string icon, string name, ComposeMode mode)
         {
-            var b = new Button { Height = 48, CornerRadius = new CornerRadius(24), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(4, 0),
-                                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Icon(icon, 20), new TextBlock { Text = name, FontSize = 15, VerticalAlignment = VerticalAlignment.Center } } } };
-            if (mode == ComposeMode.Reply) b.Classes.Add("accent");
+            var b = new Button { Height = 34, CornerRadius = new CornerRadius(17), Padding = new Thickness(12, 0), Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center,
+                                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Icon(icon, 16), new TextBlock { Text = name, FontSize = 13, VerticalAlignment = VerticalAlignment.Center } } } };
             b.Click += (_, _) => { if (account is not null && mime is not null) Compose(account, mime, mode, m); };
             return b;
         }
-        var answers = new Avalonia.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(12, 10, 12, 14),
-            Children = { Answer(IconReply, T("Reply"), ComposeMode.Reply), Answer(IconReplyAll, T("Reply all"), ComposeMode.ReplyAll), Answer(IconForward, T("Forward"), ComposeMode.Forward) } };
+        // Quick reply: a line of text sent to the sender at once, the message quoted under it as Reply would.
+        var quick = new TextBox { PlaceholderText = T("Quick reply"), FontSize = 15, MinHeight = 40, MaxHeight = 120, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                                  CornerRadius = new CornerRadius(20), Padding = new Thickness(14, 9), VerticalContentAlignment = VerticalAlignment.Center };
+        var quickStatus = Status("");
+        quickStatus.IsVisible = false;
+        Button? quickSend = null;
+        quickSend = IconButton(IconSend, T("Send"), async () =>
+        {
+            if (account is null || mime is null || string.IsNullOrWhiteSpace(quick.Text)) return;
+            quickSend!.IsEnabled = false;
+            quickStatus.IsVisible = true; quickStatus.Foreground = Grey; quickStatus.Text = T("Sending…");
+            if (await Outbox.SendNow(account, ReplyTo(account, mime, quick.Text.Trim())) is { } error)
+            { quickStatus.Text = T("Not sent: {0}", error); quickStatus.Foreground = Red; quickSend.IsEnabled = true; return; }
+            Mailer.SetFlag([m], MF.Answered, true);
+            quick.Text = "";
+            quickStatus.Text = T("Sent");
+            quickSend.IsEnabled = true;
+        }, Accent);
+        var answers = new StackPanel { Margin = new Thickness(12, 8, 8, 10), Spacing = 8, Children =
+        {
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { Answer(IconReply, T("Reply"), ComposeMode.Reply), Answer(IconReplyAll, T("Reply all"), ComposeMode.ReplyAll), Answer(IconForward, T("Forward"), ComposeMode.Forward) } },
+            new DockPanel { Children = { Docked(quickSend, Side.Right), quick } },
+            quickStatus,
+        } };
 
         bool inSpamFolder = Store.Folder(m.Folder)?.Role == "spam";
         var menu = new MenuFlyout();
@@ -714,6 +757,29 @@ public class App : Avalonia.Application
         new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(16, 0, 8, 0),
                      Child = new DockPanel { Children = { Docked(new TextBlock { Text = label, Foreground = Grey, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, MinWidth = 64 }, Side.Left), field } } };
 
+    const string MobileSignature = "\n\n--\nSent from Mail Labs Mobile";
+
+    static string Quote(MimeMessage original) =>
+        T("On {0:f}, {1} wrote:", original.Date.ToLocalTime(), original.From.ToString()) + "\n"
+        + string.Join("\n", Html.BodyText(original).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => "> " + l));   // no empty quoted lines
+
+    /// <summary>A plain reply to the sender, for Quick reply: threaded under the original, with the signature and the quote.</summary>
+    static MimeMessage ReplyTo(Account a, MimeMessage original, string text)
+    {
+        var subj = original.Subject ?? "";
+        var m = new MimeMessage { Subject = Regex.IsMatch(subj, @"^\s*re\s*:", RegexOptions.IgnoreCase) ? subj : "Re: " + subj,
+                                  Body = new TextPart("plain") { Text = text + MobileSignature + "\n\n" + Quote(original) } };
+        m.From.Add(new MailboxAddress(a.DisplayName, a.Email));
+        m.To.AddRange(original.ReplyTo.Mailboxes.Any() ? original.ReplyTo.Mailboxes : original.From.Mailboxes);
+        if (original.MessageId is { } id)
+        {
+            m.InReplyTo = id;
+            foreach (var r in original.References) m.References.Add(r);
+            m.References.Add(id);
+        }
+        return m;
+    }
+
     static void Compose(Account a, MimeMessage? original, ComposeMode mode = ComposeMode.New, Msg? answered = null)
     {
         var to = Field(T("To"));
@@ -732,7 +798,7 @@ public class App : Avalonia.Application
             if (mode == ComposeMode.Forward)
             {
                 subject.Text = Regex.IsMatch(subj, @"^\s*fwd?\s*:", RegexOptions.IgnoreCase) ? subj : "Fwd: " + subj;
-                text.Text = "\n\n" + T("---------- Forwarded message ----------") + "\n" + T("From: {0}", original.From.ToString()) + "\n" + T("Date: {0:f}", original.Date.ToLocalTime())
+                text.Text = MobileSignature + "\n\n" + T("---------- Forwarded message ----------") + "\n" + T("From: {0}", original.From.ToString()) + "\n" + T("Date: {0:f}", original.Date.ToLocalTime())
                           + "\n" + T("Subject: {0}", subj) + "\n" + T("To: {0}", original.To.ToString()) + "\n\n" + Html.BodyText(original);
                 attached = [.. original.Attachments.Where(x => !AttachmentIndex.CryptoPart(x))];
             }
@@ -748,10 +814,10 @@ public class App : Avalonia.Application
                 if (toList.All(x => a.Owns(x.Address)) && original.To.Mailboxes.Any()) toList = [.. original.To.Mailboxes];
                 to.Text = string.Join(", ", toList.Select(x => x.Address).Distinct(StringComparer.OrdinalIgnoreCase));
                 subject.Text = Regex.IsMatch(subj, @"^\s*re\s*:", RegexOptions.IgnoreCase) ? subj : "Re: " + subj;
-                text.Text = "\n\n" + T("On {0:f}, {1} wrote:", original.Date.ToLocalTime(), original.From.ToString()) + "\n"
-                          + string.Join("\n", Html.BodyText(original).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).Select(l => "> " + l));   // no empty quoted lines
+                text.Text = MobileSignature + "\n\n" + Quote(original);
             }
         }
+        if (original is null) text.Text = MobileSignature;
         var status = Status("");
         status.Margin = new Thickness(16, 8);
         var files = new StackPanel();
