@@ -13,9 +13,21 @@
     <RootNamespace>MailLabs</RootNamespace>
     <ApplicationId>app.protagonistlabs.maillabs</ApplicationId>
     <ApplicationTitle>Mail Labs</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
+    <!-- 0.15.20 is 0015020, that is 15020: Android installs an update only over a smaller number. -->
+    <ApplicationVersion>$([System.Version]::Parse('$(Version)').Major)$([System.Version]::Parse('$(Version)').Minor.ToString('000'))$([System.Version]::Parse('$(Version)').Build.ToString('000'))</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <!-- The released package: one .apk, signed with the key the updates must keep (made once with keytool, see
+       packaging/build-release.ps1). Its password comes from the MAILLABS_APK_PASS environment variable, never from here. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(MAILLABS_APK_PASS)' != ''">
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(USERPROFILE)\.maillabs\maillabs-android.keystore</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>maillabs</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>env:MAILLABS_APK_PASS</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>env:MAILLABS_APK_PASS</AndroidSigningStorePass>
   </PropertyGroup>
 
   <ItemGroup>

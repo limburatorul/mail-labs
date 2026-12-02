@@ -56,6 +56,7 @@ public class App : Avalonia.Application
                 };
             };
             ShowMain();
+            WatchUpdates();
         }
         // Changes come from the sync's threads; the page on screen is drawn again once they settle.
         var settle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
@@ -64,6 +65,59 @@ public class App : Avalonia.Application
         Store.Changed += _ => Changed();
         Mailer.Status += (_, _, _, _) => Changed();
         base.OnFrameworkInitializationCompleted();
+    }
+
+    // ---- updates, from the GitHub release: checked 3 s after starting and every hour, installed with the person's yes ----
+
+    static Updater.Release? available;
+    static int? downloaded;   // percent, while the new package comes
+
+    static async void WatchUpdates()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        while (true)
+        {
+            try { if (await Updater.Check(false) is { } r) { available = r; refresh?.Invoke(); } }
+            catch (Exception e) when (Updater.Failed(e)) { }   // offline, or a release without the phone's package: next hour
+            await Task.Delay(TimeSpan.FromHours(1));
+        }
+    }
+
+    static async void Update()
+    {
+        if (available is not { } r || downloaded is not null) return;
+        downloaded = 0;
+        refresh?.Invoke();
+        try
+        {
+            var path = await Updater.Download(r, new Progress<double>(p => { if ((int)(p * 100) != downloaded) { downloaded = (int)(p * 100); refresh?.Invoke(); } }), default);
+            // The system's installer takes it from here: it asks, once, to allow installs from Mail Labs, then to update.
+            var context = Android.App.Application.Context;
+            var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(context, context.PackageName + ".updates", new Java.IO.File(path));
+            context.StartActivity(new Android.Content.Intent(Android.Content.Intent.ActionView)
+                .SetDataAndType(uri, "application/vnd.android.package-archive")
+                .AddFlags(Android.Content.ActivityFlags.GrantReadUriPermission | Android.Content.ActivityFlags.NewTask));
+        }
+        catch (Exception e) when (Updater.Failed(e)) { note = (e.Message, true); }
+        downloaded = null;
+        refresh?.Invoke();
+    }
+
+    static Control UpdateBanner(Updater.Release r)
+    {
+        var box = new StackPanel { Spacing = 8, Children = { Text(T("Mail Labs {0} is available", r.Version)) } };
+        if (downloaded is int p)
+        {
+            box.Children.Add(Status(T("Downloading…")));
+            box.Children.Add(new Avalonia.Controls.ProgressBar { Minimum = 0, Maximum = 100, Value = p });
+        }
+        else
+        {
+            var install = new Button { Content = T("Install"), Classes = { "accent" }, Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = new CornerRadius(22) };
+            install.Click += (_, _) => Update();
+            box.Children.Add(install);
+        }
+        return new Border { Background = Chosen, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10), Margin = new Thickness(0, 4, 0, 8), Child = box };
     }
 
     static void Show(Control page, bool push = true, Action? redraw = null)
@@ -273,6 +327,7 @@ public class App : Avalonia.Application
             subtitle.Text = a.Email.Length > 0 ? a.Email : a.Title;
 
             statusArea.Children.Clear();
+            if (available is { } update) statusArea.Children.Add(UpdateBanner(update));
             if (note.Text is { } n) statusArea.Children.Add(Status(n, note.Error));
             var (said, saidError, bar) = Mailer.Said(a.Id);
             if (said.Length > 0) statusArea.Children.Add(Status(said, saidError));   // a sync under way, or why it can't

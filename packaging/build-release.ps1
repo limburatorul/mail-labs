@@ -31,6 +31,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
 $name = "MailLabs-v$version-setup.exe"
 $exe = "$root\publish\$name"
 if (-not $Notes) { $Notes = "Mail Labs $version" }
+
+# The phone's package, signed with the release key (made once with keytool into %USERPROFILE%\.maillabs, its password in
+# the MAILLABS_APK_PASS environment variable). Without that key there is no .apk: one signed by another key couldn't
+# update the copies already installed.
+$apk = $null
+if ($env:MAILLABS_APK_PASS -and (Test-Path "$env:USERPROFILE\.maillabs\maillabs-android.keystore")) {
+    dotnet build "$root\src\MailLabs.Android" -c Release "-p:AndroidSdkDirectory=$env:LOCALAPPDATA\Android\Sdk" --nologo -v quiet
+    if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
+    $apk = "$root\publish\MailLabs-v$version.apk"
+    Copy-Item "$root\src\MailLabs.Androidin\Release
+et10.0-androidpp.protagonistlabs.maillabs-Signed.apk" $apk -Force
+} else { 'no Android release key: the release has no .apk' }
 $feed = [ordered]@{
     version     = $version
     notes       = $Notes
@@ -38,11 +50,17 @@ $feed = [ordered]@{
     setupSize   = (Get-Item $exe).Length
     setupSha256 = (Get-FileHash $exe -Algorithm SHA256).Hash
 }
+if ($apk) {
+    $feed.apkName = Split-Path $apk -Leaf
+    $feed.apkSize = (Get-Item $apk).Length
+    $feed.apkSha256 = (Get-FileHash $apk -Algorithm SHA256).Hash
+}
 $json = "$root\publish\latest.json"
 [IO.File]::WriteAllText($json, ($feed | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
 "$exe  $([math]::Round($feed.setupSize / 1MB, 1)) MB  sha256 $($feed.setupSha256)"
 
 $assets = @($exe, $json)
+if ($apk) { $assets += $apk }
 if ($Linux) {
     # The Linux build: one self-contained tarball, then a .deb (Mint), .rpm (Fedora) and Arch package (CachyOS),
     # each built by packaging\linux\build-packages.sh on a VM of that distribution, over ssh.

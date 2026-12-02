@@ -61,12 +61,15 @@ public static class Updater
         var root = doc.RootElement;
         string Text(string name) => root.GetProperty(name).GetString() ?? "";
         if (!Version.TryParse(Text("version"), out var version)) throw new JsonException($"version \"{Text("version")}\" is not a version");
-        string setup = Text("setupName"), sha = Text("setupSha256");
+        // The phone's package sits beside the Windows installer in the same feed (apkName, apkSize, apkSha256); a release
+        // without one is a failed check on the phone, never "nothing newer".
+        string kind = OperatingSystem.IsAndroid() ? "apk" : "setup", ending = OperatingSystem.IsAndroid() ? ".apk" : "setup.exe";
+        string setup = Text(kind + "Name"), sha = Text(kind + "Sha256");
         // The name becomes part of a download address and of a file path: a bare installer name, nothing else.
-        if (setup != Path.GetFileName(setup) || setup.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !setup.EndsWith("setup.exe", StringComparison.OrdinalIgnoreCase))
+        if (setup != Path.GetFileName(setup) || setup.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !setup.EndsWith(ending, StringComparison.OrdinalIgnoreCase))
             throw new JsonException($"\"{setup}\" is not an installer's file name");
         if (sha.Length != 64 || !sha.All(Uri.IsHexDigit)) throw new JsonException("the feed has no SHA-256 for the installer");
-        long size = root.GetProperty("setupSize").GetInt64();
+        long size = root.GetProperty(kind + "Size").GetInt64();
         if (size <= 0) throw new JsonException("the feed has no size for the installer");
         return new Release(new Version(version.Major, version.Minor, Math.Max(0, version.Build)), Text("notes"), setup, size, sha);
     }
