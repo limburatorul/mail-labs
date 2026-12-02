@@ -14,7 +14,12 @@ static class AndroidSecrets
 {
     const string Alias = "mail-labs-secrets", Store = "AndroidKeyStore", Kind = "AES/GCM/NoPadding";
 
-    static IKey Key()
+    static IKey? key;
+
+    /// <summary>Asked of the Keystore once: opening it for every password cost a sixth of a second at each start.</summary>
+    static IKey Key() => key ??= Open();
+
+    static IKey Open()
     {
         var store = KeyStore.GetInstance(Store)!;
         store.Load(null);

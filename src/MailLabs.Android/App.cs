@@ -213,6 +213,7 @@ public class App : Avalonia.Application
         back.Clear();
         if (S.Accounts.Count == 0) { drawer = null; Show(Welcome(), push: false, () => ShowMain(note.Text, note.Error)); return; }
 
+        int shown = 0;   // what the list shows, to tell whether it changed
         var title = Text("", 20, FontWeight.SemiBold, wrap: false);
         var subtitle = Text("", 13, color: Grey, wrap: false);
         var me = new Button { Width = 48, Height = 48, Padding = new Thickness(4), Background = Brushes.Transparent, CornerRadius = new CornerRadius(24),
@@ -228,8 +229,10 @@ public class App : Avalonia.Application
         pull.RefreshRequested += async (_, e) =>
         {
             var done = e.GetDeferral();
-            using var time = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-            try { await Mailer.Check(accountId, time.Token); } catch (OperationCanceledException) { }
+            // The account on screen only, and not for long: a first sync of a big mailbox goes on in the background
+            // while the list comes back to the hand (its bar says how far it has got).
+            using var time = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try { if (Current() is { } a) await Mailer.Check(a.Id, time.Token); } catch (OperationCanceledException) { }
             done.Complete();
         };
 
@@ -255,14 +258,15 @@ public class App : Avalonia.Application
         drawer = new SplitView { UseLightDismissOverlayMode = true, DisplayMode = SplitViewDisplayMode.Overlay, OpenPaneLength = 320, Pane = pane, Content = content };
         drawer[!SplitView.PaneBackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemRegionBrush");
         var split = drawer;
-        me.Click += (_, _) => split.IsPaneOpen = true;
+        me.Click += (_, _) => { FillDrawer(); split.IsPaneOpen = true; };
+
+        static List<Store.FolderRow> Folders(Account a) => Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         void Fill()
         {
             if (Current() is not { } a) { ShowMain(note.Text, note.Error); return; }   // its last account gone
-            var all = Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
+            var all = Folders(a);
             var f = all.FirstOrDefault(x => x.Id == folderId) ?? all.FirstOrDefault(x => x.Role == "inbox") ?? all.FirstOrDefault();
-            var unread = Store.UnreadCounts();
 
             me.Content = Avatar(a.Title, 34);
             title.Text = f is null ? a.Title : FolderName(f);
@@ -277,9 +281,21 @@ public class App : Avalonia.Application
 
             var msgs = f is null ? [] : Store.List([f.Id], "", Store.Quick.None, limit: 300);
             empty.IsVisible = msgs.Count == 0;
-            rows.ItemsSource = msgs;
+            // The sync says something changed every few seconds: the rows are made again only if what they show did.
+            var now = new HashCode();
+            foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); }
+            if (now.ToHashCode() != shown || rows.ItemsSource is null) { shown = now.ToHashCode(); rows.ItemsSource = msgs; }
 
-            // The drawer: every account down the edge, the chosen one's folders beside.
+            if (split.IsPaneOpen) FillDrawer();   // otherwise when it opens
+        }
+
+        // The drawer: every account down the edge, the chosen one's folders beside.
+        void FillDrawer()
+        {
+            if (Current() is not { } a) return;
+            var all = Folders(a);
+            var f = all.FirstOrDefault(x => x.Id == folderId) ?? all.FirstOrDefault(x => x.Role == "inbox") ?? all.FirstOrDefault();
+            var unread = Store.UnreadCounts();
             rail.Children.Clear();
             foreach (var x in S.Accounts)
             {
@@ -454,7 +470,11 @@ public class App : Avalonia.Application
         if (mime is null) { loading.Text = T("This message can't be loaded now. Check the connection and try again."); return; }
         if (m.Unread) Mailer.MarkRead([m]);
         bool inSpam = Store.Folder(m.Folder)?.Role == "spam";
-        bool remote = !inSpam && Trusted(m.FromAddr);
+        // As on the computer: pictures from the web wait for a yes (or a sender always trusted), and tracking pixels
+        // stay out even then.
+        bool hasRemote = mime.HtmlBody is { } h && Html.HasRemote(h);
+        bool remote = !inSpam && hasRemote && Trusted(m.FromAddr);
+        int trackers = mime.HtmlBody is { } hb ? Html.Trackers(hb) : 0;
         var web = new NativeWebView();
         bool own = true;
         web.NavigationStarted += (_, e) =>
@@ -466,12 +486,34 @@ public class App : Avalonia.Application
         };
         web.NewWindowRequested += (_, e) => e.Handled = true;
         web.NavigationCompleted += (_, _) => own = false;
-        place.Content = web;
-        // A phone's width, not a desktop page shrunk to fit it.
-        var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            // A newsletter laid out for a desktop's width: its tables and pictures brought in to the phone's.
-            + "<style>table{max-width:100%!important;width:auto!important}td,th{max-width:100vw}img{max-width:100%!important;height:auto!important}body{overflow-wrap:anywhere}</style>");
-        web.NavigateToString(page, new Uri("https://mail.local/"));
+        void Draw()
+        {
+            own = true;
+            // A phone's width, not a desktop page shrunk to fit it.
+            var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                // A newsletter laid out for a desktop's width: its tables and pictures brought in to the phone's.
+                + "<style>table{max-width:100%!important;width:auto!important}td,th{max-width:100vw}img{max-width:100%!important;height:auto!important}body{overflow-wrap:anywhere}</style>");
+            web.NavigateToString(page, new Uri("https://mail.local/"));
+        }
+
+        var notes = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
+        if (trackers > 0) notes.Children.Add(Text(N(trackers, "Tracking pixel blocked", "{0} tracking pixels blocked"), 13, color: Grey));
+        if (hasRemote && !remote && !inSpam)
+        {
+            var load = new Button { Content = T("Load images"), Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = new CornerRadius(22) };
+            var always = new Button { Content = T("Always from {0}", m.FromAddr), Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = new CornerRadius(22) };
+            var banner = new Border { Background = Chosen, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10),
+                                      Child = new StackPanel { Spacing = 8, Children = { Text(T("Images from the web are blocked.")), new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { load, always } } } } };
+            load.Click += (_, _) => { remote = true; notes.Children.Remove(banner); Draw(); };
+            always.Click += (_, _) =>
+            {
+                if (!Trusted(m.FromAddr)) { S.TrustedSenders.Add(m.FromAddr); S.Save(); }
+                remote = true; notes.Children.Remove(banner); Draw();
+            };
+            notes.Children.Add(banner);
+        }
+        place.Content = notes.Children.Count > 0 ? new DockPanel { Children = { Docked(notes, Side.Top), web } } : web;
+        Draw();
     }
 
     static bool Trusted(string addr) => S.TrustedSenders.Any(t => t.StartsWith('@') ? addr.EndsWith(t, StringComparison.OrdinalIgnoreCase) : addr.Equals(t, StringComparison.OrdinalIgnoreCase));
