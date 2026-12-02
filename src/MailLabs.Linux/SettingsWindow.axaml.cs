@@ -654,6 +654,21 @@ public partial class SettingsWindow : Window
         RName.SelectAll();
     }
 
+    /// <summary>The filters selected in the list (Ctrl or Shift and click for several) become one, where the first of them stood.</summary>
+    void MergeRules_Click(object? sender, RoutedEventArgs e)
+    {
+        var chosen = RuleList.SelectedItems?.OfType<Rule>().ToList() ?? [];
+        var picked = s.Rules.Where(chosen.Contains).ToList();   // in the order they run
+        var (merged, why) = Filters.Merge(picked);
+        if (merged is null) { RunRulesStatus.Text = picked.Count < 2 ? why : T("These filters can't be merged. {0}", why ?? ""); return; }
+        int at = s.Rules.IndexOf(picked[0]);
+        s.Rules.RemoveAll(picked.Contains);
+        s.Rules.Insert(at, merged);
+        RuleList.ItemsSource = s.Rules.ToList();
+        RuleList.SelectedItem = merged;
+        RunRulesStatus.Text = N(picked.Count, "{0} filter merged into one.", "{0} filters merged into one.");
+    }
+
     void RemoveRule_Click(object? sender, RoutedEventArgs e)
     {
         if (rule is null) return;

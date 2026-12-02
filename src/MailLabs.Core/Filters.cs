@@ -232,4 +232,45 @@ public static partial class Filters
         End();
         return rules;
     }
+
+    /// <summary>
+    /// A filter for mail like these messages: one "From contains" condition per sender, any of which is enough. For the
+    /// account they are all in, or for every account when they come from several.
+    /// </summary>
+    public static Rule? FromMessages(IReadOnlyList<Msg> msgs, Func<Msg, string?> accountOf)
+    {
+        var senders = msgs.Where(m => m.FromAddr.Length > 0).GroupBy(m => m.FromAddr, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+        if (senders.Count == 0) return null;
+        var accounts = msgs.Select(accountOf).Distinct().ToList();
+        return new Rule
+        {
+            Name = T("From {0}", senders[0].Sender) + (senders.Count > 1 ? $" +{senders.Count - 1}" : ""),
+            AccountId = accounts.Count == 1 ? accounts[0] : null,
+            MatchAll = senders.Count == 1,
+            Conds = [.. senders.Select(m => new Cond { Field = Field.From, Op = Op.Contains, Value = m.FromAddr })],
+        };
+    }
+
+    /// <summary>
+    /// Several filters that do the same thing made into one: any of their conditions is enough. Only when that means what
+    /// they meant apart: the same account, the same actions, all on or all off, and none that needs several conditions at
+    /// once (those can't be told as "any of"). Otherwise null and the reason, as a sentence.
+    /// </summary>
+    public static (Rule? Merged, string? Why) Merge(IReadOnlyList<Rule> rules)
+    {
+        if (rules.Count < 2) return (null, T("Select two or more filters to merge (Ctrl+click)."));
+        var first = rules[0];
+        if (rules.Any(r => r.AccountId != first.AccountId)) return (null, T("They are for different accounts."));
+        if (rules.Any(r => r.Enabled != first.Enabled)) return (null, T("Some are switched on and some are off."));
+        static string Does(Rule r) => string.Join("\n", r.Actions.Select(a => (int)a.Kind + ":" + a.Value));
+        if (rules.Any(r => Does(r) != Does(first))) return (null, T("They don't do the same thing."));
+        if (rules.Any(r => r.Conds.Count == 0 || r.MatchAll && r.Conds.Count > 1)) return (null, T("One of them needs all of its conditions at once, or has none."));
+        var conds = rules.SelectMany(r => r.Conds).GroupBy(c => ((int)c.Field, (int)c.Op, c.Value.ToLowerInvariant())).Select(g => g.First())
+            .Select(c => new Cond { Field = c.Field, Op = c.Op, Value = c.Value }).ToList();
+        return (new Rule
+        {
+            Name = first.Name, Enabled = first.Enabled, AccountId = first.AccountId, MatchAll = conds.Count == 1, Conds = conds,
+            Actions = [.. first.Actions.Select(a => new RuleAction { Kind = a.Kind, Value = a.Value })],
+        }, null);
+    }
 }

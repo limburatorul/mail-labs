@@ -316,6 +316,31 @@ Check(Store.Fold("Ședință \uD83D") == "Sedinta \uFFFD" && Store.Fold("\uDE00x
     Store.DeleteAccount("DELF");
 }
 
+// ---- one filter from several messages, and several filters made one ----
+{
+    Msg From(string addr, string name, long folder) => new() { FromAddr = addr, FromName = name, Folder = folder };
+    var several = Filters.FromMessages([From("a@shop.com", "Shop", 1), From("A@SHOP.com", "Shop", 1), From("b@news.org", "News", 1), From("", "", 1)], m => "acc" + m.Folder)!;
+    Check(several.Conds.Select(c => c.Value).SequenceEqual(["a@shop.com", "b@news.org"]) && !several.MatchAll && several.AccountId == "acc1" && several.Conds.All(c => c is { Field: Field.From, Op: Op.Contains })
+          && several.Name.EndsWith(" +1"), "filter from messages: one condition per sender, any of them, each sender once");
+    var one = Filters.FromMessages([From("a@shop.com", "Shop", 1)], m => "acc1")!;
+    Check(one.Conds.Count == 1 && one.MatchAll && !one.Name.Contains('+') && Filters.FromMessages([From("a@shop.com", "Shop", 1), From("b@news.org", "News", 2)], m => "acc" + m.Folder)!.AccountId is null
+          && Filters.FromMessages([From("", "", 1)], m => "x") is null, "filter from messages: one message as before; several accounts make it for every account; no sender, no filter");
+
+    Rule R(string name, string? acc, string value, Act act = Act.Move, string target = "acc1|Shops", bool on = true, bool all = true, string? second = null) => new()
+    {
+        Name = name, AccountId = acc, Enabled = on, MatchAll = all, Actions = [new RuleAction { Kind = act, Value = target }],
+        Conds = second is null ? [new Cond { Value = value }] : [new Cond { Value = value }, new Cond { Value = second }],
+    };
+    var (merged, why) = Filters.Merge([R("eMAG", "acc1", "emag.ro"), R("GOG", "acc1", "gog.com"), R("Both", "acc1", "EMAG.ro", all: false, second: "steam.com")]);
+    Check(why is null && merged is { Name: "eMAG", MatchAll: false, AccountId: "acc1" } && merged.Conds.Select(c => c.Value).SequenceEqual(["emag.ro", "gog.com", "steam.com"])
+          && merged.Actions is [{ Kind: Act.Move, Value: "acc1|Shops" }], "merge filters: every condition once, any of them, the same action");
+    Check(Filters.Merge([R("a", "acc1", "x")]).Merged is null && Filters.Merge([R("a", "acc1", "x"), R("b", "acc2", "y")]).Merged is null
+          && Filters.Merge([R("a", "acc1", "x"), R("b", "acc1", "y", target: "acc1|Other")]).Merged is null && Filters.Merge([R("a", "acc1", "x"), R("b", "acc1", "y", act: Act.Copy)]).Merged is null
+          && Filters.Merge([R("a", "acc1", "x"), R("b", "acc1", "y", on: false)]).Merged is null && Filters.Merge([R("a", "acc1", "x"), R("b", "acc1", "y", second: "z")]).Merged is null,
+        "merge filters: refused for one filter, different accounts, different actions, on and off mixed, or one that needs all of its conditions");
+    Check(new[] { Filters.Merge([R("a", "acc1", "x")]), Filters.Merge([R("a", "acc1", "x"), R("b", "acc2", "y")]) }.All(r => r.Why is { Length: > 0 }), "merge filters: a refusal says why");
+}
+
 // ---- unsubscribe ----
 var news = Mail("news@shop.com", "Deals", "x");
 news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");

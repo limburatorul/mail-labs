@@ -1041,9 +1041,9 @@ public partial class MainWindow : Window
 
     void FilterLikeThis_Click(object sender, RoutedEventArgs e)
     {
-        var m = Selected().FirstOrDefault() ?? current;
-        if (m is null) return;
-        var rule = new Rule { Name = T("From {0}", m.Sender), AccountId = Mailer.AccountOf(m.Folder)?.Id, Conds = [new Cond { Field = Field.From, Op = Op.Contains, Value = m.FromAddr }] };
+        // Every selected message: one filter with each sender as a condition.
+        var from = Selected() is { Count: > 0 } sel ? sel : current is null ? [] : [current];
+        if (Filters.FromMessages(from, m => Mailer.AccountOf(m.Folder)?.Id) is not { } rule) return;
         var d = new SettingsWindow(s, newRule: rule) { Owner = this };
         d.ShowDialog();
         AfterAccountsChanged();
