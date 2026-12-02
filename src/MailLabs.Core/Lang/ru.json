@@ -859,5 +859,10 @@
   "Waiting for the phone…": "Ожидание телефона…",
   "The accounts are on the phone.": "Учётные записи на телефоне.",
   "The phone connected, but the line dropped. Show a new code and scan again.": "Телефон подключился, но соединение прервалось. Покажите новый код и отсканируйте снова.",
-  "The code has run out.": "Срок действия кода истёк."
+  "The code has run out.": "Срок действия кода истёк.",
+  "In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.": "В Mail Labs на компьютере откройте «Параметры», затем «Учетные записи» и выберите «Отправить на телефон». Отсканируйте показанный код этим телефоном.",
+  "Getting the accounts…": "Получение учётных записей…",
+  "What the computer sent couldn't be read. Show a new code and scan again.": "Не удалось прочитать то, что отправил компьютер. Покажите новый код и отсканируйте снова.",
+  "This isn't a Mail Labs code.": "Это не код Mail Labs.",
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Не удалось связаться с компьютером. Проверьте, что телефон в той же сети Wi-Fi, затем покажите новый код и отсканируйте снова."
 }

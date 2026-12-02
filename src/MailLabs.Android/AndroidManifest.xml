@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- No backup: the mail cache would leave the phone, and the passwords in it are sealed with a key that never does. -->
+  <application android:label="Mail Labs" android:allowBackup="false" android:supportsRtl="true" />
+</manifest>

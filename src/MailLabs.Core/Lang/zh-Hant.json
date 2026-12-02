@@ -859,5 +859,10 @@
   "Waiting for the phone…": "正在等候手機…",
   "The accounts are on the phone.": "帳戶已在手機上。",
   "The phone connected, but the line dropped. Show a new code and scan again.": "手機已連線，但連線中斷了。請顯示新代碼並重新掃描。",
-  "The code has run out.": "代碼已過期。"
+  "The code has run out.": "代碼已過期。",
+  "In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.": "在電腦上的 Mail Labs 中開啟「設定」，然後開啟「帳戶」，選擇「傳送到手機」。用這部手機掃描顯示的代碼。",
+  "Getting the accounts…": "正在取得帳戶…",
+  "What the computer sent couldn't be read. Show a new code and scan again.": "無法讀取電腦傳送的內容。請顯示新代碼並重新掃描。",
+  "This isn't a Mail Labs code.": "這不是 Mail Labs 代碼。",
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "無法連線到電腦。請確認手機在同一個 Wi-Fi 網路中，然後顯示新代碼並重新掃描。"
 }

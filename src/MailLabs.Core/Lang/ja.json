@@ -859,5 +859,10 @@
   "Waiting for the phone…": "スマートフォンを待っています…",
   "The accounts are on the phone.": "アカウントがスマートフォンに届きました。",
   "The phone connected, but the line dropped. Show a new code and scan again.": "スマートフォンは接続しましたが、接続が切れました。新しいコードを表示して、もう一度スキャンしてください。",
-  "The code has run out.": "コードの有効期限が切れました。"
+  "The code has run out.": "コードの有効期限が切れました。",
+  "In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.": "コンピューターの Mail Labs で「設定」、「アカウント」の順に開き、「スマートフォンに送る」を選んでください。表示されたコードをこのスマートフォンでスキャンします。",
+  "Getting the accounts…": "アカウントを取得しています…",
+  "What the computer sent couldn't be read. Show a new code and scan again.": "コンピューターから送られた内容を読み取れませんでした。新しいコードを表示して、もう一度スキャンしてください。",
+  "This isn't a Mail Labs code.": "これは Mail Labs のコードではありません。",
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "コンピューターに接続できませんでした。スマートフォンが同じ Wi-Fi ネットワークにあることを確認し、新しいコードを表示して、もう一度スキャンしてください。"
 }

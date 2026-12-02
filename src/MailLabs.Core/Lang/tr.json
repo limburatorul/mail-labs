@@ -859,5 +859,10 @@
   "Waiting for the phone…": "Telefon bekleniyor…",
   "The accounts are on the phone.": "Hesaplar telefonda.",
   "The phone connected, but the line dropped. Show a new code and scan again.": "Telefon bağlandı ama bağlantı kesildi. Yeni bir kod gösterin ve yeniden tarayın.",
-  "The code has run out.": "Kodun süresi doldu."
+  "The code has run out.": "Kodun süresi doldu.",
+  "In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.": "Bilgisayarınızdaki Mail Labs'te “Ayarlar”, ardından “Hesaplar” bölümünü açın ve “Telefona gönder” seçeneğini belirleyin. Gösterilen kodu bu telefonla tarayın.",
+  "Getting the accounts…": "Hesaplar alınıyor…",
+  "What the computer sent couldn't be read. Show a new code and scan again.": "Bilgisayarın gönderdiği okunamadı. Yeni bir kod gösterin ve yeniden tarayın.",
+  "This isn't a Mail Labs code.": "Bu bir Mail Labs kodu değil.",
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Bilgisayara ulaşılamadı. Telefonun aynı Wi-Fi ağında olduğunu denetleyin, sonra yeni bir kod gösterin ve yeniden tarayın."
 }

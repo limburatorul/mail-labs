@@ -7,6 +7,7 @@ using MimeKit;
 
 if (args is ["--strings", var path]) return StringsCheck.Export(path);
 if (args is ["--args", ..]) return AutomationCheck.EchoArgs(args[1..]);
+if (args is ["--offer"]) return TransferCheck.Offer();
 
 int failures = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) failures++; }

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Mail Labs for Android: the same core as on Windows and Linux (MailLabs.Core), drawn with Avalonia for a phone.
+       Not in MailLabs.slnx: building it needs the .NET "android" workload and the Android SDK, which the desktop
+       builds and the release script must not depend on.
+         dotnet build src/MailLabs.Android -p:AndroidSdkDirectory=%LOCALAPPDATA%\Android\Sdk -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MailLabs</RootNamespace>
+    <ApplicationId>app.protagonistlabs.maillabs</ApplicationId>
+    <ApplicationTitle>Mail Labs</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Android" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MailLabs.Core\MailLabs.Core.csproj" />
+  </ItemGroup>
+
+</Project>

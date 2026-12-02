@@ -13,7 +13,7 @@ using MailLabs;
 ///   /*T*/ "…"                    a constant that is shown translated somewhere else
 ///   {local:T '…'}                in XAML
 ///
-/// in the Windows app (src/MailLabs), the Linux app (src/MailLabs.Linux) and the core they share; one key per English string.
+/// in the Windows app (src/MailLabs), the Linux app (src/MailLabs.Linux), the Android app (src/MailLabs.Android) and the core they share; one key per English string.
 ///
 ///   dotnet run --project tests/MailLabs.Check -- --strings out.json    writes the list, for a translator
 /// </summary>
@@ -25,7 +25,7 @@ static class StringsCheck
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "MailLabs.slnx")))
-                return new[] { "MailLabs", "MailLabs.Linux", "MailLabs.Core" }.Select(p => Path.Combine(dir.FullName, "src", p)).ToArray();
+                return new[] { "MailLabs", "MailLabs.Linux", "MailLabs.Android", "MailLabs.Core" }.Select(p => Path.Combine(dir.FullName, "src", p)).ToArray();
         throw new DirectoryNotFoundException("MailLabs.slnx not found above " + AppContext.BaseDirectory);
     }
 

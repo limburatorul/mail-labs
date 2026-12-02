@@ -859,5 +859,10 @@
   "Waiting for the phone…": "In attesa del telefono…",
   "The accounts are on the phone.": "Gli account sono sul telefono.",
   "The phone connected, but the line dropped. Show a new code and scan again.": "Il telefono si è connesso, ma la connessione si è interrotta. Mostra un nuovo codice e scansiona di nuovo.",
-  "The code has run out.": "Il codice è scaduto."
+  "The code has run out.": "Il codice è scaduto.",
+  "In Mail Labs on your computer, open Settings, then Accounts, and choose Send to phone. Scan the code it shows with this phone.": "In Mail Labs sul computer, apri «Impostazioni», poi «Account», e scegli «Invia al telefono». Scansiona con questo telefono il codice mostrato.",
+  "Getting the accounts…": "Recupero degli account…",
+  "What the computer sent couldn't be read. Show a new code and scan again.": "Non è stato possibile leggere ciò che il computer ha inviato. Mostra un nuovo codice e scansiona di nuovo.",
+  "This isn't a Mail Labs code.": "Questo non è un codice di Mail Labs.",
+  "The computer couldn't be reached. Check that the phone is on the same Wi-Fi network, then show a new code and scan again.": "Impossibile raggiungere il computer. Controlla che il telefono sia sulla stessa rete Wi-Fi, poi mostra un nuovo codice e scansiona di nuovo."
 }

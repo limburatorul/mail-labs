@@ -19,6 +19,24 @@ static class TransferCheck
         finally { (Secrets.Save, Secrets.Load) = (oldSave, oldLoad); }
     }
 
+    /// <summary>
+    /// --offer: stands in for the computer, for the Android app in an emulator (which reaches this machine's loopback
+    /// address as 10.0.2.2): offers two made-up accounts, prints the code, and says what became of it.
+    /// </summary>
+    public static int Offer()
+    {
+        var (oldSave, oldLoad) = (Secrets.Save, Secrets.Load);
+        Secrets.Save = (_, _, pw) => pw;
+        Secrets.Load = (_, secret) => secret;
+        Account[] accounts = [new() { Name = "Work", Email = "ana@example.com", InHost = "imap.example.com", OutHost = "smtp.example.com", Password = "made-up" },
+                              new() { Email = "ana@gmail.com", InHost = "imap.gmail.com", OutHost = "smtp.gmail.com", Auth = "google", Password = "made-up-token" }];
+        using var offer = new Transfer.Offer(Transfer.Pack(accounts), IPAddress.Loopback, [IPAddress.Parse("10.0.2.2")]);
+        (Secrets.Save, Secrets.Load) = (oldSave, oldLoad);
+        Console.WriteLine(offer.Code);
+        try { Console.WriteLine(offer.Sent.GetAwaiter().GetResult() ? "taken" : "dropped"); return 0; }
+        catch (OperationCanceledException) { Console.WriteLine("ran out"); return 1; }
+    }
+
     /// <summary>MAILLABS_QR_SAMPLE=file: the picture is left there, to look at or scan by hand.</summary>
     static bool WriteSample(byte[] png)
     {
