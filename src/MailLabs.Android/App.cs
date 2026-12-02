@@ -219,8 +219,11 @@ public class App : Avalonia.Application
                               HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(me, T("Accounts"));
         var statusArea = new StackPanel { Margin = new Thickness(16, 0, 16, 4) };
-        var list = new StackPanel();
-        var scroll = new ScrollViewer { Content = list };
+        // Only the rows on screen are made: a folder of 300 messages costs what a dozen rows do.
+        var rows = new ItemsControl { ItemsPanel = new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
+                                      ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Msg>((m, _) => MessageRow(m)), Margin = new Thickness(0, 0, 0, 88) };   // the last row clear of the new-message button
+        var empty = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 32) };
+        var scroll = new ScrollViewer { Content = new StackPanel { Children = { empty, rows } } };
         var pull = new RefreshContainer { Content = scroll };
         pull.RefreshRequested += async (_, e) =>
         {
@@ -272,11 +275,9 @@ public class App : Avalonia.Application
             if (bar is double part)   // a first sync of thousands of messages: how far it has got
                 statusArea.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 4) });
 
-            list.Children.Clear();
             var msgs = f is null ? [] : Store.List([f.Id], "", Store.Quick.None, limit: 300);
-            if (msgs.Count == 0) list.Children.Add(new Border { Padding = new Thickness(16, 32), Child = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center } });
-            foreach (var m in msgs) list.Children.Add(MessageRow(m));
-            list.Children.Add(new Border { Height = 88 });   // the last row clear of the new-message button
+            empty.IsVisible = msgs.Count == 0;
+            rows.ItemsSource = msgs;
 
             // The drawer: every account down the edge, the chosen one's folders beside.
             rail.Children.Clear();
