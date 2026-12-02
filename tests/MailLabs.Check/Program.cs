@@ -290,6 +290,19 @@ Check(Store.Fold("Ședință \uD83D") == "Sedinta \uFFFD" && Store.Fold("\uDE00x
     Store.DeleteFolder(halfFolder);
 }
 
+// ---- a folder made from the filter window ----
+{
+    var localAcc = new Account { Id = "NEWF", Kind = "local", Name = "Local" };
+    var top = Mailer.CreateFolder(localAcc, null, "  Receipts ").GetAwaiter().GetResult();
+    var inner = Mailer.CreateFolder(localAcc, "Receipts", "2026").GetAwaiter().GetResult();
+    Check(top == ("NEWF|Receipts", null) && inner == ("NEWF|Receipts/2026", null) && Store.FolderByPath("NEWF", "Receipts/2026") is not null, "new folder: made at the top or inside another, and ready for a filter");
+    Check(Mailer.CreateFolder(localAcc, null, "Receipts").GetAwaiter().GetResult().Value == "NEWF|Receipts" && Store.Folders("NEWF").Count == 2, "new folder: one that is there already is the one meant");
+    Check(new[] { "", "   ", "a/b", "tab	name", new string('x', 101) }.All(bad => Mailer.CreateFolder(localAcc, null, bad).GetAwaiter().GetResult() is { Value: null, Error.Length: > 0 }),
+        "new folder: no name, the separator, control characters or a very long name are refused");
+    Check(FolderPick.Tree([("NEWF", "Local")], [("NEWF", "Receipts"), ("NEWF", "Receipts/2026")], _ => "/") is [{ Account: "NEWF", Children: [{ Account: "NEWF", Value: "NEWF|Receipts" }] }], "folder menu: every level knows its account");
+    Store.DeleteAccount("NEWF");
+}
+
 // ---- unsubscribe ----
 var news = Mail("news@shop.com", "Deals", "x");
 news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");

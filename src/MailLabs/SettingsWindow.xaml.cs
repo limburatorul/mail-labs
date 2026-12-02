@@ -484,6 +484,23 @@ public partial class SettingsWindow : Window
                     item.Items.Add(new Separator());
                 }
                 foreach (var c in p.Children) Fill(item.Items, c);
+                // A new folder, in this account or inside this folder (not under a level that is no folder, like "[Gmail]").
+                bool root = p.Value is null && into == menu.Items;
+                if (root || p.Value is not null)
+                {
+                    var add = new MenuItem { Header = T("New folder…") };
+                    add.Click += async (_, _) =>
+                    {
+                        if (Dialogs.Input(this, T("New folder…").TrimEnd('…'), T("Folder name")) is not { } name || s.Accounts.FirstOrDefault(x => x.Id == p.Account) is not { } account) return;
+                        var (value, error) = await Mailer.CreateFolder(account, root ? null : p.Value![(p.Account.Length + 1)..], name);
+                        if (value is null) { Dialogs.Tell(this, error ?? ""); return; }
+                        if (!FolderChoices.Any(c => (string)c.Value == value)) FolderChoices.Add(new Choice($"{account.Title} › {value[(account.Id.Length + 1)..]}", value));
+                        a.Value = value;
+                        ShowFolder(b, a, FolderChoices);
+                    };
+                    item.Items.Add(new Separator());
+                    item.Items.Add(add);
+                }
                 item.Loaded += (_, _) => BesideItsItem(item);
             }
             into.Add(item);

@@ -487,6 +487,7 @@ public partial class SettingsWindow : Window
         b.Click += (_, _) =>
         {
             var folders = Store.Folders().Select(f => (f.Account, f.Path)).ToList();
+            List<FolderPick> roots = [];
             MenuItem? Item(FolderPick p)
             {
                 var item = new MenuItem { Header = p.Name.Replace("_", "__") };
@@ -503,9 +504,27 @@ public partial class SettingsWindow : Window
                     item.Items.Add(new Separator());
                 }
                 foreach (var c in p.Children) if (Item(c) is { } child) item.Items.Add(child);
+                // A new folder, in this account or inside this folder (not under a level that is no folder, like "[Gmail]").
+                bool root = p.Value is null && roots.Contains(p);
+                if (root || p.Value is not null)
+                {
+                    var add = new MenuItem { Header = T("New folder…") };
+                    add.Click += async (_, _) =>
+                    {
+                        if (await Dialogs.Input(this, T("New folder…").TrimEnd('…'), T("Folder name")) is not { } name || s.Accounts.FirstOrDefault(x => x.Id == p.Account) is not { } account) return;
+                        var (value, error) = await Mailer.CreateFolder(account, root ? null : p.Value![(p.Account.Length + 1)..], name);
+                        if (value is null) { await Dialogs.Tell(this, error ?? ""); return; }
+                        if (!folderChoices.Any(c => (string)c.Value == value)) folderChoices.Add(new Choice($"{account.Title} › {value[(account.Id.Length + 1)..]}", value));
+                        a.Value = value;
+                        Show();
+                    };
+                    item.Items.Add(new Separator());
+                    item.Items.Add(add);
+                }
                 return item;
             }
-            var items = FolderPick.Tree(s.Accounts.Select(x => (x.Id, x.Title)), folders, id => Store.Get("delim." + id) ?? "/").Select(Item).OfType<Control>().ToList();
+            roots = FolderPick.Tree(s.Accounts.Select(x => (x.Id, x.Title)), folders, id => Store.Get("delim." + id) ?? "/");
+            var items = roots.Select(Item).OfType<Control>().ToList();
             if (items.Count > 0) new MenuFlyout { ItemsSource = items, Placement = PlacementMode.BottomEdgeAlignedLeft }.ShowAt(b);
         };
         return b;

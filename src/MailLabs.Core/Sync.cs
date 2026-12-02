@@ -113,6 +113,42 @@ public static class Mailer
         return row is not null && syncs.TryGetValue(row.Account, out sync!) && sync.Account.Kind == "imap";
     }
 
+    /// <summary>
+    /// A new folder in an account, at the top (<paramref name="parentPath"/> null) or inside a folder: on the server for
+    /// an IMAP account, here for the others. Returns what a filter keeps for it ("accountId|path"), or a sentence saying why not.
+    /// </summary>
+    public static async Task<(string? Value, string? Error)> CreateFolder(Account a, string? parentPath, string name)
+    {
+        name = name.Trim();
+        var delim = Store.Get("delim." + a.Id) is { Length: > 0 } d ? d : "/";
+        if (name.Length is 0 or > 100 || name.Contains(delim) || name.Any(char.IsControl)) return (null, T("That isn't a name a folder can have."));
+        var path = parentPath is null ? name : parentPath + delim + name;
+        if (Store.FolderByPath(a.Id, path) is not null) return (a.Id + "|" + path, null);   // there already: that is the one meant
+        if (a.Kind == "imap")
+        {
+            if (!syncs.TryGetValue(a.Id, out var sync)) return (null, T("Can't reach the server, trying again"));
+            var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            sync.Enqueue(async (c, ct) =>
+            {
+                try
+                {
+                    var parent = parentPath is null ? c.GetFolder(c.PersonalNamespaces.Count > 0 ? c.PersonalNamespaces[0] : new FolderNamespace('/', "")) : await c.GetFolderAsync(parentPath, ct);
+                    var made = await parent.CreateAsync(name, true, ct);
+                    path = made.FullName;
+                    Store.EnsureFolder(a.Id, made.FullName, made.Name, "");
+                    done.TrySetResult(null);
+                }
+                catch (Exception e) when (e is ImapCommandException or FolderNotFoundException or ArgumentException) { done.TrySetResult(T("Couldn't create the folder: {0}", e.Message)); }
+            });
+            // The account's connection takes it between two steps of whatever it is doing; with no connection it waits there.
+            if (await Task.WhenAny(done.Task, Task.Delay(TimeSpan.FromSeconds(20))) != done.Task) return (null, T("Can't reach the server, trying again"));
+            if (await done.Task is { } error) return (null, error);
+        }
+        else Store.EnsureFolder(a.Id, path, name, "");
+        Store.Touch(0);
+        return (a.Id + "|" + path, null);
+    }
+
     // ---------- actions on messages ----------
 
     public static void SetFlag(IReadOnlyList<Msg> msgs, MF flag, bool on)
