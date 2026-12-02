@@ -887,5 +887,7 @@
   "Sepia": "Sepia",
   "Terminal": "Terminal",
   "Synthwave": "Synthwave",
-  "High contrast": "Contraste alto"
+  "High contrast": "Contraste alto",
+  "New mail": "Correo nuevo",
+  "Google Play services is still installing the code scanner. Try again in a minute.": "Los servicios de Google Play aún están instalando el escáner de códigos. Vuelva a intentarlo en un minuto."
 }

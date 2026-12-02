@@ -19,16 +19,22 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnResume() { base.OnResume(); Current = this; }
     protected override void OnDestroy() { if (Current == this) Current = null; base.OnDestroy(); }
 
-#if DEBUG
     // An emulator has no camera to scan with and no mail server: adb shell am start -n app.protagonistlabs.maillabs/…
     //   --es code "MAILLABS1:…"     as if that code were scanned
     //   --es eml <file in the app's files folder>   that message put in a folder on the phone, to read
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        Background.Schedule(this);
+        // Android 13 and later: notifications need the person's yes, asked once.
+        if (OperatingSystem.IsAndroidVersionAtLeast(33) && CheckSelfPermission(Android.Manifest.Permission.PostNotifications) != Permission.Granted)
+            RequestPermissions([Android.Manifest.Permission.PostNotifications], 1);
+#if DEBUG
         Debug(Intent);
+#endif
     }
 
+#if DEBUG
     protected override void OnNewIntent(Android.Content.Intent? intent)
     {
         base.OnNewIntent(intent);

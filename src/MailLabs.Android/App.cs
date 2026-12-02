@@ -28,11 +28,7 @@ public class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        AndroidSecrets.Use();
-        Store.Init();
-        S = Settings.Load();
-        Strings.Use(S.Language);
-        Strings.UseCulture();
+        S = Background.Boot();
         if (ApplicationLifetime is ISingleViewApplicationLifetime single)
         {
             single.MainView = root = new ContentControl();
@@ -49,7 +45,6 @@ public class App : Avalonia.Application
         void Changed() => Dispatcher.UIThread.Post(() => { settle.Stop(); settle.Start(); });
         Store.Changed += _ => Changed();
         Mailer.Status += (_, _, _, _) => Changed();
-        Mailer.Start(S);
         base.OnFrameworkInitializationCompleted();
     }
 
@@ -131,9 +126,11 @@ public class App : Avalonia.Application
         var unread = Store.UnreadCounts();
         foreach (var a in S.Accounts)
         {
-            var (said, saidError, _) = Mailer.Said(a.Id);
+            var (said, saidError, bar) = Mailer.Said(a.Id);
             var head = new StackPanel { Margin = new Thickness(24, 18, 24, 4), Children = { Text(a.Title, 18, FontWeight.SemiBold) } };
             if (said.Length > 0) head.Children.Add(Status(said, saidError));   // a sync under way, or why it can't
+            if (bar is double part)   // a first sync of thousands of messages: how far it has got
+                head.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 6, 0, 0) });
             list.Children.Add(head);
             var folders = Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase);
             foreach (var f in folders)
@@ -160,7 +157,9 @@ public class App : Avalonia.Application
                 if ((result as Xamarin.Google.MLKit.Vision.Barcode.Common.Barcode)?.RawValue is { } code) Dispatcher.UIThread.Post(() => Receive(code));
             }))
             .AddOnFailureListener(new Done(failure => Dispatcher.UIThread.Post(() =>
-                ShowHome(T("The camera couldn't scan: {0}", failure?.ToString() ?? "?"), true))));
+                ShowHome(failure?.ToString() is { } why && why.Contains("download", StringComparison.OrdinalIgnoreCase)
+                    ? T("Google Play services is still installing the code scanner. Try again in a minute.")   // the first scan on a phone
+                    : T("The camera couldn't scan: {0}", failure?.ToString() ?? "?"), true))));
     }
 
     sealed class Done(Action<Java.Lang.Object?> then) : Java.Lang.Object, Android.Gms.Tasks.IOnSuccessListener, Android.Gms.Tasks.IOnFailureListener
