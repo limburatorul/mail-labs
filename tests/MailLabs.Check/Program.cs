@@ -492,6 +492,9 @@ DraftsCheck.Run(Check, db);
 // ---- the full local copy, the reader's own connection ----
 SyncCheck.Run(Check);
 
+// ---- the accounts handed over to the phone ----
+TransferCheck.Run(Check);
+
 // ---- the version the updater compares with ----
 {
     var props = System.Xml.Linq.XDocument.Load(Path.Combine(StringsCheck.SourceFolders()[0], "..", "..", "Directory.Build.props"));
