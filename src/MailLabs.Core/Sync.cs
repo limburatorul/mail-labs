@@ -382,6 +382,8 @@ public static class Mailer
 
     // ---------- sending ----------
 
+    // Android: .NET can't ask whether a certificate was revoked there, and MailKit would then refuse every server; the
+    // chain and the name are still checked, as Android's own apps do (CheckCertificateRevocation on each client).
     static SecureSocketOptions Opt(Sec s) => s switch { Sec.Ssl => SecureSocketOptions.SslOnConnect, Sec.StartTls => SecureSocketOptions.StartTls, _ => SecureSocketOptions.None };
 
     public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default)
@@ -390,7 +392,7 @@ public static class Mailer
         // retries, not a crash of the window that ticks it.
         if (a.OutHost.Trim().Length == 0 || a.OutPort is <= 0 or > 65535) throw new IOException(T("This account has no SMTP server set."));
         message = await Pgp.Shared.Outgoing(a, message, ct);   // Autocrypt header; signed / encrypted when compose asked (Pgp.cs)
-        using (var smtp = new SmtpClient { Timeout = 60_000 })
+        using (var smtp = new SmtpClient { Timeout = 60_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() })
         {
             await smtp.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
             if (a.Password is not null && smtp.Capabilities.Contains(SmtpCapability.Authentication))
@@ -597,19 +599,19 @@ public static class Mailer
         {
             if (a.Kind == "imap")
             {
-                using var c = new ImapClient { Timeout = 30_000 };
+                using var c = new ImapClient { Timeout = 30_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() };
                 await c.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
                 await SignIn(c, a, a.User, ct);
                 await c.DisconnectAsync(true, ct);
             }
             else if (a.Kind == "pop3")
             {
-                using var p = new Pop3Client { Timeout = 30_000 };
+                using var p = new Pop3Client { Timeout = 30_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() };
                 await p.ConnectAsync(a.InHost, a.InPort, Opt(a.InSec), ct);
                 await SignIn(p, a, a.User, ct);
                 await p.DisconnectAsync(true, ct);
             }
-            using var s = new SmtpClient { Timeout = 30_000 };
+            using var s = new SmtpClient { Timeout = 30_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() };
             await s.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
             if (s.Capabilities.Contains(SmtpCapability.Authentication)) await SignIn(s, a, a.OutUser.Length > 0 ? a.OutUser : a.User, ct);
             await s.DisconnectAsync(true, ct);
@@ -771,7 +773,7 @@ public sealed class AccountSync(Account account)
     async Task<ImapClient> Connect(CancellationToken ct, bool report = true)
     {
         if (report) Mailer.Report(Account, T("Connecting…"));
-        var c = new ImapClient { Timeout = 60_000 };
+        var c = new ImapClient { Timeout = 60_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() };
         try
         {
             await c.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
@@ -1212,7 +1214,7 @@ public sealed class AccountSync(Account account)
     async Task PopOnce(CancellationToken ct)
     {
         Mailer.Report(Account, T("Checking mail…"));
-        using var p = new Pop3Client { Timeout = 60_000 };
+        using var p = new Pop3Client { Timeout = 60_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() };
         await p.ConnectAsync(Account.InHost, Account.InPort, Mailer.Options(Account.InSec), ct);
         await Mailer.SignIn(p, Account, Account.User, ct);
         var inbox = Store.FolderByRole(Account.Id, "inbox")!;
