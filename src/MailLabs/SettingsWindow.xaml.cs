@@ -401,6 +401,17 @@ public partial class SettingsWindow : Window
         RuleList.SelectedItem = rules[0];
     }
 
+    /// <summary>The filters as they stand in this window, on the mail already in every account's inbox.</summary>
+    async void RunRules_Click(object sender, RoutedEventArgs e)
+    {
+        RunRulesButton.IsEnabled = false;
+        RunRulesStatus.Text = T("Running…");
+        int n = 0;
+        foreach (var inbox in Store.Folders().Where(f => f.Role == "inbox")) n += await Mailer.RunFilters(inbox.Id, s.Rules);
+        RunRulesStatus.Text = n == 0 ? T("No filter matched.") : N(n, "Filters applied to {0} message.", "Filters applied to {0} messages.");
+        RunRulesButton.IsEnabled = true;
+    }
+
     void RuleUp_Click(object sender, RoutedEventArgs e) => MoveRule(-1);
     void RuleDown_Click(object sender, RoutedEventArgs e) => MoveRule(1);
 
@@ -473,12 +484,50 @@ public partial class SettingsWindow : Window
                     item.Items.Add(new Separator());
                 }
                 foreach (var c in p.Children) Fill(item.Items, c);
+                item.Loaded += (_, _) => BesideItsItem(item);
             }
             into.Add(item);
         }
         foreach (var root in FolderPick.Tree(s.Accounts.Select(x => (x.Id, x.Title)), folders, id => Store.Get("delim." + id) ?? "/")) Fill(menu.Items, root);
         if (menu.Items.Count == 0) return;
         menu.IsOpen = true;
+    }
+
+    /// <summary>
+    /// A submenu opens right beside the item it belongs to, moved up only as far as it must to stay on that item's
+    /// screen, and no taller than the screen (it scrolls). Left to itself, a long one (fifty folders under INBOX) was put
+    /// where the screens' arrangement allowed, away from its item, and closed on the way to it.
+    /// </summary>
+    static void BesideItsItem(MenuItem item)
+    {
+        if (item.Template?.FindName("PART_Popup", item) is not System.Windows.Controls.Primitives.Popup popup) return;
+        popup.PlacementTarget = item;
+        popup.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
+        popup.CustomPopupPlacementCallback = (size, target, _) =>
+        {
+            // Everything here is in screen pixels, from the item's top-left corner.
+            var at = item.PointToScreen(new Point(0, 0));
+            var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)at.X, (int)at.Y)).WorkingArea;
+            double y = Math.Max(screen.Top - at.Y, Math.Min(0, screen.Bottom - at.Y - size.Height));
+            bool room = at.X + target.Width + size.Width <= screen.Right;
+            // The popup is wider than what it shows by its shadow on each side: that much is laid over the item, so the two touch.
+            double inset = item.Tag is double known ? known : 0;
+            return [new(new Point(room ? target.Width - inset : inset - size.Width, y), System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical)];
+        };
+        item.SubmenuOpened += (o, e) =>
+        {
+            if (e.OriginalSource != item || popup.Child is not FrameworkElement inside) return;
+            var at = item.PointToScreen(new Point(0, 0));
+            var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)at.X, (int)at.Y)).WorkingArea;
+            inside.MaxHeight = screen.Height / (PresentationSource.FromVisual(item)?.CompositionTarget.TransformToDevice.M22 ?? 1);
+            // Once it is drawn, the shadow's width is known: the popup is put again, touching its item.
+            item.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            {
+                if (item.Tag is double || item.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement first || !first.IsVisible || !inside.IsVisible) return;
+                item.Tag = Math.Max(0, first.PointToScreen(new Point(0, 0)).X - inside.PointToScreen(new Point(0, 0)).X);
+                popup.HorizontalOffset += 0.01;   // asks for the placement again
+            });
+        };
     }
 
     // The job picker is a box one can also type in: it shows the job's name and keeps its id.

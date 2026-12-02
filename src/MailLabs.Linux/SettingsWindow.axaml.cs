@@ -686,6 +686,17 @@ public partial class SettingsWindow : Window
         RuleList.SelectedItem = rules[0];
     }
 
+    /// <summary>The filters as they stand in this window, on the mail already in every account's inbox.</summary>
+    async void RunRules_Click(object? sender, RoutedEventArgs e)
+    {
+        RunRulesButton.IsEnabled = false;
+        RunRulesStatus.Text = T("Running…");
+        int n = 0;
+        foreach (var inbox in Store.Folders().Where(f => f.Role == "inbox")) n += await Mailer.RunFilters(inbox.Id, s.Rules);
+        RunRulesStatus.Text = n == 0 ? T("No filter matched.") : N(n, "Filters applied to {0} message.", "Filters applied to {0} messages.");
+        RunRulesButton.IsEnabled = true;
+    }
+
     void RuleUp_Click(object? sender, RoutedEventArgs e) => MoveRule(-1);
     void RuleDown_Click(object? sender, RoutedEventArgs e) => MoveRule(1);
 
