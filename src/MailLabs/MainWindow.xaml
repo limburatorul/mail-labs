@@ -449,6 +449,8 @@
                                         <Setter TargetName="Nm" Property="Foreground" Value="{DynamicResource Text2}" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Status}" Value=""><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <!-- Under an account the line is always there, empty or not: "Checking for new messages…" coming and going no longer moves the folders below. -->
+                                    <DataTrigger Binding="{Binding IsAccount}" Value="True"><Setter TargetName="St" Property="Visibility" Value="Visible" /></DataTrigger>
                                     <DataTrigger Binding="{Binding Bar}" Value="{x:Null}"><Setter TargetName="Pb" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                     <DataTrigger Binding="{Binding StatusError}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
                                     <MultiDataTrigger>
@@ -471,10 +473,11 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,36,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
+                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,70,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
                         <TextBlock x:Name="SearchHint" Text="{local:T 'Search mail'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False" />
-                        <Button x:Name="SaveSearchButton" Content="&#xE74E;" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,5,0" Visibility="Collapsed"
+                        <!-- Left of the box's own clear button (Fluent shows one at the right while the box has text and focus): they used to sit on each other. -->
+                        <Button x:Name="SaveSearchButton" Content="&#xE74E;" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,36,0" Visibility="Collapsed"
                                 ToolTip="{local:T 'Save search…'}" AutomationProperties.Name="{local:T 'Save search…'}" Click="SaveSearch_Click" />
                     </Grid>
                     <DockPanel DockPanel.Dock="Top" Margin="6,0,4,8" LastChildFill="False">
