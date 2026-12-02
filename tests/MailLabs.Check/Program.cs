@@ -281,6 +281,46 @@ var plain = Mail("news@shop.com", "Deals", "x");
 plain.Headers.Add("List-Unsubscribe", "<http://shop.com/unsub>");
 Check(Outbox.UnsubscribeOf(plain).Web is null, "plain http unsubscribe links aren't followed");
 Check(Outbox.MailtoAddress(new Uri("mailto:leave%2Bme@shop.com?subject=stop")) == "leave+me@shop.com", "unsubscribing by mail writes to the address in the link");
+{
+    // A sender whose unsubscribe address redirects: the POST must arrive as a POST (a GET there is "405 Method Not Allowed").
+    var free = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    free.Start();
+    int unsubPort = ((System.Net.IPEndPoint)free.LocalEndpoint).Port;
+    free.Stop();
+    using var sender = new System.Net.HttpListener();
+    sender.Prefixes.Add($"http://localhost:{unsubPort}/");
+    sender.Start();
+    string arrived = "";
+    _ = Task.Run(async () =>
+    {
+        while (true)
+        {
+            System.Net.HttpListenerContext cx;
+            try { cx = await sender.GetContextAsync(); } catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException) { return; }
+            var path = cx.Request.Url!.AbsolutePath;
+            if (path == "/old") { cx.Response.StatusCode = 302; cx.Response.RedirectLocation = "/new"; }
+            else if (path == "/loop") { cx.Response.StatusCode = 302; cx.Response.RedirectLocation = "/loop"; }
+            else if (path == "/done") { cx.Response.StatusCode = 303; cx.Response.RedirectLocation = "/thanks"; }
+            else if (path == "/moved") { cx.Response.StatusCode = 302; cx.Response.RedirectLocation = "/thanks"; }
+            else if (path == "/thanks") cx.Response.StatusCode = 405;   // a page: it takes no POST
+            else if (cx.Request.HttpMethod != "POST") cx.Response.StatusCode = 405;
+            else arrived = cx.Request.HttpMethod + " " + await new StreamReader(cx.Request.InputStream).ReadToEndAsync() + " " + cx.Request.UserAgent;
+            cx.Response.Close();
+        }
+    });
+    bool done = Outbox.OneClick(new Uri($"http://localhost:{unsubPort}/old")).GetAwaiter().GetResult();
+    Check(done && arrived.StartsWith("POST List-Unsubscribe=One-Click MailLabs/"), "one-click unsubscribe follows a redirect as a POST, and says who is asking");
+    Check(!Outbox.OneClick(new Uri($"http://localhost:{unsubPort}/loop")).GetAwaiter().GetResult(), "one-click unsubscribe gives up on a redirect that goes round");
+    Check(Outbox.OneClick(new Uri($"http://localhost:{unsubPort}/done")).GetAwaiter().GetResult() && Outbox.OneClick(new Uri($"http://localhost:{unsubPort}/moved")).GetAwaiter().GetResult()
+        && !Outbox.OneClick(new Uri($"http://localhost:{unsubPort}/thanks")).GetAwaiter().GetResult(),
+        "one-click unsubscribe: sent on to a page about it is done; refused outright is not");
+    sender.Stop();
+}
+// Headers as real senders write them: an address folded over two lines, and one written as encoded words.
+var folded = MimeMessage.Load(new MemoryStream(Encoding.ASCII.GetBytes("From: a@shop.com\r\nSubject: x\r\nList-Unsubscribe: <mailto:leave@shop.com?subject=u>, <https://shop.com/track/unsubscribe.do?p=AAAA\r\n BBBB>\r\n\r\nx")));
+Check(Outbox.UnsubscribeOf(folded).Web?.AbsoluteUri == "https://shop.com/track/unsubscribe.do?p=AAAABBBB", "an unsubscribe address folded over two lines is read whole");
+var encoded = MimeMessage.Load(new MemoryStream(Encoding.ASCII.GetBytes("From: a@shop.com\r\nSubject: x\r\nList-Unsubscribe:\r\n =?us-ascii?Q?=3Chttps=3A=2F=2Fshop=2Ecom=2Funsub=3Fid=3D12345678?=\r\n =?us-ascii?Q?90=3E?=\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\nx")));
+Check(Outbox.UnsubscribeOf(encoded) is { Web.AbsoluteUri: "https://shop.com/unsub?id=1234567890", OneClick: true }, "an unsubscribe address written as encoded words is read");
 var noAddress = Mail("news@shop.com", "Deals", "x");
 noAddress.Headers.Add("List-Unsubscribe", "<mailto:?subject=unsubscribe>, <mailto:%20>");
 Check(Outbox.UnsubscribeOf(noAddress) == (null, null, false) && Outbox.Unsubscribe(new Account { Email = "me@example.com" }, noAddress).GetAwaiter().GetResult().Length > 0,

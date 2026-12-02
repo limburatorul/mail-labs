@@ -82,7 +82,14 @@ public static class Outbox
 
     // ---------- unsubscribe ----------
 
-    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    // Redirects are followed by hand (OneClick): left to itself, HttpClient turns a POST into a GET on 301, 302 and 303.
+    static readonly HttpClient http = Client();
+    static HttpClient Client()
+    {
+        var c = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("MailLabs/" + Automation.Version);   // some servers refuse a request that names no client
+        return c;
+    }
 
     /// <summary>What List-Unsubscribe offers: a web address, a mail address, and whether the web one takes a one-click POST (RFC 8058).</summary>
     public static (Uri? Web, Uri? Mail, bool OneClick) UnsubscribeOf(MimeMessage m)
@@ -90,7 +97,8 @@ public static class Outbox
         Uri? web = null, mail = null;
         foreach (var part in (m.Headers["List-Unsubscribe"] ?? "").Split(','))
         {
-            var t = part.Trim().TrimStart('<').TrimEnd('>').Trim();
+            // A long address folded over two header lines comes with the fold's space inside it: an address has none.
+            var t = string.Concat(part.Where(ch => !char.IsWhiteSpace(ch))).TrimStart('<').TrimEnd('>');
             if (!Uri.TryCreate(t, UriKind.Absolute, out var u)) continue;
             if (u.Scheme == "https" && web is null) web = u;
             // An address that doesn't parse ("mailto:?subject=…", a broken header) is no way to unsubscribe.
@@ -103,18 +111,34 @@ public static class Outbox
     /// <summary>The address of a mailto: link. Not Uri.AbsolutePath, which is empty for mailto: the app ended on every unsubscribe by mail.</summary>
     internal static string MailtoAddress(Uri u) => Uri.UnescapeDataString(u.OriginalString["mailto:".Length..].Split('?')[0]).Trim();
 
+    /// <summary>
+    /// RFC 8058's one-click unsubscribe: a POST of "List-Unsubscribe=One-Click". An address that has moved (301, 302, 307,
+    /// 308) is asked again with the same POST, to https only and five times at most. "See other" (303) is the sender
+    /// saying it is done and pointing at a page about it; so is a moved-to page that takes no POST (405). Followed as a GET,
+    /// as HttpClient does by itself, such a page read as a failure and the address was then opened in the browser.
+    /// </summary>
+    internal static async Task<bool> OneClick(Uri address)
+    {
+        for (int hop = 0; hop < 5; hop++)
+        {
+            using var body = new FormUrlEncodedContent([new("List-Unsubscribe", "One-Click")]);
+            using var r = await http.PostAsync(address, body);
+            if ((int)r.StatusCode == 303 || (hop > 0 && (int)r.StatusCode == 405)) return true;
+            if ((int)r.StatusCode is not (301 or 302 or 307 or 308) || r.Headers.Location is not { } to) return r.IsSuccessStatusCode;
+            var next = to.IsAbsoluteUri ? to : new Uri(address, to);
+            if (next.Scheme != "https" && !(next.IsLoopback && address.IsLoopback)) return false;
+            address = next;
+        }
+        return false;
+    }
+
     /// <summary>Unsubscribes the quiet way when the sender allows it; otherwise says what is left to do. Returns a sentence for the user.</summary>
     public static async Task<string> Unsubscribe(Account a, MimeMessage m)
     {
         var (web, mail, oneClick) = UnsubscribeOf(m);
         if (oneClick)
         {
-            try
-            {
-                using var body = new FormUrlEncodedContent([new("List-Unsubscribe", "One-Click")]);
-                using var r = await http.PostAsync(web, body);
-                if (r.IsSuccessStatusCode) return T("Unsubscribed.");
-            }
+            try { if (await OneClick(web!)) return T("Unsubscribed."); }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }   // fall through to the other ways
         }
         if (mail is not null)
