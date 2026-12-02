@@ -881,5 +881,11 @@
   "The camera couldn't scan: {0}": "相機無法掃描: {0}",
   "This message can't be loaded now. Check the connection and try again.": "現在無法載入此郵件。請檢查連線後重試。",
   "Write at least one address in To.": "請在「收件者」中至少填寫一個地址。",
-  "{0} wrote:": "{0} 寫道:"
+  "{0} wrote:": "{0} 寫道:",
+  "Windows XP olive": "Windows XP 橄欖綠",
+  "Windows XP silver": "Windows XP 銀色",
+  "Sepia": "復古棕",
+  "Terminal": "終端機",
+  "Synthwave": "合成波",
+  "High contrast": "高對比"
 }

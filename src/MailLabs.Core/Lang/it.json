@@ -881,5 +881,11 @@
   "The camera couldn't scan: {0}": "La fotocamera non è riuscita a scansionare: {0}",
   "This message can't be loaded now. Check the connection and try again.": "Impossibile caricare il messaggio ora. Controlla la connessione e riprova.",
   "Write at least one address in To.": "Scrivi almeno un indirizzo in A.",
-  "{0} wrote:": "{0} ha scritto:"
+  "{0} wrote:": "{0} ha scritto:",
+  "Windows XP olive": "Windows XP oliva",
+  "Windows XP silver": "Windows XP argento",
+  "Sepia": "Seppia",
+  "Terminal": "Terminale",
+  "Synthwave": "Synthwave",
+  "High contrast": "Contrasto elevato"
 }

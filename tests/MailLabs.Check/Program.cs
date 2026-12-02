@@ -529,6 +529,26 @@ TransferCheck.Run(Check);
           $"updater: the running version it compares is the app's ({Updater.Current}), not a library default (1.0.0 hid every update until 0.14.4)");
 }
 
+// ---- themes: text reads on every ground (WCAG AA, 4.5:1) ----
+{
+    double[] Rgb(string h) => [.. new[] { 1, 3, 5 }.Select(i => Convert.ToInt32(h.Substring(i, 2), 16) / 255.0)];
+    double[] Mix(double[] a, double[] b, double by) => [.. a.Zip(b, (x, y) => x + (y - x) * by)];
+    double Lum(double[] c) => c.Select(v => v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).Zip(new[] { 0.2126, 0.7152, 0.0722 }, (v, w) => v * w).Sum();
+    double Ratio(double[] a, double[] b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+    double[] white = [1, 1, 1], black = [0, 0, 0];
+    string[] brightAccent = ["dark", "midnight", "graphite", "forest"];   // their white-on-accent predates this check (2.2 to 3.3)
+    foreach (var t in Palette.All)
+    {
+        double[] on = t.Dark ? white : black, card = Rgb(t.Card), accent = Rgb(t.Accent);
+        double[] text0 = Rgb(t.Dark ? "#F5F5F7" : "#1D1D1F");
+        var grounds = new[] { t.Ground, t.Sky ?? t.Ground, t.Card }.Select(Rgb);
+        var tint = Mix(card, accent, t.Dark ? 0x47 / 255.0 : 0x26 / 255.0);
+        var accentText = Mix(accent, on, t.Dark ? 0.35 : 0.25);
+        double worst = grounds.Min(g => Math.Min(Ratio(text0, g), Ratio(Mix(g, on, 0.6), g)));
+        Check(worst >= 4.5 && (Ratio(white, accent) >= 4.5 || brightAccent.Contains(t.Key)) && Ratio(accentText, tint) >= 4.5, $"theme {t.Key} reads (text {worst:0.0}, on accent {Ratio(white, accent):0.0}, accent on tint {Ratio(accentText, tint):0.0})");
+    }
+}
+
 // ---- translations ----
 StringsCheck.Run(Check);
 

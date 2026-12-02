@@ -45,7 +45,7 @@ static class AppTheme
         B("AccentTintHover", WithAlpha(accent, (byte)(t.Dark ? 0x5C : 0x38)));
         B("AccentText", Shade(t.Dark ? 0.35 : 0.25));
         B("FocusBrush", WithAlpha(t.Dark ? Mix(accent, Colors.White, 0.25) : accent, 0xB3));
-        B("Ground", ground);
+        r["Ground"] = GroundBrush(t);
         B("Glass", card);
         B("ReaderCard", card);
         if (t.Dark)
@@ -108,6 +108,15 @@ static class AppTheme
     static Color WithAlpha(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
     public static Color Mix(Color a, Color b, double by) =>
         Color.FromArgb(a.A, (byte)(a.R + (b.R - a.R) * by), (byte)(a.G + (b.G - a.G) * by), (byte)(a.B + (b.B - a.B) * by));
+
+    /// <summary>The window's ground: a plain colour, or a gradient from the theme's sky at the top.</summary>
+    public static IBrush GroundBrush(Palette t) => t.Sky is { } sky
+        ? new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(C(sky), 0), new GradientStop(C(t.Ground), 1) },
+        }
+        : new SolidColorBrush(C(t.Ground));
 
     /// <summary>The palette "Follow the system" stands for right now.</summary>
     public static Palette Resolve(Palette p) => p.Key == "system" ? (SystemIsDark() ? Palette.All[2] : Palette.All[1]) : p;

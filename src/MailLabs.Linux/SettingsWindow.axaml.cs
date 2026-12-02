@@ -1564,7 +1564,7 @@ public partial class SettingsWindow : Window
             var chosen = p.Key == s.Theme;
             var t = AppTheme.Resolve(p);
             var swatch = new Grid { Width = 112, Height = 64 };
-            swatch.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(AppTheme.C(t.Ground)) });
+            swatch.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = AppTheme.GroundBrush(t) });
             swatch.Children.Add(new Border { CornerRadius = new CornerRadius(7), Margin = new Thickness(10, 10, 34, 10), Background = new SolidColorBrush(t.Dark ? AppTheme.Mix(AppTheme.C(t.Ground), Colors.White, 0.1) : Colors.White) });
             swatch.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(AppTheme.C(t.Accent)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0) });
             if (p.Key == "system")

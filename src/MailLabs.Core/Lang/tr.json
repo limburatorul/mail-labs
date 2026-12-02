@@ -881,5 +881,11 @@
   "The camera couldn't scan: {0}": "Kamera tarayamadı: {0}",
   "This message can't be loaded now. Check the connection and try again.": "Bu ileti şu anda yüklenemiyor. Bağlantıyı denetleyip yeniden deneyin.",
   "Write at least one address in To.": "Kime alanına en az bir adres yazın.",
-  "{0} wrote:": "{0} şunu yazdı:"
+  "{0} wrote:": "{0} şunu yazdı:",
+  "Windows XP olive": "Windows XP zeytin",
+  "Windows XP silver": "Windows XP gümüş",
+  "Sepia": "Sepya",
+  "Terminal": "Terminal",
+  "Synthwave": "Synthwave",
+  "High contrast": "Yüksek karşıtlık"
 }

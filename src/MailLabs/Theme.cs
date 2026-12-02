@@ -55,6 +55,8 @@ public static class Theme
         B("AccentText", Shade(t.Dark ? 0.35 : 0.25));
         B("FocusBrush", WithAlpha(t.Dark ? Mix(accent, Colors.White, 0.25) : accent, 0xB3));
         B("Ground", ground);
+        if (t.Sky is { } sky)
+            r["Ground"] = Frozen(new LinearGradientBrush(C(sky), ground, 90));
         B("Glass", card);
         B("ReaderCard", card);
         if (t.Dark)
@@ -132,7 +134,7 @@ public static class Theme
     {
         var t = p.Key == "system" ? (WindowsIsDark() ? All[2] : All[1]) : p;
         var g = new System.Windows.Controls.Grid { Width = 112, Height = 64 };
-        g.Children.Add(new System.Windows.Controls.Border { CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(C(t.Ground)) });
+        g.Children.Add(new System.Windows.Controls.Border { CornerRadius = new CornerRadius(10), Background = t.Sky is { } sky ? new LinearGradientBrush(C(sky), C(t.Ground), 90) : new SolidColorBrush(C(t.Ground)) });
         g.Children.Add(new System.Windows.Controls.Border
         {
             CornerRadius = new CornerRadius(7), Margin = new Thickness(10, 10, 34, 10),

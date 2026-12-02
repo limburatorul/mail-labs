@@ -881,5 +881,11 @@
   "The camera couldn't scan: {0}": "Камера не смогла отсканировать: {0}",
   "This message can't be loaded now. Check the connection and try again.": "Сейчас не удаётся загрузить это сообщение. Проверьте подключение и повторите попытку.",
   "Write at least one address in To.": "Укажите хотя бы один адрес в поле «Кому».",
-  "{0} wrote:": "{0} пишет:"
+  "{0} wrote:": "{0} пишет:",
+  "Windows XP olive": "Windows XP оливковый",
+  "Windows XP silver": "Windows XP серебристый",
+  "Sepia": "Сепия",
+  "Terminal": "Терминал",
+  "Synthwave": "Синтвейв",
+  "High contrast": "Высокая контрастность"
 }
