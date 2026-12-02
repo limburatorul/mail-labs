@@ -434,7 +434,13 @@ public partial class MainWindow : Window
         Messages.SelectedItems.Clear();
         Messages.SelectionChanged += Messages_SelectionChanged;
         SetList(rest, next);
-        if (next is not null) { Messages.SelectedItem = next; Messages.ScrollIntoView(next); }
+        if (next is not null)
+        {
+            Messages.SelectedItem = next;
+            Messages.ScrollIntoView(next);
+            // SetList has already selected it, quietly: the list then says nothing more, and the reader kept the message that was removed.
+            if (current != next) Show(next);
+        }
         else ShowNothing();
         ListCount.Text = rest.Count > 0 ? rest.Count.ToString("N0") : "";
     }
