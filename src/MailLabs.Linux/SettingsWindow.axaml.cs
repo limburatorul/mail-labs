@@ -434,6 +434,8 @@ public partial class SettingsWindow : Window
         AccountList.SelectedItem = a;
     }
 
+    async void SendToPhone_Click(object? sender, RoutedEventArgs e) => await Dialogs.SendToPhone(this, s);
+
     async void RemoveAccount_Click(object? sender, RoutedEventArgs e)
     {
         if (AccountList.SelectedItem is not Account a) return;

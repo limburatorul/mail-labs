@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "このタグはここにありません: {0}",
   "the folder isn't here: {0}": "このフォルダーはここにありません: {0}",
   "a filter with this name is already here": "同じ名前のフィルターが既にあります",
-  "The file is too big to be a filter file.": "ファイルが大きすぎるため、フィルター ファイルではありません。"
+  "The file is too big to be a filter file.": "ファイルが大きすぎるため、フィルター ファイルではありません。",
+  "Send to phone": "スマートフォンに送る",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "スマートフォンで Mail Labs を開き、このコードをスキャンしてください。スマートフォンはこのコンピューターと同じ Wi-Fi ネットワークに接続されている必要があります。コードは 1 回だけ、2 分間有効です。",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "スキャンした人はアカウントとそのパスワードを受け取ります。自分のスマートフォンにだけ見せてください。",
+  "Code for the phone": "スマートフォン用のコード",
+  "New code": "新しいコード",
+  "This computer isn't on a local network.": "このコンピューターはローカル ネットワークに接続されていません。",
+  "Waiting for the phone…": "スマートフォンを待っています…",
+  "The accounts are on the phone.": "アカウントがスマートフォンに届きました。",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "スマートフォンは接続しましたが、接続が切れました。新しいコードを表示して、もう一度スキャンしてください。",
+  "The code has run out.": "コードの有効期限が切れました。"
 }

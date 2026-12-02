@@ -19,6 +19,13 @@ static class TransferCheck
         finally { (Secrets.Save, Secrets.Load) = (oldSave, oldLoad); }
     }
 
+    /// <summary>MAILLABS_QR_SAMPLE=file: the picture is left there, to look at or scan by hand.</summary>
+    static bool WriteSample(byte[] png)
+    {
+        if (Environment.GetEnvironmentVariable("MAILLABS_QR_SAMPLE") is { Length: > 0 } file) File.WriteAllBytes(file, png);
+        return true;
+    }
+
     static void Checks(Action<bool, string> check)
     {
         var imap = new Account { Name = "Work", Email = "ana@example.com", InHost = "imap.example.com", OutHost = "smtp.example.com", User = "ana", DisplayName = "Ana \ud83d", Password = "pa:ss \"wörd\"" };
@@ -49,6 +56,8 @@ static class TransferCheck
               && BadCode("https://example.com") && BadCode(code.Replace("5000", "70000")) && BadCode(code.Replace("192.168.1.20", "8.8.8.8")) && BadCode(code.Replace("10.0.0.3", "example.com"))
               && BadCode(code.Replace("AAAA", "AA")) && BadCode(code.Replace("MAILLABS1", "MAILLABS2")),
               "transfer: a code names a key, a port and local addresses only; another QR, a public address or a host name is refused");
+
+        check(Transfer.Picture(code) is [0x89, (byte)'P', (byte)'N', (byte)'G', ..] png && png.Length > 200 && WriteSample(png), "transfer: the code is drawn as a PNG picture");
 
         // The exchange, on the loopback address.
         var loop = new[] { IPAddress.Loopback };

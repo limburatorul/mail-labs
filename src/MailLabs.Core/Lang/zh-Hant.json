@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "此處沒有該標籤：{0}",
   "the folder isn't here: {0}": "此處沒有該資料夾：{0}",
   "a filter with this name is already here": "已有同名的過濾器",
-  "The file is too big to be a filter file.": "檔案太大，不是過濾器檔案。"
+  "The file is too big to be a filter file.": "檔案太大，不是過濾器檔案。",
+  "Send to phone": "傳送到手機",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "在手機上開啟 Mail Labs 並掃描此代碼。手機必須與這部電腦在同一個 Wi-Fi 網路中。代碼只能使用一次，兩分鐘內有效。",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "掃描它的人會取得你的帳戶及其密碼：只給你自己的手機看。",
+  "Code for the phone": "給手機的代碼",
+  "New code": "新代碼",
+  "This computer isn't on a local network.": "這部電腦未連線到區域網路。",
+  "Waiting for the phone…": "正在等候手機…",
+  "The accounts are on the phone.": "帳戶已在手機上。",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "手機已連線，但連線中斷了。請顯示新代碼並重新掃描。",
+  "The code has run out.": "代碼已過期。"
 }

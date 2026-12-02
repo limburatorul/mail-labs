@@ -14,6 +14,7 @@
     <!-- OpenPGP (OpenPgpContext, PGP/MIME) on BouncyCastle; MimeKit 5 ships it apart from MimeKit.Core. -->
     <PackageReference Include="MimeKit.Cryptography" Version="5.0.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup>

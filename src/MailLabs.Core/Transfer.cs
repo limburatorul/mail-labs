@@ -178,8 +178,16 @@ public static class Transfer
         }
     }
 
-    /// <summary>Starts listening and makes the code. Nothing is readable from the network without the code.</summary>
-    public static Offer Open(Settings settings) => new(Pack(settings.Accounts), IPAddress.Any, null);
+    /// <summary>Starts listening and makes the code. Nothing is readable from the network without the code.
+    /// Null when this computer is on no local network a phone could reach it through.</summary>
+    public static Offer? Open(Settings settings) => Addresses() is { Length: > 0 } hosts ? new(Pack(settings.Accounts), IPAddress.Any, hosts) : null;
+
+    /// <summary>The code as a picture (PNG, black on white with its quiet margin) for the window to show.</summary>
+    public static byte[] Picture(string code)
+    {
+        using var data = QRCoder.QRCodeGenerator.GenerateQrCode(code, QRCoder.QRCodeGenerator.ECCLevel.M);
+        return new QRCoder.PngByteQRCode(data).GetGraphic(8);
+    }
 
     static byte[] Seal(byte[] enc, byte[] plain, byte[] session)
     {

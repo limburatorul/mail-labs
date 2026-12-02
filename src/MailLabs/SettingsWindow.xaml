@@ -189,6 +189,7 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <DockPanel>
+                        <Button DockPanel.Dock="Bottom" Content="{local:T 'Send to phone'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="SendToPhone_Click" />
                         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                             <Button Content="{local:T 'Add account'}" Style="{StaticResource PrimaryPill}" Click="AddAccount_Click" />
                             <Button Content="{local:T 'Remove'}" Style="{StaticResource DangerPill}" Margin="8,0,0,0" Click="RemoveAccount_Click" />

@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "etiket burada yok: {0}",
   "the folder isn't here: {0}": "klasör burada yok: {0}",
   "a filter with this name is already here": "bu adda bir filtre zaten var",
-  "The file is too big to be a filter file.": "Dosya, filtre dosyası olamayacak kadar büyük."
+  "The file is too big to be a filter file.": "Dosya, filtre dosyası olamayacak kadar büyük.",
+  "Send to phone": "Telefona gönder",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "Telefonunuzda Mail Labs'i açın ve bu kodu tarayın. Telefon bu bilgisayarla aynı Wi-Fi ağında olmalıdır. Kod bir kez, iki dakika boyunca çalışır.",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "Onu tarayan kişi hesaplarınızı ve parolalarını alır: yalnızca kendi telefonunuza gösterin.",
+  "Code for the phone": "Telefon için kod",
+  "New code": "Yeni kod",
+  "This computer isn't on a local network.": "Bu bilgisayar bir yerel ağda değil.",
+  "Waiting for the phone…": "Telefon bekleniyor…",
+  "The accounts are on the phone.": "Hesaplar telefonda.",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "Telefon bağlandı ama bağlantı kesildi. Yeni bir kod gösterin ve yeniden tarayın.",
+  "The code has run out.": "Kodun süresi doldu."
 }

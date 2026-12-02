@@ -36,6 +36,46 @@ static class Dialogs
         WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = new Border { Classes = { "card" }, Margin = new Thickness(12), Padding = new Thickness(20), Child = content },
     };
 
+    /// <summary>
+    /// The accounts handed to Mail Labs on a phone (<see cref="Transfer"/>): the code to scan, and what became of it.
+    /// The code is drawn only here, after it was asked for, and goes away once used or run out.
+    /// </summary>
+    public static async Task SendToPhone(Window owner, Settings s)
+    {
+        TextBlock Text(string text, double top = 0) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, top, 0, 0) };
+        var picture = new Image { Width = 240, Height = 240, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        RenderOptions.SetBitmapInterpolationMode(picture, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
+        Avalonia.Automation.AutomationProperties.SetName(picture, T("Code for the phone"));
+        var status = Text("", 14);
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(status, Avalonia.Automation.AutomationLiveSetting.Polite);
+        Button close = Pill(T("Close"), "primary"), again = Pill(T("New code"));
+        var w = Frame(T("Send to phone"), 420, new StackPanel { Children = { Text(T("Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.")), Text(T("Whoever scans it gets your accounts and their passwords: show it only to your own phone."), 8), picture, status, Row(again, close) } });
+
+        Transfer.Offer? offer = null;
+        async void Show()
+        {
+            offer?.Dispose();
+            var mine = offer = Transfer.Open(s);
+            picture.IsVisible = mine is not null;
+            if (mine is null) { status.Text = T("This computer isn't on a local network."); return; }
+            picture.Source = new Avalonia.Media.Imaging.Bitmap(new System.IO.MemoryStream(Transfer.Picture(mine.Code)));
+            status.Text = T("Waiting for the phone…");
+            string end;
+            try { end = await mine.Sent ? T("The accounts are on the phone.") : T("The phone connected, but the line dropped. Show a new code and scan again."); }
+            catch (OperationCanceledException) { end = T("The code has run out."); }
+            if (offer != mine) return;   // a new code is up, or the window closed
+            picture.Source = null;
+            picture.IsVisible = false;
+            status.Text = end;
+        }
+        again.Click += (_, _) => Show();
+        close.Click += (_, _) => w.Close();
+        close.IsCancel = true;
+        w.Closed += (_, _) => { var last = offer; offer = null; last?.Dispose(); };
+        Show();
+        await w.ShowDialog(owner);
+    }
+
     /// <summary>A question as a rounded card with a soft shadow. The first button is the answer it leads to (accent, or red when danger). -1 for Esc.</summary>
     public static async Task<int> Ask(Window owner, string text, string[] buttons, bool danger = false)
     {

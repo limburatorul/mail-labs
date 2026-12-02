@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "такой метки здесь нет: {0}",
   "the folder isn't here: {0}": "такой папки здесь нет: {0}",
   "a filter with this name is already here": "фильтр с таким именем уже есть",
-  "The file is too big to be a filter file.": "Файл слишком велик для файла фильтров."
+  "The file is too big to be a filter file.": "Файл слишком велик для файла фильтров.",
+  "Send to phone": "Отправить на телефон",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "Откройте Mail Labs на телефоне и отсканируйте этот код. Телефон должен быть в той же сети Wi-Fi, что и этот компьютер. Код действует один раз, в течение двух минут.",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "Тот, кто его отсканирует, получит ваши учётные записи и пароли к ним: показывайте его только своему телефону.",
+  "Code for the phone": "Код для телефона",
+  "New code": "Новый код",
+  "This computer isn't on a local network.": "Этот компьютер не подключён к локальной сети.",
+  "Waiting for the phone…": "Ожидание телефона…",
+  "The accounts are on the phone.": "Учётные записи на телефоне.",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "Телефон подключился, но соединение прервалось. Покажите новый код и отсканируйте снова.",
+  "The code has run out.": "Срок действия кода истёк."
 }

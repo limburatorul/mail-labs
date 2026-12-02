@@ -290,6 +290,8 @@ public partial class SettingsWindow : Window
         AccountList.SelectedItem = a;
     }
 
+    void SendToPhone_Click(object sender, RoutedEventArgs e) => Dialogs.SendToPhone(this, s);
+
     void RemoveAccount_Click(object sender, RoutedEventArgs e)
     {
         if (AccountList.SelectedItem is not Account a) return;

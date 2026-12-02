@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "das Schlagwort gibt es hier nicht: {0}",
   "the folder isn't here: {0}": "den Ordner gibt es hier nicht: {0}",
   "a filter with this name is already here": "ein Filter mit diesem Namen ist schon vorhanden",
-  "The file is too big to be a filter file.": "Die Datei ist zu groß für eine Filterdatei."
+  "The file is too big to be a filter file.": "Die Datei ist zu groß für eine Filterdatei.",
+  "Send to phone": "An Telefon senden",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "Öffnen Sie Mail Labs auf Ihrem Telefon und scannen Sie diesen Code. Das Telefon muss sich im selben WLAN wie dieser Computer befinden. Der Code funktioniert einmal und zwei Minuten lang.",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "Wer ihn scannt, erhält Ihre Konten und deren Kennwörter: Zeigen Sie ihn nur Ihrem eigenen Telefon.",
+  "Code for the phone": "Code für das Telefon",
+  "New code": "Neuer Code",
+  "This computer isn't on a local network.": "Dieser Computer ist mit keinem lokalen Netzwerk verbunden.",
+  "Waiting for the phone…": "Warten auf das Telefon…",
+  "The accounts are on the phone.": "Die Konten sind auf dem Telefon.",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "Das Telefon hat sich verbunden, aber die Verbindung wurde unterbrochen. Zeigen Sie einen neuen Code an und scannen Sie erneut.",
+  "The code has run out.": "Der Code ist abgelaufen."
 }

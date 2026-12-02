@@ -160,6 +160,48 @@ public static class Dialogs
     public static bool Confirm(Window owner, string text, string yes, bool danger = false) => Ask(owner, text, [yes, T("Cancel")], danger) == 0;
     public static void Tell(Window owner, string text) => Ask(owner, text, [T("OK")]);
 
+    /// <summary>
+    /// The accounts handed to Mail Labs on a phone (<see cref="Transfer"/>): the code to scan, and what became of it.
+    /// The code is drawn only here, after it was asked for, and goes away once used or run out.
+    /// </summary>
+    public static void SendToPhone(Window owner, Settings s)
+    {
+        TextBlock Text(string text, double top = 0) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new Thickness(0, top, 0, 0) };
+        var picture = new Image { Width = 240, Height = 240, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.NearestNeighbor);
+        System.Windows.Automation.AutomationProperties.SetName(picture, T("Code for the phone"));
+        var status = Text("", 14);
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
+        Button close = Pill(T("Close"), true), again = Pill(T("New code"));
+        again.Margin = new Thickness(0, 0, 8, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0), Children = { again, close } };
+        var w = Frame(owner, T("Send to phone"), 420, new StackPanel { Children = { Text(T("Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.")), Text(T("Whoever scans it gets your accounts and their passwords: show it only to your own phone."), 8), picture, status, buttons } });
+
+        Transfer.Offer? offer = null;
+        async void Show()
+        {
+            offer?.Dispose();
+            var mine = offer = Transfer.Open(s);
+            picture.Visibility = mine is null ? Visibility.Collapsed : Visibility.Visible;
+            if (mine is null) { status.Text = T("This computer isn't on a local network."); return; }
+            picture.Source = System.Windows.Media.Imaging.BitmapFrame.Create(new System.IO.MemoryStream(Transfer.Picture(mine.Code)), System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            status.Text = T("Waiting for the phone…");
+            string end;
+            try { end = await mine.Sent ? T("The accounts are on the phone.") : T("The phone connected, but the line dropped. Show a new code and scan again."); }
+            catch (OperationCanceledException) { end = T("The code has run out."); }
+            if (offer != mine) return;   // a new code is up, or the window closed
+            picture.Source = null;
+            picture.Visibility = Visibility.Collapsed;
+            status.Text = end;
+        }
+        again.Click += (_, _) => Show();
+        close.Click += (_, _) => w.Close();
+        close.IsCancel = true;
+        w.Closed += (_, _) => { var last = offer; offer = null; last?.Dispose(); };
+        Show();
+        w.ShowDialog();
+    }
+
     public static Button Pill(string text, bool primary = false) => new() { Content = text, Style = (Style)Application.Current.FindResource(primary ? "PrimaryPill" : "Pill") };
 
     public static string? Input(Window owner, string title, string label, string value = "", bool password = false)

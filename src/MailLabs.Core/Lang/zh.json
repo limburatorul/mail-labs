@@ -849,5 +849,15 @@
   "the tag isn't here: {0}": "此处没有该标签：{0}",
   "the folder isn't here: {0}": "此处没有该文件夹：{0}",
   "a filter with this name is already here": "已有同名的过滤器",
-  "The file is too big to be a filter file.": "文件太大，不是过滤器文件。"
+  "The file is too big to be a filter file.": "文件太大，不是过滤器文件。",
+  "Send to phone": "发送到手机",
+  "Open Mail Labs on your phone and scan this code. The phone must be on the same Wi-Fi network as this computer. The code works once, for two minutes.": "在手机上打开 Mail Labs 并扫描此代码。手机必须与这台电脑在同一个 Wi-Fi 网络中。代码只能使用一次，两分钟内有效。",
+  "Whoever scans it gets your accounts and their passwords: show it only to your own phone.": "扫描它的人会得到你的帐户及其密码：只给你自己的手机看。",
+  "Code for the phone": "给手机的代码",
+  "New code": "新代码",
+  "This computer isn't on a local network.": "这台电脑未连接到本地网络。",
+  "Waiting for the phone…": "正在等待手机…",
+  "The accounts are on the phone.": "帐户已在手机上。",
+  "The phone connected, but the line dropped. Show a new code and scan again.": "手机已连接，但连接中断了。请显示新代码并重新扫描。",
+  "The code has run out.": "代码已过期。"
 }
