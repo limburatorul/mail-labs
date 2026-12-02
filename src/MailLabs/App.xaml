@@ -472,6 +472,15 @@
                         <ControlTemplate TargetType="ScrollBar">
                             <Border Background="Transparent">
                                 <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="4,3,4,3">
+                                    <!-- A thumb at least ThumbPage.Min long, however long the list. -->
+                                    <Track.ViewportSize>
+                                        <MultiBinding Converter="{x:Static local:ThumbPage.Instance}">
+                                            <Binding Path="ViewportSize" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="ActualHeight" RelativeSource="{RelativeSource Self}" />
+                                        </MultiBinding>
+                                    </Track.ViewportSize>
                                     <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageUpCommand" /></Track.DecreaseRepeatButton>
                                     <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageDownCommand" /></Track.IncreaseRepeatButton>
                                     <Track.Thumb><Thumb Style="{StaticResource ThinThumb}" MinHeight="32" /></Track.Thumb>
@@ -497,6 +506,14 @@
                                 <ControlTemplate TargetType="ScrollBar">
                                     <Border Background="Transparent">
                                         <Track x:Name="PART_Track" Margin="3,4,3,4">
+                                            <Track.ViewportSize>
+                                                <MultiBinding Converter="{x:Static local:ThumbPage.Instance}">
+                                            <Binding Path="ViewportSize" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Minimum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="Maximum" RelativeSource="{RelativeSource TemplatedParent}" />
+                                            <Binding Path="ActualWidth" RelativeSource="{RelativeSource Self}" />
+                                        </MultiBinding>
+                                            </Track.ViewportSize>
                                             <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageLeftCommand" /></Track.DecreaseRepeatButton>
                                             <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource PageButton}" Command="ScrollBar.PageRightCommand" /></Track.IncreaseRepeatButton>
                                             <Track.Thumb><Thumb Style="{StaticResource ThinThumb}" MinWidth="32" /></Track.Thumb>

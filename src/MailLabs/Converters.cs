@@ -96,6 +96,26 @@ public sealed class Capsule : System.Windows.Data.IValueConverter, System.Window
     public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>
+/// The page size a scroll bar's track is given, so its thumb is never shorter than <see cref="Min"/> pixels. WPF's Track
+/// sizes the thumb from the page and the range alone and leaves its MinHeight out: with thousands of messages it was a
+/// dot. Values: viewport size, minimum, maximum, the track's length.
+/// </summary>
+public sealed class ThumbPage : System.Windows.Data.IMultiValueConverter
+{
+    public static readonly ThumbPage Instance = new();
+    public const double Min = 32;
+    public object Convert(object[] values, Type t, object p, CultureInfo c)
+    {
+        if (values is not [double page, double min, double max, double length] || double.IsNaN(page)) return values.Length > 0 ? values[0] : 0.0;
+        double range = max - min;
+        if (range <= 0 || length <= Min * 1.5) return page;
+        // thumb = length * page / (range + page)  ≥  Min   ⇔   page ≥ Min * range / (length - Min)
+        return Math.Max(page, Min * range / (length - Min));
+    }
+    public object[] ConvertBack(object value, Type[] t, object p, CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>Visible when the value is there (the conversation count badge).</summary>
 public sealed class NotNull : System.Windows.Data.IValueConverter
 {
