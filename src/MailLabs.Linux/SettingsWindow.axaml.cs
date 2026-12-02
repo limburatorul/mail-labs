@@ -468,6 +468,49 @@ public partial class SettingsWindow : Window
         loadingRule = false;
     }
 
+    /// <summary>A filter's folder, picked from a menu: the accounts, then each one's folders nested (as Thunderbird does).</summary>
+    Button FolderButton(RuleAction a)
+    {
+        var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var arrow = new TextBlock { Text = Icons.ChevronDown, Classes = { "icon" }, FontSize = 12, Opacity = 0.7, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(arrow, Dock.Right);
+        var b = new Button { Classes = { "pill" }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 8, 10), Content = new DockPanel { Children = { arrow, text } } };
+        Avalonia.Automation.AutomationProperties.SetName(b, T("Folder"));
+        void Show()
+        {
+            var shown = folderChoices.FirstOrDefault(c => (string)c.Value == a.Value)?.Text;
+            text.Text = shown ?? T("Folder");
+            text.Opacity = shown is null ? 0.6 : 1;
+            ToolTip.SetTip(b, shown);
+        }
+        Show();
+        b.Click += (_, _) =>
+        {
+            var folders = Store.Folders().Select(f => (f.Account, f.Path)).ToList();
+            MenuItem? Item(FolderPick p)
+            {
+                var item = new MenuItem { Header = p.Name.Replace("_", "__") };
+                void Mark(MenuItem m) { if (p.Value is not null && p.Value == a.Value) m.Icon = new TextBlock { Text = Icons.Checkmark, Classes = { "icon" } }; }
+                void Choose(object? o, RoutedEventArgs x) { a.Value = p.Value!; Show(); }
+                if (p.Children.Count == 0) { if (p.Value is null) return null; Mark(item); item.Click += Choose; return item; }
+                // A folder that has folders inside is itself the first choice of its own menu.
+                if (p.Value is not null)
+                {
+                    var self = new MenuItem { Header = p.Name.Replace("_", "__") };
+                    Mark(self);
+                    self.Click += Choose;
+                    item.Items.Add(self);
+                    item.Items.Add(new Separator());
+                }
+                foreach (var c in p.Children) if (Item(c) is { } child) item.Items.Add(child);
+                return item;
+            }
+            var items = FolderPick.Tree(s.Accounts.Select(x => (x.Id, x.Title)), folders, id => Store.Get("delim." + id) ?? "/").Select(Item).OfType<Control>().ToList();
+            if (items.Count > 0) new MenuFlyout { ItemsSource = items, Placement = PlacementMode.BottomEdgeAlignedLeft }.ShowAt(b);
+        };
+        return b;
+    }
+
     static ComboBox Combo(IEnumerable<Choice> items, object value, double width, Action<object> set)
     {
         var box = new ComboBox { ItemsSource = items.ToList(), Width = width, Margin = new Thickness(0, 0, 8, 10) };
@@ -546,7 +589,7 @@ public partial class SettingsWindow : Window
             var kind = Combo(kinds, a.Kind, 180, v => { a.Kind = (Act)v; Avalonia.Threading.Dispatcher.UIThread.Post(rebuild); });
             DockPanel.SetDock(kind, Dock.Left);
             row.Children.Add(kind);
-            if (a.Kind is Act.Move or Act.Copy) { var pick = Combo(folderChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
+            if (a.Kind is Act.Move or Act.Copy) row.Children.Add(FolderButton(a));
             else if (a.Kind == Act.Tag) { var pick = Combo(TagChoices, a.Value, double.NaN, v => a.Value = (string)v); pick.HorizontalAlignment = HorizontalAlignment.Stretch; row.Children.Add(pick); }
             else if (a.Kind == Act.CronJob)
             {

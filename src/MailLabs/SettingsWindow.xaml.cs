@@ -435,6 +435,52 @@ public partial class SettingsWindow : Window
         if (e.RemovedItems.Count > 0) Dispatcher.BeginInvoke(() => { ActList.Items.Refresh(); StepActs.Items.Refresh(); });
     }
 
+    // ---------- a filter's folder: the accounts, then each one's folders as a menu (as Thunderbird does) ----------
+
+    /// <summary>The box holds one line, the folder chosen: its own list is never shown.</summary>
+    static void ShowFolder(ComboBox b, RuleAction a, List<Choice> all)
+    {
+        var shown = all.FirstOrDefault(c => (string)c.Value == a.Value)?.Text;
+        b.ItemsSource = shown is null ? null : new[] { shown };
+        b.SelectedIndex = shown is null ? -1 : 0;
+        b.ToolTip = shown;
+    }
+
+    void FolderPick_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: RuleAction a } b) ShowFolder(b, a, FolderChoices);
+    }
+
+    void FolderPick_Opened(object? sender, EventArgs e)
+    {
+        if (sender is not ComboBox { DataContext: RuleAction a } b) return;
+        b.IsDropDownOpen = false;
+        var folders = Store.Folders().Select(f => (f.Account, f.Path)).ToList();
+        var menu = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Fill(ItemCollection into, FolderPick p)
+        {
+            var item = new MenuItem { Header = p.Name.Replace("_", "__"), IsChecked = p.Value is not null && p.Value == a.Value };
+            void Choose(object o, RoutedEventArgs x) { a.Value = p.Value!; ShowFolder(b, a, FolderChoices); x.Handled = true; }
+            if (p.Children.Count == 0) { if (p.Value is null) return; item.Click += Choose; }
+            else
+            {
+                // A folder that has folders inside is itself the first choice of its own menu.
+                if (p.Value is not null)
+                {
+                    var self = new MenuItem { Header = p.Name.Replace("_", "__"), IsChecked = p.Value == a.Value };
+                    self.Click += Choose;
+                    item.Items.Add(self);
+                    item.Items.Add(new Separator());
+                }
+                foreach (var c in p.Children) Fill(item.Items, c);
+            }
+            into.Add(item);
+        }
+        foreach (var root in FolderPick.Tree(s.Accounts.Select(x => (x.Id, x.Title)), folders, id => Store.Get("delim." + id) ?? "/")) Fill(menu.Items, root);
+        if (menu.Items.Count == 0) return;
+        menu.IsOpen = true;
+    }
+
     // The job picker is a box one can also type in: it shows the job's name and keeps its id.
     void JobPick_Loaded(object sender, RoutedEventArgs e)
     {

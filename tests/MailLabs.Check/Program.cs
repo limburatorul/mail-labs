@@ -271,6 +271,25 @@ Check(!Settings.OnScreen([2200, 200, 1400, 900, 0], oneScreen) && !Settings.OnSc
 Check(!Settings.OnScreen(null, oneScreen) && !Settings.OnScreen([1, 2, 3], oneScreen) && !Settings.OnScreen([100, 80, double.NaN, 800, 0], oneScreen) && !Settings.OnScreen([100, 80, 20, 10, 0], oneScreen),
     "window: nothing remembered, or numbers that make no window, start at the usual size");
 
+// ---- a filter's folder is picked from a menu: accounts, then folders nested ----
+var picks = FolderPick.Tree([("B", "Work"), ("A", "Home"), ("C", "Empty")],
+    [("A", "INBOX"), ("A", "INBOX/eMag"), ("A", "INBOX/eMag/Orders"), ("A", "[Gmail]/Sent Mail"), ("B", "Inbox"), ("B", "Lists.dev")], id => id == "B" ? "." : "/");
+Check(string.Join(",", picks.Select(p => p.Name)) == "Work,Home" && picks.All(p => p.Value is null), "folder menu: the accounts in their own order, without the ones that have no folders");
+var home = picks[1];
+Check(home.Children.Select(c => c.Name).SequenceEqual(["[Gmail]", "INBOX"]) && home.Children[0].Value is null && home.Children[0].Children[0].Value == "A|[Gmail]/Sent Mail"
+      && home.Children[1].Value == "A|INBOX" && home.Children[1].Children[0].Children[0].Value == "A|INBOX/eMag/Orders",
+    "folder menu: folders nest as on the server; a level that is no folder can't be chosen");
+Check(picks[0].Children.Select(c => c.Name).SequenceEqual(["Inbox", "Lists"]) && picks[0].Children[1].Children[0] is { Name: "dev", Value: "B|Lists.dev" }, "folder menu: each account's own separator");
+
+// ---- text that isn't whole Unicode (half an emoji) is still indexed ----
+Check(Store.Fold("Ședință \uD83D") == "Sedinta \uFFFD" && Store.Fold("\uDE00x") == "\uFFFDx" && Store.Fold("ok \U0001F600") == "ok \U0001F600", "half a surrogate pair doesn't stop the index: it becomes the replacement character");
+{
+    long halfFolder = Store.EnsureFolder("FOLD", "x", "x", "");
+    var got = Store.Insert(halfFolder, [new NewMsg(1, "half@x", "half@x", "Promo \uD83C", "Shop \uDF81", "shop@example.com", "me@example.com", "", DateTimeOffset.Now, MF.None, 10, "preview \uD83D", false)]);
+    Check(got is [> 0], "a message whose subject ends in half an emoji is listed like any other");
+    Store.DeleteFolder(halfFolder);
+}
+
 // ---- unsubscribe ----
 var news = Mail("news@shop.com", "Deals", "x");
 news.Headers.Add("List-Unsubscribe", "<mailto:leave@shop.com?subject=stop>, <https://shop.com/unsub?id=9>");

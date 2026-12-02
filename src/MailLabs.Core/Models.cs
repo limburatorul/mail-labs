@@ -278,6 +278,40 @@ public sealed class Cond
     public string Value { get; set; } = "";
 }
 
+/// <summary>
+/// A place in the menu a filter's folder is picked from: an account, then its folders nested as on the server. Value is
+/// what the action keeps ("accountId|path"); null for what can't be chosen (an account, "[Gmail]").
+/// </summary>
+public sealed record FolderPick(string Name, string? Value, List<FolderPick> Children)
+{
+    /// <summary>The accounts in their order, each with its folders as a tree by <paramref name="delimiter"/> (of an account id).</summary>
+    public static List<FolderPick> Tree(IEnumerable<(string Id, string Title)> accounts, IReadOnlyCollection<(string Account, string Path)> folders, Func<string, string> delimiter)
+    {
+        var roots = new List<FolderPick>();
+        foreach (var (id, title) in accounts)
+        {
+            var root = new FolderPick(title, null, []);
+            var delim = delimiter(id) is { Length: > 0 } d ? d : "/";
+            var paths = folders.Where(f => f.Account == id).Select(f => f.Path).ToHashSet();
+            foreach (var path in paths.OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var at = root;
+                var parts = path.Split(delim);
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    var upTo = string.Join(delim, parts[..(i + 1)]);
+                    var value = paths.Contains(upTo) ? id + "|" + upTo : null;
+                    var next = at.Children.FirstOrDefault(c => c.Name == parts[i] && c.Value == value);
+                    if (next is null) at.Children.Add(next = new FolderPick(parts[i], value, []));
+                    at = next;
+                }
+            }
+            if (root.Children.Count > 0) roots.Add(root);
+        }
+        return roots;
+    }
+}
+
 public sealed class RuleAction
 {
     public Act Kind { get; set; } = Act.Move;

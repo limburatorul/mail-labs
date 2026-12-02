@@ -87,7 +87,8 @@
             <Grid Margin="0,0,0,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="8" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <ComboBox ItemsSource="{Binding Acts, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Kind}" SelectedValuePath="Value" DisplayMemberPath="Text" SelectionChanged="ActKind_SelectionChanged" />
-                <ComboBox x:Name="FolderPick" Grid.Column="2" ItemsSource="{Binding FolderChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
+                <!-- Looks like the other boxes, but opening it shows a menu instead of a list: the accounts, then each one's folders nested (FolderPick_Opened). -->
+                <ComboBox x:Name="FolderPick" Grid.Column="2" Visibility="Collapsed" Loaded="FolderPick_Loaded" DropDownOpened="FolderPick_Opened" AutomationProperties.Name="{local:T 'Folder'}" />
                 <ComboBox x:Name="TagPick" Grid.Column="2" ItemsSource="{Binding TagChoices, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding Value}" SelectedValuePath="Value" DisplayMemberPath="Text" Visibility="Collapsed" />
                 <ComboBox x:Name="JobPick" Grid.Column="2" ItemsSource="{Binding JobChoices, RelativeSource={RelativeSource AncestorType=Window}}" DisplayMemberPath="Text" IsEditable="True" Visibility="Collapsed"
                           Loaded="JobPick_Loaded" TextBoxBase.TextChanged="JobPick_TextChanged" ToolTip="{local:T 'A job from Cron Labs, by its name'}" AutomationProperties.Name="{local:T 'Cron Labs job'}" />
