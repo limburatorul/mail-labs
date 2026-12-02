@@ -219,9 +219,9 @@ public class App : Avalonia.Application
                               HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(me, T("Accounts"));
         var statusArea = new StackPanel { Margin = new Thickness(16, 0, 16, 4) };
-        // Only the rows on screen are made: a folder of 300 messages costs what a dozen rows do.
+        // Only the rows on screen are made: a folder of 300 messages costs what a dozen rows do. (A row let go as the folder changes is built once with no message.)
         var rows = new ItemsControl { ItemsPanel = new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-                                      ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Msg>((m, _) => MessageRow(m)), Margin = new Thickness(0, 0, 0, 88) };   // the last row clear of the new-message button
+                                      ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Msg?>((m, _) => m is null ? new Border() : MessageRow(m)), Margin = new Thickness(0, 0, 0, 88) };   // the last row clear of the new-message button
         var empty = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 32) };
         var scroll = new ScrollViewer { Content = new StackPanel { Children = { empty, rows } } };
         var pull = new RefreshContainer { Content = scroll };
