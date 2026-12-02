@@ -891,5 +891,11 @@
   "New mail": "Nowa poczta",
   "Google Play services is still installing the code scanner. Try again in a minute.": "Usługi Google Play wciąż instalują skaner kodów. Spróbuj ponownie za minutę.",
   "Back": "Wstecz",
-  "Yesterday": "Wczoraj"
+  "Yesterday": "Wczoraj",
+  "Attachment": "Załącznik",
+  "Change picture": "Zmień obraz",
+  "Flag": "Oflaguj",
+  "Flagged": "Oflagowane",
+  "That picture couldn't be read.": "Nie można odczytać tego obrazu.",
+  "Unflag": "Usuń flagę"
 }

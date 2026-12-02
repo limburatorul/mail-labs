@@ -891,5 +891,11 @@
   "New mail": "新郵件",
   "Google Play services is still installing the code scanner. Try again in a minute.": "Google Play 服務仍在安裝代碼掃描器。請在一分鐘後重試。",
   "Back": "返回",
-  "Yesterday": "昨天"
+  "Yesterday": "昨天",
+  "Attachment": "附件",
+  "Change picture": "變更圖片",
+  "Flag": "標幟",
+  "Flagged": "已加上標幟",
+  "That picture couldn't be read.": "無法讀取該圖片。",
+  "Unflag": "清除標幟"
 }

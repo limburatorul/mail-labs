@@ -891,5 +891,11 @@
   "New mail": "新着メール",
   "Google Play services is still installing the code scanner. Try again in a minute.": "Google Play 開発者サービスがまだコード スキャナーをインストールしています。1 分後にもう一度お試しください。",
   "Back": "戻る",
-  "Yesterday": "昨日"
+  "Yesterday": "昨日",
+  "Attachment": "添付ファイル",
+  "Change picture": "画像の変更",
+  "Flag": "フラグを設定",
+  "Flagged": "フラグ付き",
+  "That picture couldn't be read.": "その画像を読み取れませんでした。",
+  "Unflag": "フラグをクリア"
 }

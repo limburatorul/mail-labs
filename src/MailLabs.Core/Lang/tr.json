@@ -891,5 +891,11 @@
   "New mail": "Yeni posta",
   "Google Play services is still installing the code scanner. Try again in a minute.": "Google Play hizmetleri kod tarayıcıyı hâlâ yüklüyor. Bir dakika sonra yeniden deneyin.",
   "Back": "Geri",
-  "Yesterday": "Dün"
+  "Yesterday": "Dün",
+  "Attachment": "Ek",
+  "Change picture": "Resmi değiştir",
+  "Flag": "Bayrak koy",
+  "Flagged": "Bayraklı",
+  "That picture couldn't be read.": "Bu resim okunamadı.",
+  "Unflag": "Bayrağı kaldır"
 }

@@ -891,5 +891,11 @@
   "New mail": "Nuova posta",
   "Google Play services is still installing the code scanner. Try again in a minute.": "Google Play Services sta ancora installando lo scanner di codici. Riprova tra un minuto.",
   "Back": "Indietro",
-  "Yesterday": "Ieri"
+  "Yesterday": "Ieri",
+  "Attachment": "Allegato",
+  "Change picture": "Cambia immagine",
+  "Flag": "Contrassegna",
+  "Flagged": "Contrassegnato",
+  "That picture couldn't be read.": "Impossibile leggere l'immagine.",
+  "Unflag": "Rimuovi contrassegno"
 }
