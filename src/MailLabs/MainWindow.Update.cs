@@ -54,6 +54,7 @@ public partial class MainWindow
         {
             var path = await Updater.Download(update, new Progress<double>(p => { UpdateProgress.Value = p; UpdateNotes.Text = $"{T("Downloading…")} {p:P0}"; }), CancellationToken.None);
             UpdateNotes.Text = T("Installing… Mail Labs restarts by itself.");
+            RememberWindow();   // Setup ends this copy without closing its window
             s.Save();
             Updater.Install(path);   // Setup closes this copy, replaces it and starts the new one
         }

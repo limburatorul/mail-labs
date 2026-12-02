@@ -77,6 +77,11 @@ public partial class MainWindow : Window
         BuildFolders();
         InitPim();
         InitUpdates();
+        // A second after the window was last moved or sized, its place is written down: Setup, a shutdown or a crash end the app without closing it.
+        var placed = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        placed.Tick += (_, _) => { placed.Stop(); if (RememberWindow()) s.Save(); };
+        void Moved(object? o, EventArgs e) { placed.Stop(); placed.Start(); }
+        LocationChanged += Moved; SizeChanged += (o, e) => Moved(o, e); StateChanged += Moved;
         InitExtras();
         InitTools();
         // The first list is read while the window is being drawn, not after it shows: the tree's selection then finds it here.
@@ -1302,6 +1307,22 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    /// <summary>
+    /// Notes where the window is, for the next start; true when that changed. Called when it closes, a second after it
+    /// was moved or sized, and before an update.
+    /// </summary>
+    internal bool RememberWindow()
+    {
+        if (!IsLoaded || WindowState == WindowState.Minimized && RestoreBounds.IsEmpty) return false;
+        // Maximized or minimized, the place to remember is the one it goes back to.
+        var at = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+        if (at.IsEmpty) return false;
+        double[] now = [at.Left, at.Top, at.Width, at.Height, WindowState == WindowState.Maximized ? 1 : s.Window is { Length: 5 } && WindowState == WindowState.Minimized ? s.Window[4] : 0];
+        if (s.Window is not null && s.Window.SequenceEqual(now)) return false;
+        s.Window = now;
+        return true;
+    }
+
     internal void Exit()
     {
         exiting = true;
@@ -1310,9 +1331,7 @@ public partial class MainWindow : Window
 
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        // Maximized or minimized, the place to remember is the one it goes back to.
-        var at = WindowState == WindowState.Normal ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
-        if (!at.IsEmpty) s.Window = [at.Left, at.Top, at.Width, at.Height, WindowState == WindowState.Maximized ? 1 : 0];
+        RememberWindow();
         s.Save();
         if (s.CloseToTray && !exiting)
         {
