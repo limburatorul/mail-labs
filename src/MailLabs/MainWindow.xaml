@@ -431,7 +431,14 @@
                                     <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
                                     <!-- Room under the letters: scaled below 100% the row is rounded to whole pixels, and a tight one cut the tails of g, y, p. -->
                                     <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Padding="0,1,0,2" />
-                                    <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- A check under way: turning, with the words in its tooltip (still, when Windows' animations are off). -->
+                                        <TextBlock x:Name="Spin" Text="&#xE895;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource Text2}" Margin="6,0,0,0"
+                                                   VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Visibility="Collapsed" ToolTip="{Binding Status}" AutomationProperties.Name="{Binding Status}">
+                                            <TextBlock.RenderTransform><RotateTransform x:Name="SpinTurn" /></TextBlock.RenderTransform>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <TextBlock x:Name="St" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip="{Binding Status}" FontSize="11" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Padding="0,0,0,2" />
                                     <!-- A long sync (a new account's message lists, then its messages): how far it is; the line above says it in numbers. -->
                                     <ProgressBar x:Name="Pb" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="4" Margin="0,3,6,3" Maximum="1" Focusable="False"
@@ -448,9 +455,13 @@
                                         <Setter TargetName="Nm" Property="FontWeight" Value="SemiBold" />
                                         <Setter TargetName="Nm" Property="Foreground" Value="{DynamicResource Text2}" />
                                     </DataTrigger>
-                                    <DataTrigger Binding="{Binding Status}" Value=""><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                    <!-- Under an account the line is always there, empty or not: "Checking for new messages…" coming and going no longer moves the folders below. -->
-                                    <DataTrigger Binding="{Binding IsAccount}" Value="True"><Setter TargetName="St" Property="Visibility" Value="Visible" /></DataTrigger>
+                                    <!-- Only a problem or a long sync takes a line: an ordinary check turns the icon beside the name, and the folders below stay put. -->
+                                    <DataTrigger Binding="{Binding StatusLine}" Value="False"><Setter TargetName="St" Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Busy}" Value="True">
+                                        <Setter TargetName="Spin" Property="Visibility" Value="Visible" />
+                                        <DataTrigger.EnterActions><BeginStoryboard x:Name="Spinning"><Storyboard><DoubleAnimation Storyboard.TargetName="SpinTurn" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:1.2" RepeatBehavior="Forever" /></Storyboard></BeginStoryboard></DataTrigger.EnterActions>
+                                        <DataTrigger.ExitActions><StopStoryboard BeginStoryboardName="Spinning" /></DataTrigger.ExitActions>
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Bar}" Value="{x:Null}"><Setter TargetName="Pb" Property="Visibility" Value="Collapsed" /></DataTrigger>
                                     <DataTrigger Binding="{Binding StatusError}" Value="True"><Setter TargetName="St" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
                                     <MultiDataTrigger>

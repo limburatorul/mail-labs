@@ -99,17 +99,15 @@
                 <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Background="Transparent">
                   <TextBlock Classes="icon" Text="{Binding Role, Converter={x:Static local:Conv.FolderGlyph}}" Opacity="0.7" />
                   <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Padding="0,1,0,2" FontWeight="{Binding IsAccount, Converter={x:Static local:Conv.Bold}}" />
-                  <TextBlock Grid.Column="2" Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- A check under way: turning, with the words in its tooltip. -->
+                    <TextBlock Classes="icon spin" Text="{x:Static local:Icons.Sync}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="6,0,0,0" VerticalAlignment="Center"
+                               IsVisible="{Binding Busy}" ToolTip.Tip="{Binding Status}" AutomationProperties.Name="{Binding Status}" />
+                    <TextBlock Text="{Binding UnreadText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" Margin="8,0,2,0" VerticalAlignment="Center" />
+                  </StackPanel>
+                  <!-- Only a problem or a long sync takes a line: an ordinary check turns the icon beside the name, and the folders below stay put. -->
                   <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Status}" ToolTip.Tip="{Binding Status}" FontSize="11" TextTrimming="CharacterEllipsis"
-                             Foreground="{Binding StatusError, Converter={x:Static local:Conv.StatusBrush}}" MinHeight="15">
-                    <!-- Under an account the line is always there, empty or not: a status coming and going no longer moves the folders below. -->
-                    <TextBlock.IsVisible>
-                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                        <Binding Path="IsAccount" />
-                        <Binding Path="Status" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
-                      </MultiBinding>
-                    </TextBlock.IsVisible>
-                  </TextBlock>
+                             Foreground="{Binding StatusError, Converter={x:Static local:Conv.StatusBrush}}" IsVisible="{Binding StatusLine}" />
                   <!-- A long sync (a new account's message lists, then its messages): how far it is; the line above says it in numbers. -->
                   <ProgressBar Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="4" MinHeight="4" MinWidth="0" Margin="0,3,6,3" Maximum="1" Focusable="False"
                                Value="{Binding Bar, Mode=OneWay, TargetNullValue=0}" IsIndeterminate="{Binding BarUnknown, Mode=OneWay}"

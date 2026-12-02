@@ -168,6 +168,16 @@
     </Style>
     <Style Selector="Border.notice.warning"><Setter Property="Background" Value="{DynamicResource AmberTint}" /></Style>
     <Style Selector="Border.notice.danger"><Setter Property="Background" Value="{DynamicResource DangerTint}" /></Style>
+    <!-- The icon beside an account while it checks for mail. -->
+    <Style Selector="TextBlock.spin[IsVisible=True]">
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Style.Animations>
+        <Animation Duration="0:0:1.2" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
     <Style Selector="TextBlock.noticeIcon">
       <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
       <Setter Property="FontSize" Value="15" />

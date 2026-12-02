@@ -249,12 +249,16 @@ public sealed class FolderNode : Notify
     public bool IsAccount => Role == "account";
     string status = "";
     /// <summary>Under an account: "Connecting…", "Offline", "Wrong password".</summary>
-    public string Status { get => status; set { status = value; Raise(); } }
+    public string Status { get => status; set { status = value; Raise(); Raise(nameof(Busy)); Raise(nameof(StatusLine)); } }
     bool statusError;
-    public bool StatusError { get => statusError; set { statusError = value; Raise(); } }
+    public bool StatusError { get => statusError; set { statusError = value; Raise(); Raise(nameof(Busy)); Raise(nameof(StatusLine)); } }
     double? bar;
     /// <summary>Under an account while a long sync runs: how far it is, 0 to 1; -1 while the total isn't known; null for no bar.</summary>
-    public double? Bar { get => bar; set { bar = value; Raise(); Raise(nameof(BarUnknown)); } }
+    public double? Bar { get => bar; set { bar = value; Raise(); Raise(nameof(BarUnknown)); Raise(nameof(Busy)); Raise(nameof(StatusLine)); } }
+    /// <summary>An ordinary check under way ("Checking for new messages…"): a turning icon beside the name, the words in its tooltip, no line of its own.</summary>
+    public bool Busy => status.Length > 0 && !statusError && bar is null;
+    /// <summary>What has a line under the name: a problem, or a long sync with its numbers and bar.</summary>
+    public bool StatusLine => status.Length > 0 && !Busy;
     public bool BarUnknown => bar < 0;
 }
 
