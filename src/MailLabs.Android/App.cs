@@ -393,8 +393,9 @@ public class App : Avalonia.Application
                                       ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<Msg?>((m, _) => m is null ? new Border() : MessageRow(m)), Margin = new Thickness(0, 0, 0, 88) };   // the last row clear of the new-message button
         var empty = new TextBlock { Text = T("No messages here."), Foreground = Grey, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 32) };
         var scroll = new ScrollViewer { Content = new StackPanel { Children = { empty, rows } } };
-        FollowSwipes(scroll);
+
         var pull = new RefreshContainer { Content = scroll };
+        FollowSwipes(pull);   // on the pull, which takes the pointer as a finger lands
         pull.RefreshRequested += async (_, e) =>
         {
             var done = e.GetDeferral();
