@@ -354,8 +354,12 @@ public class App : Avalonia.Application
         }, RoutingStrategies.Tunnel, true);
         list.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
-            if (sliding && row is not null) { e.Handled = true; e.Pointer.Capture(null); row.Let(); }
-            row = null; sliding = false;
+            var let = sliding ? row : null;
+            row = null; sliding = false;   // first: letting the pointer go below raises PointerCaptureLost at once
+            if (let is null) return;
+            e.Handled = true;
+            e.Pointer.Capture(null);
+            let.Let();
         }, RoutingStrategies.Tunnel, true);
         list.PointerCaptureLost += (_, _) => { if (sliding) row?.Let(); row = null; sliding = false; };
     }
