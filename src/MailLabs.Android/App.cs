@@ -315,13 +315,25 @@ public class App : Avalonia.Application
             icon.Opacity = Math.Abs(dx) > box.Bounds.Width / 3 ? 1 : 0.6;
         }, () =>
         {
-            if (Math.Abs(move.X) > box.Bounds.Width / 3)
+            // Let go: the row glides the rest of the way (or back), then folds shut so the rows under it rise
+            // into its place instead of jumping; only then is the message archived or deleted.
+            var ease = new Avalonia.Animation.Easings.CubicEaseOut();
+            move.Transitions = [new Avalonia.Animation.DoubleTransition { Property = TranslateTransform.XProperty, Duration = TimeSpan.FromMilliseconds(180), Easing = ease }];
+            if (Math.Abs(move.X) <= box.Bounds.Width / 3)
             {
-                bool toRight = move.X > 0;
-                move.X = toRight ? box.Bounds.Width : -box.Bounds.Width;   // gone; the list drops it when the store says so
-                (toRight ? right : left)();
+                move.X = 0;
+                DispatcherTimer.RunOnce(() => { under.IsVisible = false; move.Transitions = null; }, TimeSpan.FromMilliseconds(200));
+                return;
             }
-            else { move.X = 0; under.IsVisible = false; }
+            bool toRight = move.X > 0;
+            move.X = toRight ? box.Bounds.Width : -box.Bounds.Width;
+            DispatcherTimer.RunOnce(() =>
+            {
+                box.Height = box.Bounds.Height;
+                box.Transitions = [new Avalonia.Animation.DoubleTransition { Property = Layoutable.HeightProperty, Duration = TimeSpan.FromMilliseconds(200), Easing = ease }];
+                box.Height = 0;
+                DispatcherTimer.RunOnce(toRight ? right : left, TimeSpan.FromMilliseconds(210));
+            }, TimeSpan.FromMilliseconds(170));
         });
         return box;
     }
