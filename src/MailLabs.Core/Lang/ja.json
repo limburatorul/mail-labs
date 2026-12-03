@@ -881,7 +881,6 @@
   "The camera couldn't scan: {0}": "カメラでスキャンできませんでした: {0}",
   "This message can't be loaded now. Check the connection and try again.": "今はこのメッセージを読み込めません。接続を確認して、もう一度お試しください。",
   "Write at least one address in To.": "宛先に少なくとも 1 つのアドレスを入力してください。",
-  "{0} wrote:": "{0} のメッセージ:",
   "Windows XP olive": "Windows XP オリーブ",
   "Windows XP silver": "Windows XP シルバー",
   "Sepia": "セピア",
