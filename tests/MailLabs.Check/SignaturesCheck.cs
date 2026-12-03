@@ -272,6 +272,19 @@ static class SignaturesCheck
         lib.Signatures[0].Html += "<div>changed here</div>";
         check(Sig.ImportOutlook(lib, outlook) == 1 && lib.Signatures[2].Name == "Ana Pop (2)" && Sig.ImportOutlook(lib, Path.Combine(tmp, "nowhere")) == 0, "outlook: one edited here since comes in again beside it, numbered; no Outlook folder is nothing to import");
 
+        // ---- pictures on the web (a signature generator's server) ----
+        var hosted = "<table><tr><td><img width=96 src=\"https://cdn.example/a.png\"></td><td><img src=\"https://cdn.example/a.png\"><img src=\"https://other.example/b.png?x=1&amp;y=2\"><img src=\"https://cdn.example/page.png\"><img src=\"https://gone.example/c.png\"></td></tr></table>";
+        var asked = new List<string>();
+        var fetched = Sig.EmbedWebPictures(hosted, u =>
+        {
+            asked.Add(u.AbsoluteUri);
+            return Task.FromResult<byte[]?>(u.Host == "gone.example" ? null : u.AbsolutePath == "/page.png" ? Encoding.UTF8.GetBytes("<html>not found</html>") : Convert.FromBase64String(Png));
+        }).Result;
+        check(Sig.WebPictureHosts(hosted).SequenceEqual(["cdn.example", "other.example", "gone.example"]) && Sig.WebPictureHosts(fetched).SequenceEqual(["cdn.example", "gone.example"])
+            && Count(fetched, "src=\"data:image/png;base64," + Png + "\"") == 3 && fetched.Contains("width=96") && fetched.Contains("<table>")
+            && fetched.Contains("https://cdn.example/page.png") && fetched.Contains("https://gone.example/c.png") && asked.Count == 4 && asked.Contains("https://other.example/b.png?x=1&y=2"),
+            "web pictures: downloaded once each and kept inside; a page that isn't a picture or one that can't be had stays a link");
+
         // ---- pasted from Outlook (the clipboard's text/html) ----
         var clipDir = Path.Combine(tmp, "clip", "msohtmlclip1", "01");
         Directory.CreateDirectory(clipDir);

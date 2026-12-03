@@ -230,6 +230,50 @@ public static partial class Sig
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or UriFormatException or ArgumentException or NotSupportedException) { return ""; }
     });
 
+    static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxPicture };
+
+    /// <summary>The hosts a signature's pictures on the web come from (signature generators keep them on their own servers); none when all are inside.</summary>
+    public static List<string> WebPictureHosts(string html) =>
+        [.. Img().Matches(html).Select(m => Src().Match(m.Value)).Where(s => s.Success).Select(s => s.Groups[1].Success ? s.Groups[1].Value : s.Groups[2].Success ? s.Groups[2].Value : s.Groups[3].Value)
+            .Select(src => Uri.TryCreate(System.Net.WebUtility.HtmlDecode(src), UriKind.Absolute, out var u) && u.Scheme is "http" or "https" ? u.Host : null).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// A signature's pictures on the web downloaded once and kept inside, as data: URIs, so they show in the editor and
+    /// go with every message instead of being fetched by each reader. Only real pictures (known by their first bytes,
+    /// not by what the server says) up to <see cref="MaxPicture"/>; one that can't be had stays a link.
+    /// <paramref name="fetch"/> is for the checks; null downloads.
+    /// </summary>
+    public static async Task<string> EmbedWebPictures(string html, Func<Uri, Task<byte[]?>>? fetch = null)
+    {
+        fetch ??= Download;
+        var data = new Dictionary<string, string?>();
+        foreach (Match m in Img().Matches(html))
+            if (Src().Match(m.Value) is { Success: true } s && (s.Groups[1].Success ? s.Groups[1].Value : s.Groups[2].Success ? s.Groups[2].Value : s.Groups[3].Value) is var src && !data.ContainsKey(src)
+                && Uri.TryCreate(System.Net.WebUtility.HtmlDecode(src), UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
+                data[src] = await fetch(u) is { Length: > 0 and <= MaxPicture } bytes && PictureType(bytes) is { } type ? $"data:image/{type};base64,{Convert.ToBase64String(bytes)}" : null;
+        return Img().Replace(html, m =>
+        {
+            var s = Src().Match(m.Value);
+            if (!s.Success || !data.TryGetValue(s.Groups[1].Success ? s.Groups[1].Value : s.Groups[2].Success ? s.Groups[2].Value : s.Groups[3].Value, out var d) || d is null) return m.Value;
+            return m.Value[..s.Index] + "src=\"" + d + "\"" + m.Value[(s.Index + s.Length)..];
+        });
+    }
+
+    static async Task<byte[]?> Download(Uri u)
+    {
+        try { return await http.GetByteArrayAsync(u); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return null; }   // offline, gone, or over the limit
+    }
+
+    static string? PictureType(byte[] b) => b switch
+    {
+        [0x89, 0x50, 0x4E, 0x47, ..] => "png",
+        [0xFF, 0xD8, 0xFF, ..] => "jpeg",
+        [0x47, 0x49, 0x46, 0x38, ..] => "gif",
+        [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => "webp",
+        _ => null,
+    };
+
     // ---------- Outlook's signatures (Word's HTML) ----------
 
     [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)] private static partial Regex Comments();

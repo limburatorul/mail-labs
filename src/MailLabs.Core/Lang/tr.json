@@ -898,5 +898,7 @@
   "Flagged": "Bayraklı",
   "That picture couldn't be read.": "Bu resim okunamadı.",
   "Unflag": "Bayrağı kaldır",
-  "Quick reply": "Hızlı yanıt"
+  "Quick reply": "Hızlı yanıt",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Bu imzalardaki bazı resimler web'de ({0}). Burada görünmeleri ve her iletiyle gitmeleri için bir kez indirilip imzada saklansın mı?",
+  "Some pictures could not be downloaded; they stay links to the web.": "Bazı resimler indirilemedi; web bağlantısı olarak kalıyorlar."
 }

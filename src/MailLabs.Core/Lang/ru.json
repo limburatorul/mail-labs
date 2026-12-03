@@ -898,5 +898,7 @@
   "Flagged": "С флажком",
   "That picture couldn't be read.": "Не удалось прочитать это изображение.",
   "Unflag": "Снять флажок",
-  "Quick reply": "Быстрый ответ"
+  "Quick reply": "Быстрый ответ",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Некоторые изображения в этих подписях находятся в Интернете ({0}). Скачать их один раз и сохранить в подписи, чтобы они отображались здесь и отправлялись с каждым сообщением?",
+  "Some pictures could not be downloaded; they stay links to the web.": "Некоторые изображения не удалось скачать; они остаются ссылками в Интернет."
 }

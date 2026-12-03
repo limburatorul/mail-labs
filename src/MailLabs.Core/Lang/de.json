@@ -898,5 +898,7 @@
   "Flagged": "Gekennzeichnet",
   "That picture couldn't be read.": "Dieses Bild konnte nicht gelesen werden.",
   "Unflag": "Kennzeichnung entfernen",
-  "Quick reply": "Schnellantwort"
+  "Quick reply": "Schnellantwort",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Einige Bilder in diesen Signaturen liegen im Web ({0}). Sollen sie einmal heruntergeladen und in der Signatur gespeichert werden, damit sie hier angezeigt werden und mit jeder Nachricht mitgehen?",
+  "Some pictures could not be downloaded; they stay links to the web.": "Einige Bilder konnten nicht heruntergeladen werden; sie bleiben Links ins Web."
 }

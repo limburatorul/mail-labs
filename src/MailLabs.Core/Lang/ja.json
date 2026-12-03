@@ -898,5 +898,7 @@
   "Flagged": "フラグ付き",
   "That picture couldn't be read.": "その画像を読み取れませんでした。",
   "Unflag": "フラグをクリア",
-  "Quick reply": "クイック返信"
+  "Quick reply": "クイック返信",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "これらの署名の一部の画像は Web 上にあります ({0})。一度ダウンロードして署名に保存し、ここに表示してすべてのメッセージに含めますか?",
+  "Some pictures could not be downloaded; they stay links to the web.": "一部の画像をダウンロードできませんでした。Web へのリンクのままです。"
 }

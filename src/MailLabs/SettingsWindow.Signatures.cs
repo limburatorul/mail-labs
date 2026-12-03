@@ -144,7 +144,15 @@ public partial class SettingsWindow
         await KeepSignature();
         int before = s.Signatures.Count, n = Sig.ImportOutlook(s);
         SignatureStatus.Text = n == 0 ? T("Nothing new to import from Outlook.") : N(n, "{0} signature imported from Outlook.", "{0} signatures imported from Outlook.");
-        if (n > 0) Select(s.Signatures[before]);
+        if (n == 0) return;
+        var added = s.Signatures.Skip(before).ToList();
+        var hosts = added.SelectMany(x => Sig.WebPictureHosts(x.Html)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (hosts.Count > 0 && Dialogs.Confirm(this, T("Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?", string.Join(", ", hosts)), T("Download")))
+        {
+            foreach (var x in added) x.Html = await Sig.EmbedWebPictures(x.Html);
+            if (added.Any(x => Sig.WebPictureHosts(x.Html).Count > 0)) SignatureStatus.Text = T("Some pictures could not be downloaded; they stay links to the web.");
+        }
+        Select(s.Signatures[before]);
     }
 
     // ---------- defaults: which address starts with which signature ----------

@@ -898,5 +898,7 @@
   "Flagged": "已标记",
   "That picture couldn't be read.": "无法读取该图片。",
   "Unflag": "取消标记",
-  "Quick reply": "快速回复"
+  "Quick reply": "快速回复",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "这些签名中的部分图片位于网络上 ({0})。是否下载一次并保存在签名中，使其在此处显示并随每封邮件发送?",
+  "Some pictures could not be downloaded; they stay links to the web.": "部分图片无法下载；它们仍为网络链接。"
 }

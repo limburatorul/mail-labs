@@ -898,5 +898,7 @@
   "Flagged": "Avec indicateur",
   "That picture couldn't be read.": "Impossible de lire cette image.",
   "Unflag": "Supprimer l’indicateur",
-  "Quick reply": "Réponse rapide"
+  "Quick reply": "Réponse rapide",
+  "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Certaines images de ces signatures sont sur le Web ({0}). Les télécharger une fois et les garder dans la signature, pour qu'elles s'affichent ici et partent avec chaque message ?",
+  "Some pictures could not be downloaded; they stay links to the web.": "Certaines images n'ont pas pu être téléchargées ; elles restent des liens vers le Web."
 }
