@@ -204,7 +204,8 @@ public static partial class Sig
     /// brought inside as data: URIs. Relative ones are looked for under <paramref name="folder"/> only. Ones on the
     /// web or already inside stay; any other that is missing, too big or not a picture is left out.
     /// </summary>
-    internal static string EmbedLocalPictures(string html, string? folder) => Img().Replace(html, m =>
+    /// <paramref name="filesUnder"/>: a file: picture is taken only from there (a paste: Office's clip_image files are in the temp folder).
+    internal static string EmbedLocalPictures(string html, string? folder, string? filesUnder = null) => Img().Replace(html, m =>
     {
         var s = Src().Match(m.Value);
         if (!s.Success) return "";
@@ -213,7 +214,11 @@ public static partial class Sig
         string? file = null;
         try
         {
-            if (src.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) file = new Uri(src).LocalPath;
+            if (src.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            {
+                file = Path.GetFullPath(new Uri(src).LocalPath);
+                if (filesUnder is not null && !file.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(filesUnder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) file = null;
+            }
             else if (folder is not null && !src.Contains(':'))
             {
                 var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
@@ -243,7 +248,7 @@ public static partial class Sig
     /// taken from <paramref name="folder"/> (the .htm's own), where Word put them in a "name_files" folder whose suffix
     /// depends on Office's language; the HTML says where.
     /// </summary>
-    public static string CleanWord(string html, string? folder)
+    public static string CleanWord(string html, string? folder, string? filesUnder = null)
     {
         html = Comments().Replace(html, "");
         html = Conditionals().Replace(html, "");
@@ -261,8 +266,28 @@ public static partial class Sig
         html = Paragraph().Replace(html, m => m.Value.Contains("margin", StringComparison.OrdinalIgnoreCase) ? m.Value
             : m.Value.Contains("style=\"", StringComparison.OrdinalIgnoreCase) ? m.Value.Replace("style=\"", "style=\"margin:0;", StringComparison.OrdinalIgnoreCase)
             : m.Value[..^1] + " style=\"margin:0\">");
-        html = EmbedLocalPictures(html, folder);
+        html = EmbedLocalPictures(html, folder, filesUnder);
         return LineBreaks().Replace(html, " ").Trim();   // Word wraps its lines at 80 columns, in the middle of sentences
+    }
+
+    [GeneratedRegex(@"<!--\s*StartFragment\s*-->(.*)<!--\s*EndFragment\s*-->", RegexOptions.Singleline | RegexOptions.IgnoreCase)] private static partial Regex Fragment();
+    [GeneratedRegex(@"(\s(?:href|src)\s*=\s*[""']?\s*)(?:javascript|vbscript):", RegexOptions.IgnoreCase)] private static partial Regex ScriptLink();
+
+    /// <summary>
+    /// HTML pasted into an editor (a message's or a signature's), from the clipboard's text/html, as it may stay. The
+    /// copied part only (between the clipboard's fragment markers). From Word or Outlook it is cleaned as
+    /// <see cref="CleanWord"/> does: layout, fonts, colours and tables stay, Word's own things go. Its pictures, which
+    /// Office puts in temp files (file:///…/clip_image001.png), come inside as data: URIs, from the temp folder only;
+    /// cid: and blob: ones, which can't be reached, are left out; ones on the web stay links. No scripts, handlers or
+    /// javascript: links.
+    /// </summary>
+    public static string Pasted(string html, string? tempFolder = null)
+    {
+        tempFolder ??= Path.GetTempPath();
+        if (Fragment().Match(html) is { Success: true } f) html = f.Groups[1].Value;
+        html = html.Contains("mso-", StringComparison.OrdinalIgnoreCase) || html.Contains("class=Mso", StringComparison.OrdinalIgnoreCase) || html.Contains("class=\"Mso", StringComparison.OrdinalIgnoreCase)
+            ? CleanWord(html, null, tempFolder) : EmbedLocalPictures(Html.Safe(html), null, tempFolder);
+        return ScriptLink().Replace(html, "$1#");
     }
 
     /// <summary>A signature file's text: by its byte order mark, else by the charset it names, else Windows-1252 as Word writes it.</summary>

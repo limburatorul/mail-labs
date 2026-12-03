@@ -272,6 +272,30 @@ static class SignaturesCheck
         lib.Signatures[0].Html += "<div>changed here</div>";
         check(Sig.ImportOutlook(lib, outlook) == 1 && lib.Signatures[2].Name == "Ana Pop (2)" && Sig.ImportOutlook(lib, Path.Combine(tmp, "nowhere")) == 0, "outlook: one edited here since comes in again beside it, numbered; no Outlook folder is nothing to import");
 
+        // ---- pasted from Outlook (the clipboard's text/html) ----
+        var clipDir = Path.Combine(tmp, "clip", "msohtmlclip1", "01");
+        Directory.CreateDirectory(clipDir);
+        File.WriteAllBytes(Path.Combine(clipDir, "clip_image001.png"), Convert.FromBase64String(Png));
+        var clipUri = new Uri(Path.Combine(clipDir, "clip_image001.png")).AbsoluteUri;
+        var clipboard = "Version:0.9\r\nStartHTML:00000097\r\n<html xmlns:v=\"urn:schemas-microsoft-com:vml\"><head><style>p.MsoNormal{margin:0cm;font-size:11.0pt}</style></head><body><!--StartFragment-->"
+            + "<table class=MsoNormalTable border=0 cellspacing=0 cellpadding=0 style='border-collapse:collapse;mso-yfti-tbllook:1184'><tr><td width=80 valign=top style='border-right:solid #0F8C8C 1.5pt;mso-border-right-alt:solid'>"
+            + "<p class=MsoNormal><!--[if gte vml 1]><v:shape id=\"Picture_x0020_1\" style='width:48pt'><v:imagedata src=\"" + clipUri + "\" o:title=\"\"/></v:shape><![endif]--><![if !vml]><img width=64 height=64 src=\"" + clipUri + "\" alt=Logo v:shapes=\"Picture_x0020_1\"><![endif]><o:p></o:p></p></td>"
+            + "<td align=center><p class=MsoNormal align=center style='text-align:center'><b><span style='font-size:14.0pt;color:#0F8C8C;mso-ansi-language:RO'>Ana Pop</span></b> <a href=\"https://work.example\" onclick=\"alert(1)\">work</a> <a href=\"javascript:alert(2)\">x</a>"
+            + "<img src=\"file:///C:/Windows/secret.png\"><img src=\"cid:image002.png@01DA\"><script>alert(3)</script><o:p></o:p></p></td></tr></table><!--EndFragment--></body></html>";
+        var pasted = Sig.Pasted(clipboard, Path.Combine(tmp, "clip"));
+        check(pasted.Contains("<table") && pasted.Contains("border-collapse:collapse") && pasted.Contains("border-right:solid #0F8C8C 1.5pt") && pasted.Contains("text-align:center") && pasted.Contains("align=center")
+            && pasted.Contains("font-size:14.0pt;color:#0F8C8C") && pasted.Contains("width=80") && pasted.Contains("<b>"), "paste: a signature copied from Outlook keeps its table, alignment, font sizes and colours");
+        check(Count(pasted, "<img") == 1 && pasted.Contains("src=\"data:image/png;base64," + Png + "\"") && pasted.Contains("width=64"), "paste: Office's picture (a temp file) comes inside, once; VML, cid: and files outside the temp folder don't");
+        string[] unsafeBits = ["<script", "onclick", "javascript:", "alert(3)", "mso-", "<o:p", "<v:", "class=", "<style", "StartFragment", "Version:0.9", "file:"];
+        check(unsafeBits.All(b => !pasted.Contains(b, StringComparison.OrdinalIgnoreCase)), "paste: no scripts, handlers, javascript: links, Word's leftovers or file links: " + string.Join(" ", unsafeBits.Where(b => pasted.Contains(b, StringComparison.OrdinalIgnoreCase))));
+        var web = Sig.Pasted("<div style=\"color:#333\"><img src=\"https://work.example/logo.png\"><img src=\"data:image/png;base64," + Png + "\"><span onmouseover=\"x()\">Ana</span></div>");
+        check(web.Contains("https://work.example/logo.png") && web.Contains("data:image/png;base64," + Png) && web.Contains("color:#333") && !web.Contains("onmouseover"), "paste: from Outlook on the web, pictures inside stay, ones on the web stay links (nothing is fetched)");
+        var sent = new BodyBuilder();
+        Html.SetBody(sent, pasted);
+        var sentMsg = new MimeMessage { Body = sent.ToMessageBody() };
+        check(sentMsg.BodyParts.OfType<MimePart>().SingleOrDefault(p => p.ContentType.IsMimeType("image", "png")) is { ContentId: { } pcid } && sentMsg.HtmlBody!.Contains("cid:" + pcid) && !sentMsg.HtmlBody.Contains("data:image"),
+            "paste: on the way out the pasted picture is an inline part");
+
         // ---- Thunderbird's signatures ----
         var sigFile = Path.Combine(tmp, "sig.html");
         File.WriteAllText(sigFile, "<html><body><b>Sales</b> <img src=\"" + new Uri(pic).AbsoluteUri + "\"><script>alert(1)</script></body></html>");

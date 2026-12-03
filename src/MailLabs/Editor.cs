@@ -82,8 +82,17 @@ static class WebEditor
         w.Settings.IsReputationCheckingRequired = false;   // SmartScreen's look-up of mail.local cost each load about 2 s (see the reader)
         w.Settings.AreDevToolsEnabled = false;
         w.Settings.AreHostObjectsAllowed = false;
-        w.Settings.IsWebMessageEnabled = false;
         w.Settings.IsGeneralAutofillEnabled = false;
+        // Pasted HTML is cleaned here, not by Chromium: its own paste can't reach Office's pictures (temp files) and
+        // keeps Word's leftovers. The page runs no script of its own, so only this one posts a message.
+        await w.AddScriptToExecuteOnDocumentCreatedAsync(
+            "document.addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');if(h){e.preventDefault();chrome.webview.postMessage(h)}},true)");
+        w.WebMessageReceived += async (_, e) =>
+        {
+            string html;
+            try { html = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
+            await w.ExecuteScriptAsync($"document.execCommand('insertHTML',false,{JsonSerializer.Serialize(Sig.Pasted(html))})");
+        };
         w.AddWebResourceRequestedFilter("https://mail.local/*", CoreWebView2WebResourceContext.All);
         w.WebResourceRequested += (_, e) =>
             // Scripts off for the page itself (quoted mail can't run anything); the window's own formatting commands come in through ExecuteScriptAsync.
