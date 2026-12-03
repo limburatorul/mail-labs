@@ -338,42 +338,53 @@ public class App : Avalonia.Application
         return box;
     }
 
+    /// <summary>A finger is sliding a row: the list isn't made again under it (the sync's refresh waits for the next change).</summary>
+    static bool swiping;
+
     static void FollowSwipes(Control list)
     {
         Swipe? row = null;
+        IPointer? finger = null;   // the one finger followed; a second one landing changes nothing
         Point start = default;
         bool sliding = false;
+        void Done() { row = null; finger = null; sliding = false; swiping = false; }
         list.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
+            if (finger is not null && finger != e.Pointer) return;
             row = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Panel>().Select(p => p.Tag).OfType<Swipe>().FirstOrDefault();
+            finger = row is null ? null : e.Pointer;
             start = e.GetPosition(list);
             sliding = false;
         }, RoutingStrategies.Tunnel, true);
         list.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
         {
-            if (row is null) return;
+            if (row is null || e.Pointer != finger) return;
             var at = e.GetPosition(list);
             double dx = at.X - start.X, dy = at.Y - start.Y;
             if (!sliding)
             {
-                if (Math.Abs(dy) > 12 && Math.Abs(dy) > Math.Abs(dx)) { row = null; return; }   // the list scrolling
-                if (Math.Abs(dx) < 16) return;
-                sliding = true;
+                // Decided early, before the list's scrolling (30 pixels) takes the finger: more across than down is a swipe.
+                if (Math.Abs(dx) < 10 && Math.Abs(dy) < 10) return;
+                if (Math.Abs(dy) * 1.2 >= Math.Abs(dx)) { Done(); return; }   // the list scrolling
+                sliding = swiping = true;
+                start = at;   // the row moves from here, without a jump
                 e.Pointer.Capture(list);   // neither the row's tap nor the scrolling now
+                dx = 0;
             }
             row.Drag(dx);
             e.Handled = true;
         }, RoutingStrategies.Tunnel, true);
         list.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
+            if (e.Pointer != finger) return;
             var let = sliding ? row : null;
-            row = null; sliding = false;   // first: letting the pointer go below raises PointerCaptureLost at once
+            Done();   // first: letting the pointer go below raises PointerCaptureLost at once
             if (let is null) return;
             e.Handled = true;
             e.Pointer.Capture(null);
             let.Let();
         }, RoutingStrategies.Tunnel, true);
-        list.PointerCaptureLost += (_, _) => { if (sliding) row?.Let(); row = null; sliding = false; };
+        list.PointerCaptureLost += (_, e) => { if (e.Pointer != finger) return; var let = sliding ? row : null; Done(); let?.Let(); };
     }
 
     // ---- the folder on screen, and the drawer ----
@@ -471,7 +482,7 @@ public class App : Avalonia.Application
             // The sync says something changed every few seconds: the rows are made again only if what they show did.
             var now = new HashCode();
             foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); }
-            if (now.ToHashCode() != shown || rows.ItemsSource is null) { shown = now.ToHashCode(); rows.ItemsSource = msgs; }
+            if (!swiping && (now.ToHashCode() != shown || rows.ItemsSource is null)) { shown = now.ToHashCode(); rows.ItemsSource = msgs; }
 
             if (split.IsPaneOpen) FillDrawer();   // otherwise when it opens
         }
