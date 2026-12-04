@@ -900,6 +900,7 @@
                     <CheckBox x:Name="BimiBox" Content="{local:T 'Company logos for verified mail (BIMI)'}" Margin="0,8,0,2" Click="ListLook_Changed" />
                     <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="26,0,0,0"
                                Text="{local:T 'Only for mail that passed the sender check. Each company\'s logo is looked up in its DNS and downloaded from its server, then kept for a month.'}" />
+                    <CheckBox x:Name="AnimationsBox" Content="{local:T 'Animations: views, folders and messages fade in'}" Margin="0,12,0,0" Click="ListLook_Changed" />
                     <TextBlock Text="{local:T 'Text size'}" Style="{StaticResource SectionTitle}" Margin="0,20,0,4" />
                     <WrapPanel>
                         <StackPanel Margin="0,0,24,0">

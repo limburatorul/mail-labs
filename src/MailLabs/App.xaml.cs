@@ -10,8 +10,48 @@ namespace MailLabs;
 /// </summary>
 public static class Motion
 {
-    public static readonly Duration Fast = new(TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 120 : 0));
-    public static readonly Duration Base = new(TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 200 : 0));
+    /// <summary>Windows' "Animation effects" and the app's own Animations setting (<see cref="Use"/>, at start and when changed).</summary>
+    public static bool On { get; private set; } = SystemParameters.ClientAreaAnimation;
+    public static Duration Fast => new(TimeSpan.FromMilliseconds(On ? 120 : 0));
+    public static Duration Base => new(TimeSpan.FromMilliseconds(On ? 200 : 0));
+    public static void Use(bool animations) => On = animations && SystemParameters.ClientAreaAnimation;
+
+    static readonly System.Windows.Media.Animation.CubicEase Out = new() { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+
+    /// <summary>A tree's subfolders opening or closing: they grow from their row or shrink into it. Closing keeps them shown
+    /// (a local value, above the template's trigger that hides them) until they have shrunk.</summary>
+    public static void Fold(FrameworkElement kids, bool open)
+    {
+        if (!On) return;
+        var scale = kids.LayoutTransform as System.Windows.Media.ScaleTransform ?? new System.Windows.Media.ScaleTransform();
+        kids.LayoutTransform = scale;
+        var grow = new System.Windows.Media.Animation.DoubleAnimation(open ? 0 : 1, open ? 1 : 0, Base) { EasingFunction = Out };
+        if (open) kids.ClearValue(UIElement.VisibilityProperty);
+        else
+        {
+            kids.Visibility = Visibility.Visible;
+            grow.Completed += (_, _) =>
+            {
+                if (kids.TemplatedParent is System.Windows.Controls.TreeViewItem { IsExpanded: true }) return;   // opened again meanwhile
+                kids.ClearValue(UIElement.VisibilityProperty);
+                scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, null);
+            };
+        }
+        scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, grow);
+        kids.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(open ? 0 : 1, open ? 1 : 0, Base) { EasingFunction = Out, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+    }
+
+    /// <summary>Something that just appeared (a view, a folder's list, a settings page) fades in while sliding <paramref name="dy"/> px into place.
+    /// On the render thread: the rows being built meanwhile don't stutter it.</summary>
+    public static void Enter(UIElement e, double dx = 0, double dy = 8)
+    {
+        if (!On) return;
+        var move = new System.Windows.Media.TranslateTransform(dx, dy);
+        e.RenderTransform = move;
+        e.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, Base) { EasingFunction = Out });
+        move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(dx, 0, Base) { EasingFunction = Out });
+        move.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(dy, 0, Base) { EasingFunction = Out });
+    }
 }
 
 /// <summary>
@@ -219,6 +259,7 @@ public partial class App : Application
         }
         Store.Init();
         var settings = Settings.Load();
+        Motion.Use(settings.Animations);   // before any window: XAML reads the lengths once
         Automation.ImportPortableAtStart(settings);   // the passwords a restored backup brought, before anything connects
         Family.Start(settings);                       // the card and the names the other Protagonist Labs apps read
         Strings.Use(settings.Language);   // before any window: they read their words once

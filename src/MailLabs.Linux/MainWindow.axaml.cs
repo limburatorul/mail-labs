@@ -48,6 +48,8 @@ public partial class MainWindow : Window
     {
         s = settings;
         InitializeComponent();
+        // Opened subfolders come in under their folder (closing them is at once: the template hides them by a binding).
+        Folders.AddHandler(TreeViewItem.ExpandedEvent, (_, e) => { if (e.Source is TreeViewItem t && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(t).OfType<Avalonia.Controls.Presenters.ItemsPresenter>().FirstOrDefault() is { } kids) Motion.Enter(kids, dy: -6); });
         ReaderSkeleton.Appeared += ReaderSkeleton_Appeared;
         // Back where it was closed, at the size it had, when that place is still on a screen. (Wayland places windows itself: there only the size comes back.)
         if (Settings.OnScreen(s.Window, Screens.All.Select(sc => ((double)sc.Bounds.X, (double)sc.Bounds.Y, (double)sc.Bounds.Width, (double)sc.Bounds.Height))))
@@ -277,6 +279,7 @@ public partial class MainWindow : Window
                 }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
+        if (!keep) Motion.Enter(Messages, dy: 6);   // another folder, a search: the rows come in; a sync's changes don't move them
         SetList(list, keep ? Messages.SelectedItem as Msg : null, reveal);
         reveal = false;
     }
@@ -608,7 +611,7 @@ public partial class MainWindow : Window
     {
         if (currentMime is null) return;
         pageWanted = ownPage = true;
-        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage), new Uri("https://mail.local/"));
+        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On), new Uri("https://mail.local/"));
     }
 
     bool pageWanted;     // the message's page was asked for and hasn't come yet
@@ -984,6 +987,7 @@ public partial class MainWindow : Window
         ContactsView.IsVisible = on == RailContacts;
         CalendarView.IsVisible = on == RailCalendar;
         TasksView.IsVisible = on == RailTasks;
+        Motion.Enter(on == RailMail ? MailView : on == RailContacts ? ContactsView : on == RailCalendar ? CalendarView : TasksView, dy: on == RailMail ? 0 : 12);
         if (on == RailContacts) RefreshContacts();
         if (on == RailCalendar) RefreshCalendar();
         if (on == RailTasks) RefreshTasks();

@@ -842,6 +842,7 @@
   "Folders and accounts": "フォルダーとアカウント",
   "Message content": "メッセージの内容",
   "Company logos for verified mail (BIMI)": "検証済みメールに企業ロゴを表示 (BIMI)",
+  "Animations: views, folders and messages fade in": "アニメーション: ビュー、フォルダー、メッセージをフェードインで表示",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "差出人の確認に合格したメールのみ。各企業のロゴは DNS で調べてその企業のサーバーからダウンロードし、1 か月間保存します。",
   "This account has no SMTP server set.": "このアカウントには SMTP サーバーが設定されていません。",
   "Import filters": "フィルターのインポート",

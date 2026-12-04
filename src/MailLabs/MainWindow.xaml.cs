@@ -99,6 +99,12 @@ public partial class MainWindow : Window
 
     // ---------- folders ----------
 
+    void Folder_Fold(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource != sender || sender is not TreeViewItem { IsLoaded: true } item || item.Template.FindName("Kids", item) is not FrameworkElement kids) return;
+        Motion.Fold(kids, item.IsExpanded);
+    }
+
     void BuildFolders()
     {
         var rows = Store.Folders();
@@ -301,6 +307,7 @@ public partial class MainWindow : Window
                 }
             if (list.Count == old.Count && list.SequenceEqual(old)) return;
         }
+        if (!keep) Motion.Enter(Messages, dy: 6);   // another folder, a search: the rows come in; a sync's changes don't move them
         SetList(list, keep ? Messages.SelectedItem as Msg : null, reveal);
         reveal = false;
         SelectPending(list);
@@ -542,7 +549,7 @@ public partial class MainWindow : Window
         if (currentMime is null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not found", ""); return; }
         if (uri.AbsolutePath == "/view")
         {
-            var html = Html.ReaderPage(currentMime, remoteAllowed, notices, skeletonPage);
+            var html = Html.ReaderPage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On);
             e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.Csp(remoteAllowed)}\r\nReferrer-Policy: no-referrer");
             return;
@@ -1183,6 +1190,8 @@ public partial class MainWindow : Window
         ContactsView.Visibility = RailContacts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         CalendarView.Visibility = RailCalendar.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         TasksView.Visibility = RailTasks.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var v in new FrameworkElement[] { MailView, ContactsView, CalendarView, TasksView })
+            if (v.Visibility == Visibility.Visible) Motion.Enter(v, dy: v == MailView ? 0 : 12);   // the reader is a window of its own, which can't slide with it
         if (RailTasks.IsChecked == true) RefreshTasks();
         if (RailContacts.IsChecked == true) RefreshContacts();
         if (RailCalendar.IsChecked == true) RefreshCalendar();

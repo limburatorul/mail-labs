@@ -43,6 +43,7 @@ static class Program
         }
         Store.Init();
         App.S = Settings.Load();
+        Motion.Use(App.S.Animations);   // before any window: XAML reads the lengths once
         Automation.ImportPortableAtStart(App.S);   // the passwords a restored backup brought, before anything connects
         Strings.Use(App.S.Language);   // before any window: they read their words once
         Strings.UseCulture();          // a chosen language shows its own dates and times

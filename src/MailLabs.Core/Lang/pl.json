@@ -842,6 +842,7 @@
   "Folders and accounts": "Foldery i konta",
   "Message content": "Treść wiadomości",
   "Company logos for verified mail (BIMI)": "Logo firm przy zweryfikowanej poczcie (BIMI)",
+  "Animations: views, folders and messages fade in": "Animacje: widoki, foldery i wiadomości pojawiają się płynnie",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Tylko dla poczty, która przeszła weryfikację nadawcy. Logo każdej firmy jest wyszukiwane w jej DNS, pobierane z jej serwera i przechowywane przez miesiąc.",
   "This account has no SMTP server set.": "To konto nie ma ustawionego serwera SMTP.",
   "Import filters": "Importuj filtry",

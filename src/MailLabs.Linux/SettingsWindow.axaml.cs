@@ -119,6 +119,7 @@ public partial class SettingsWindow : Window
         DensityBox.SelectedItem = density.First(c => (Density)c.Value == s.ListDensity);
         AvatarsBox.IsChecked = s.ShowAvatars;
         BimiBox.IsChecked = s.BimiLogos;
+        AnimationsBox.IsChecked = s.Animations;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
         {
             var zooms = Settings.Zooms.Select(z => new Choice(z.ToString(System.Globalization.CultureInfo.CurrentCulture) + " %", z)).ToList();
@@ -199,6 +200,9 @@ public partial class SettingsWindow : Window
         PageGeneral.IsVisible = TabGeneral.IsChecked == true;
         PageQuick.IsVisible = TabQuick.IsChecked == true;
         PageLook.IsVisible = TabLook.IsChecked == true;
+        if (sender is RadioButton { IsChecked: true })
+            foreach (var page in new Control[] { PageAccounts, PageDav, PageCrypto, PageFilters, PageSenders, PagePrivacy, PageGeneral, PageQuick, PageLook })
+                if (page.IsVisible) Motion.Enter(page, dx: 12, dy: 0);
     }
 
     // ---------- accounts ----------
@@ -1549,6 +1553,8 @@ public partial class SettingsWindow : Window
         s.ListDensity = d;
         s.ShowAvatars = AvatarsBox.IsChecked == true;
         s.BimiLogos = BimiBox.IsChecked == true;
+        s.Animations = AnimationsBox.IsChecked == true;
+        Motion.Use(s.Animations);
         if (FolderZoomBox.SelectedItem is Choice { Value: int f }) s.FolderZoom = f;
         if (ListZoomBox.SelectedItem is Choice { Value: int l }) s.ListZoom = l;
         if (ReaderZoomBox.SelectedItem is Choice { Value: int r }) s.ReaderZoom = r;

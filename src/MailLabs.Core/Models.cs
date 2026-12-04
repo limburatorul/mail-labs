@@ -93,6 +93,8 @@ public sealed partial class Settings
     public bool ShowAvatars { get; set; }
     /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
     public bool BimiLogos { get; set; }
+    /// <summary>Views, folders, messages and pages come in with a short fade and slide; off: they change at once. The desktop's own "animations off" turns them off too.</summary>
+    public bool Animations { get; set; } = true;
     /// <summary>Text size, in percent, of the folders and accounts, the message list and the message itself.</summary>
     public int FolderZoom { get; set; } = 100;
     public int ListZoom { get; set; } = 100;

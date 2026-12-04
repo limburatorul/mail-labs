@@ -842,6 +842,7 @@
   "Folders and accounts": "Klasörler ve hesaplar",
   "Message content": "İleti içeriği",
   "Company logos for verified mail (BIMI)": "Doğrulanmış postalarda şirket logoları (BIMI)",
+  "Animations: views, folders and messages fade in": "Animasyonlar: görünümler, klasörler ve iletiler yumuşakça belirir",
   "Only for mail that passed the sender check. Each company's logo is looked up in its DNS and downloaded from its server, then kept for a month.": "Yalnızca gönderen denetiminden geçen postalar için. Her şirketin logosu DNS kaydında aranır, kendi sunucusundan indirilir ve bir ay saklanır.",
   "This account has no SMTP server set.": "Bu hesap için SMTP sunucusu ayarlanmamış.",
   "Import filters": "Filtreleri içeri aktar",

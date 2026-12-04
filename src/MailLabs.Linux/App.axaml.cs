@@ -14,8 +14,27 @@ namespace MailLabs;
 /// </summary>
 public static class Motion
 {
-    public static readonly TimeSpan Fast = TimeSpan.FromMilliseconds(Desktop.Animations ? 120 : 0);
-    public static readonly TimeSpan Base = TimeSpan.FromMilliseconds(Desktop.Animations ? 200 : 0);
+    /// <summary>The desktop's animations and the app's own Animations setting (<see cref="Use"/>, at start and when changed).</summary>
+    public static bool On { get; private set; } = Desktop.Animations;
+    public static TimeSpan Fast => TimeSpan.FromMilliseconds(On ? 120 : 0);
+    public static TimeSpan Base => TimeSpan.FromMilliseconds(On ? 200 : 0);
+    public static void Use(bool animations) => On = animations && Desktop.Animations;
+
+    /// <summary>Something that just appeared (a view, a folder's list, a settings page, opened subfolders) fades in while sliding into place.</summary>
+    public static void Enter(Avalonia.Visual e, double dx = 0, double dy = 8)
+    {
+        if (!On) return;
+        static Avalonia.Animation.KeyFrame At(double cue, double opacity, double x, double y) => new()
+        {
+            Cue = new Avalonia.Animation.Cue(cue),
+            Setters =
+            {
+                new Avalonia.Styling.Setter(Avalonia.Visual.OpacityProperty, opacity),
+                new Avalonia.Styling.Setter(Avalonia.Visual.RenderTransformProperty, Avalonia.Media.Transformation.TransformOperations.Parse(FormattableString.Invariant($"translate({x}px,{y}px)"))),
+            },
+        };
+        _ = new Avalonia.Animation.Animation { Duration = Base, Easing = new Avalonia.Animation.Easings.CubicEaseOut(), Children = { At(0, 0, dx, dy), At(1, 1, 0, 0) } }.RunAsync(e);
+    }
 }
 
 /// <summary>

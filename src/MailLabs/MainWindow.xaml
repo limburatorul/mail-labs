@@ -190,6 +190,8 @@
             <EventSetter Event="Drop" Handler="Folder_Drop" />
             <EventSetter Event="DragOver" Handler="Folder_DragOver" />
             <EventSetter Event="MouseLeftButtonUp" Handler="FolderHeader_MouseUp" />
+            <EventSetter Event="Expanded" Handler="Folder_Fold" />
+            <EventSetter Event="Collapsed" Handler="Folder_Fold" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TreeViewItem">
