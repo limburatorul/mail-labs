@@ -221,7 +221,7 @@ public partial class SettingsWindow
     async void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.OriginalSource != Tabs && e.OriginalSource != AccountTabs) return;   // not a list or a picker inside a tab
-        if (((TabControl)e.OriginalSource).SelectedContent is UIElement page) Motion.Enter(page, dx: 12, dy: 0);
+        if (((TabControl)e.OriginalSource).SelectedItem is TabItem { Content: UIElement page }) Motion.Enter(page, dx: 12, dy: 0);   // SelectedContent is still the old page here
         bool now = Tabs.SelectedItem == AccountsTab && AccountTabs.SelectedItem == SignaturesTab;
         if (now == signaturesOpen) return;
         signaturesOpen = now;

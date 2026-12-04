@@ -37,8 +37,21 @@ public static class Motion
                 scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, null);
             };
         }
-        scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, grow);
-        kids.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(open ? 0 : 1, open ? 1 : 0, Base) { EasingFunction = Out, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+        var fade = new System.Windows.Media.Animation.DoubleAnimation(open ? 0 : 1, open ? 1 : 0, Base) { EasingFunction = Out, FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop };
+        Hold(scale, System.Windows.Media.ScaleTransform.ScaleYProperty, open ? 0 : 1);
+        AfterLayout(kids, () => { scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, grow); kids.BeginAnimation(UIElement.OpacityProperty, fade); });
+    }
+
+    /// <summary>Held at the first frame's value meanwhile; started once the layout that came with the change (a view built
+    /// for the first time, a list read again) is done, or its first part would be spent before anything is drawn.</summary>
+    static void Hold(System.Windows.Media.Animation.IAnimatable a, DependencyProperty p, double value) =>
+        a.BeginAnimation(p, new System.Windows.Media.Animation.DoubleAnimation(value, value, TimeSpan.Zero));
+    static void AfterLayout(UIElement e, Action start)
+    {
+        // At the next frame: begun from an idle window, WPF's clock still says the last frame's time and the animation was over at once.
+        EventHandler? frame = null;
+        frame = (_, _) => { System.Windows.Media.CompositionTarget.Rendering -= frame; start(); };
+        System.Windows.Media.CompositionTarget.Rendering += frame;
     }
 
     /// <summary>Something that just appeared (a view, a folder's list, a settings page) fades in while sliding <paramref name="dy"/> px into place.
@@ -48,9 +61,13 @@ public static class Motion
         if (!On) return;
         var move = new System.Windows.Media.TranslateTransform(dx, dy);
         e.RenderTransform = move;
-        e.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, Base) { EasingFunction = Out });
-        move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(dx, 0, Base) { EasingFunction = Out });
-        move.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(dy, 0, Base) { EasingFunction = Out });
+        Hold(e, UIElement.OpacityProperty, 0);
+        AfterLayout(e, () =>
+        {
+            e.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, Base) { EasingFunction = Out });
+            move.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(dx, 0, Base) { EasingFunction = Out });
+            move.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(dy, 0, Base) { EasingFunction = Out });
+        });
     }
 }
 
