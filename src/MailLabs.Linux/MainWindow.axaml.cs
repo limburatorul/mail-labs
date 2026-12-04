@@ -1098,10 +1098,17 @@ public partial class MainWindow : Window
         s.Save();
     }
 
-    void Notify(string account, List<(string From, string Subject)> items)
+    void Notify(string account, List<Msg> items)
     {
-        var text = items.Count == 1 ? $"{items[0].From}\n{items[0].Subject}" : string.Join("\n", items.Take(3).Select(i => $"{i.From}: {i.Subject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
-        Desktop.Notify(items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account, text);
+        var text = items.Count == 1 ? $"{items[0].Sender}\n{items[0].ShownSubject}" : string.Join("\n", items.Take(3).Select(i => $"{i.Sender}: {i.ShownSubject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
+        Desktop.Notify(items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account, text,
+            [("default", T("Open")), ("read", T("Mark as read")), ("delete", T("Delete"))],
+            key => Dispatcher.UIThread.Post(() =>
+            {
+                if (key == "read") Mailer.SetFlag(items, MF.Seen, true);
+                else if (key == "delete") Mailer.Delete(items);
+                else ShowFromTray();
+            }));
     }
 
     public void ShowFromTray()

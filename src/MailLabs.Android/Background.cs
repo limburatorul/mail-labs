@@ -46,17 +46,17 @@ static class Background
             .Build());
     }
 
-    static void Notify(string account, List<(string From, string Subject)> items)
+    static void Notify(string account, List<Msg> items)
     {
         var context = Android.App.Application.Context;
         var manager = (NotificationManager)context.GetSystemService(Context.NotificationService)!;
         manager.CreateNotificationChannel(new NotificationChannel(Channel, T("New mail"), NotificationImportance.Default));
         var open = PendingIntent.GetActivity(context, 0, new Intent(context, typeof(MainActivity)).SetFlags(ActivityFlags.SingleTop), PendingIntentFlags.Immutable);
-        var (from, subject) = items[0];
+        var (from, subject) = (items[0].Sender, items[0].ShownSubject);
         var n = new Notification.Builder(context, Channel)
             .SetSmallIcon(Android.Resource.Drawable.SymActionEmail)
             .SetContentTitle(items.Count == 1 ? from : N(items.Count, "{0} new message", "{0} new messages") + " · " + account)
-            .SetContentText(items.Count == 1 ? subject : string.Join(", ", items.Select(x => x.From).Distinct().Take(4)))
+            .SetContentText(items.Count == 1 ? subject : string.Join(", ", items.Select(x => x.Sender).Distinct().Take(4)))
             .SetContentIntent(open)
             .SetAutoCancel(true)
             .Build();

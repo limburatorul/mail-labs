@@ -1311,12 +1311,22 @@ public partial class MainWindow : Window
         tray.BalloonTipClosed += (_, _) => balloonMessage = null;
     }
 
-    void Notify(string account, List<(string From, string Subject)> items)
+    void Notify(string account, List<Msg> items)
     {
-        if (tray is null) return;
-        var text = items.Count == 1 ? $"{items[0].From}\n{items[0].Subject}" : string.Join("\n", items.Take(3).Select(i => $"{i.From}: {i.Subject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
-        tray.ShowBalloonTip(6000, items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account, text, System.Windows.Forms.ToolTipIcon.None);
+        var title = items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account;
+        // Windows says a full-screen game, a presentation or Focus is on: its own notification, which waits for later.
+        if (SHQueryUserNotificationState(out int state) == 0 && state != 5)
+        {
+            if (tray is null) return;
+            var text = items.Count == 1 ? $"{items[0].Sender}\n{items[0].ShownSubject}" : string.Join("\n", items.Take(3).Select(i => $"{i.Sender}: {i.ShownSubject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
+            tray.ShowBalloonTip(6000, title, text, System.Windows.Forms.ToolTipIcon.None);
+            return;
+        }
+        Dialogs.NewMail(title, items, m => { ShowFromTray(); GoToMessage(m.Id); });
     }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    static extern int SHQueryUserNotificationState(out int state);   // 5: QUNS_ACCEPTS_NOTIFICATIONS
 
     public void ShowFromTray()
     {

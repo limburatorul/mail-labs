@@ -49,6 +49,62 @@ public static class Dialogs
         return result;
     }
 
+    static Window? newMail;
+
+    /// <summary>
+    /// New mail, in the card the dialogs use, at the bottom right above the taskbar: who, what and how it starts. Mark as read
+    /// and Delete act on these messages; a click elsewhere on it opens the first. It goes after 8 seconds unless the pointer
+    /// rests on it, and the next one takes its place. It never takes the focus from what is being typed.
+    /// </summary>
+    public static void NewMail(string title, List<Msg> msgs, Action<Msg> open)
+    {
+        newMail?.Close();
+        var (w, body) = Card(null);
+        newMail = w;
+        w.Closed += (_, _) => { if (newMail == w) newMail = null; };
+        w.Topmost = true; w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -10000;
+        TextBlock Line(string text, string brush, double size = 13.5, bool strong = false, int lines = 1)
+        {
+            var t = new TextBlock { Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = lines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap, MaxHeight = lines * size * 1.45 };
+            t.SetResourceReference(TextBlock.ForegroundProperty, brush);
+            return t;
+        }
+        var head = Line(title, "AccentText", 12, true);
+        head.Margin = new Thickness(0, 0, 0, 8);
+        body.Children.Add(head);
+        foreach (var m in msgs.Take(3))
+        {
+            body.Children.Add(Line(m.Sender, "Text0", strong: true));
+            body.Children.Add(Line(m.ShownSubject, "Text1"));
+            if (msgs.Count == 1 && m.Preview.Length > 0) { var p = Line(m.Preview, "Text2", 12.5, lines: 2); p.Margin = new Thickness(0, 2, 0, 0); body.Children.Add(p); }
+            else body.Children.Add(new Border { Height = 6 });
+        }
+        if (msgs.Count > 3) body.Children.Add(Line(T("…and {0} more", msgs.Count - 3), "Text2", 12));
+        var buttons = CardButtons([T("Mark as read"), T("Delete")], false, i =>
+        {
+            if (i == 0) Mailer.SetFlag(msgs, MF.Seen, true);
+            else Mailer.Delete(msgs);
+            w.Close();
+        });
+        ((Button)buttons.Children[^1]).IsDefault = false;   // shown without the focus: Enter belongs to what is being typed elsewhere
+        body.Children.Add(buttons);
+        w.Cursor = System.Windows.Input.Cursors.Hand;
+        w.MouseLeftButtonUp += (_, _) => { w.Close(); open(msgs[0]); };   // the buttons handle their own clicks first
+        var gone = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        gone.Tick += (_, _) => { gone.Stop(); w.Close(); };
+        w.MouseEnter += (_, _) => gone.Stop();
+        w.MouseLeave += (_, _) => gone.Start();
+        w.Loaded += (_, _) =>
+        {
+            var area = SystemParameters.WorkArea;   // the card's own margin leaves the room for its shadow
+            (w.Left, w.Top) = (area.Right - w.ActualWidth, area.Bottom - w.ActualHeight + 48);
+            Motion.Enter((UIElement)w.Content, dy: 24);
+            gone.Start();
+        };
+        w.Show();
+    }
+
     /// <summary>The card Ask and Passphrase stand on, over its owner (over the screen when there is none). Esc closes it.</summary>
     static (Window Window, StackPanel Body) Card(Window? owner)
     {

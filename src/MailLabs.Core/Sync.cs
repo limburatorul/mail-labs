@@ -32,14 +32,14 @@ public static class Mailer
     /// <summary>What was last said about an account: the sidebar is rebuilt (a new account, new folders) while a sync is under way.</summary>
     public static (string Text, bool Error, double? Bar) Said(string accountId) => said.GetValueOrDefault(accountId, ("", false, null));
     /// <summary>New mail that stayed in an inbox: (account, sender, subject) for the notification.</summary>
-    public static event Action<string, List<(string From, string Subject)>>? NewMail;
+    public static event Action<string, List<Msg>>? NewMail;
 
     internal static void Report(Account a, string text, bool error = false, double? bar = null)
     {
         said[a.Id] = (text, error, bar);
         Status?.Invoke(a.Id, text, error, bar);
     }
-    internal static void Announce(Account a, List<(string, string)> items) { if (items.Count > 0) NewMail?.Invoke(a.Title, items); }
+    internal static void Announce(Account a, List<Msg> items) { if (items.Count > 0) NewMail?.Invoke(a.Title, items); }
 
     public static void Start(Settings s)
     {
@@ -1174,11 +1174,11 @@ public sealed class AccountSync(Account account)
 
         if (arrived.Count > 0)
         {
-            var notify = new List<(string, string)>();
+            var notify = new List<Msg>();
             foreach (var (msg, uid) in arrived)
             {
                 var raw = await Fetch(c, row.Path, msg.Id, uid, ct);
-                if (Mailer.Process(Account, msg, Html.Parse(raw)) && msg.Unread) notify.Add((msg.Sender, msg.ShownSubject));
+                if (Mailer.Process(Account, msg, Html.Parse(raw)) && msg.Unread) notify.Add(msg);
             }
             Mailer.Announce(Account, notify);
         }
@@ -1221,7 +1221,7 @@ public sealed class AccountSync(Account account)
         var seen = Store.PopSeen(Account.Id);
         bool firstTime = seen.Count == 0;   // the mailbox as it was when the account was added isn't "new mail" for the other apps
         var uidls = p.Capabilities.Contains(Pop3Capability.UIDL) ? await p.GetMessageUidsAsync(ct) : null;
-        var notify = new List<(string, string)>();
+        var notify = new List<Msg>();
         for (int i = p.Count - 1; i >= 0; i--)
         {
             var uidl = uidls?[i];
@@ -1232,7 +1232,7 @@ public sealed class AccountSync(Account account)
             if (uidl is not null) Store.AddPopSeen(Account.Id, uidl);
             if (!Account.LeaveOnServer || uidl is null) await p.DeleteMessageAsync(i, ct);   // without UIDL the only way not to download it twice
             Store.Touch(inbox.Id); Store.Touch(0);
-            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime, feed: !firstTime)) notify.Add((msg.Sender, msg.ShownSubject));
+            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime, feed: !firstTime)) notify.Add(msg);
         }
         await p.DisconnectAsync(true, ct);
         Mailer.Announce(Account, notify);

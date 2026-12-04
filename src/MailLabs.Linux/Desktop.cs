@@ -5,14 +5,30 @@ namespace MailLabs;
 /// <summary>The few things done through the Linux desktop rather than the window: notifications, opening files and links.</summary>
 static class Desktop
 {
-    /// <summary>A desktop notification (libnotify's notify-send, present on GNOME, KDE, Cinnamon, Xfce). Quietly nothing without it.</summary>
-    public static void Notify(string title, string body)
+    /// <summary>
+    /// A desktop notification (libnotify's notify-send, present on GNOME, KDE, Cinnamon, Xfce). Quietly nothing without it.
+    /// <paramref name="actions"/>: its buttons ("default" is a click on it); <paramref name="chosen"/> hears the one pressed.
+    /// A notify-send older than 0.7.10 doesn't know buttons: then it shows without them.
+    /// </summary>
+    public static async void Notify(string title, string body, (string Key, string Label)[]? actions = null, Action<string>? chosen = null)
     {
         try
         {
-            var p = new ProcessStartInfo("notify-send") { UseShellExecute = false };
-            foreach (var a in new[] { "--app-name=Mail Labs", "--icon=mail-labs", title, body }) p.ArgumentList.Add(a);
-            Process.Start(p)?.Dispose();
+            var p = new ProcessStartInfo("notify-send") { UseShellExecute = false, RedirectStandardOutput = actions is not null, RedirectStandardError = actions is not null };
+            p.ArgumentList.Add("--app-name=Mail Labs"); p.ArgumentList.Add("--icon=mail-labs");
+            if (actions is not null)
+            {
+                p.ArgumentList.Add("--wait");   // stays to say which button, if any, was pressed
+                foreach (var (key, label) in actions) p.ArgumentList.Add($"--action={key}={label}");
+            }
+            p.ArgumentList.Add(title); p.ArgumentList.Add(body);
+            using var run = Process.Start(p);
+            if (run is null || actions is null) return;
+            var errors = run.StandardError.ReadToEndAsync();
+            var pressed = (await run.StandardOutput.ReadToEndAsync()).Trim();
+            await run.WaitForExitAsync();
+            if (pressed.Length == 0 && (await errors).Contains("--action", StringComparison.Ordinal)) Notify(title, body);
+            else if (pressed.Length > 0) chosen?.Invoke(pressed);
         }
         catch (System.ComponentModel.Win32Exception) { }   // no notify-send on this system
     }
