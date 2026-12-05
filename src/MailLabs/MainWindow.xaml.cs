@@ -1065,7 +1065,14 @@ public partial class MainWindow : Window
         var tvi = Ancestor<TreeViewItem>(e.OriginalSource as DependencyObject);
         menuFolder = tvi?.DataContext as FolderNode;
         bool saved = SearchOf(menuFolder) is not null;   // a saved search: mark read, rename, delete
-        if (menuFolder is null || menuFolder.Id <= 0 && !saved) { e.Handled = true; return; }
+        if (menuFolder is null || menuFolder.Id <= 0 && !saved && !menuFolder.IsAccount) { e.Handled = true; return; }
+        if (menuFolder.IsAccount)   // an account: only a new folder at its top
+        {
+            foreach (var i in Folders.ContextMenu.Items.OfType<UIElement>()) i.Visibility = i == NewFolderMenu ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+        MarkReadMenu.Visibility = Visibility.Visible;
+        NewFolderMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RenameSearchMenu.Visibility = DeleteSearchMenu.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
         bool mine = !saved && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
@@ -1098,6 +1105,13 @@ public partial class MainWindow : Window
         if (menuFolder is not { } gone) return;
         if (!Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
         if (await Mailer.DeleteFolder(gone.Id) is { } error) Dialogs.Tell(this, error);
+    }
+
+    async void NewFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } at || s.Accounts.FirstOrDefault(a => a.Id == at.AccountId) is not { } account) return;
+        if (Dialogs.Input(this, T("New folder…").TrimEnd('…'), T("Folder name")) is not { } name) return;
+        if ((await Mailer.CreateFolder(account, at.IsAccount ? null : at.Path, name)).Error is { } error) Dialogs.Tell(this, error);
     }
 
     async void RunFilters_Click(object sender, RoutedEventArgs e)

@@ -912,11 +912,13 @@ public partial class MainWindow : Window
     {
         menuFolder = Folders.SelectedItem as FolderNode;
         bool search = menuFolder?.Id <= SearchBase;
-        if (menuFolder is null || (menuFolder.Id <= 0 && !search)) { e.Cancel = true; return; }
-        FolderReadMenu.IsVisible = FolderFiltersMenu.IsVisible = FolderImportMenu.IsVisible = EmptySeparator.IsVisible = !search;
+        bool account = menuFolder?.IsAccount == true;   // an account: only a new folder at its top
+        if (menuFolder is null || (menuFolder.Id <= 0 && !search && !account)) { e.Cancel = true; return; }
+        FolderReadMenu.IsVisible = FolderFiltersMenu.IsVisible = FolderImportMenu.IsVisible = EmptySeparator.IsVisible = !search && !account;
+        NewFolderMenu.IsVisible = !search;
         SearchRenameMenu.IsVisible = SearchDeleteMenu.IsVisible = search;
-        EmptyMenu.IsVisible = !search && menuFolder.Role is "trash" or "spam";
-        DeleteFolderMenu.IsVisible = !search && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
+        EmptyMenu.IsVisible = !search && !account && menuFolder.Role is "trash" or "spam";
+        DeleteFolderMenu.IsVisible = !search && !account && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
 
@@ -934,6 +936,13 @@ public partial class MainWindow : Window
         if (menuFolder is not { } gone) return;
         if (!await Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
         if (await Mailer.DeleteFolder(gone.Id) is { } error) await Dialogs.Tell(this, error);
+    }
+
+    async void NewFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } at || s.Accounts.FirstOrDefault(a => a.Id == at.AccountId) is not { } account) return;
+        if (await Dialogs.Input(this, T("New folder…").TrimEnd('…'), T("Folder name")) is not { } name) return;
+        if ((await Mailer.CreateFolder(account, at.IsAccount ? null : at.Path, name)).Error is { } error) await Dialogs.Tell(this, error);
     }
 
     async void RunFilters_Click(object? sender, RoutedEventArgs e)

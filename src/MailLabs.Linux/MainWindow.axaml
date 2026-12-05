@@ -86,6 +86,7 @@
                 <MenuItem x:Name="FolderReadMenu" Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
                 <MenuItem x:Name="FolderFiltersMenu" Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
                 <MenuItem x:Name="FolderImportMenu" Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
+                <MenuItem x:Name="NewFolderMenu" Header="{local:T 'New folder…'}" Click="NewFolder_Click" />
                 <Separator x:Name="EmptySeparator" />
                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
                 <MenuItem x:Name="SearchRenameMenu" Header="{local:T 'Rename…'}" Click="SearchRename_Click" />

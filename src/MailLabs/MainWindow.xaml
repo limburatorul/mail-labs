@@ -406,9 +406,10 @@
                               ItemContainerStyle="{StaticResource FolderItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ContextMenuOpening="Folders_ContextMenuOpening">
                         <TreeView.ContextMenu>
                             <ContextMenu>
-                                <MenuItem Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
+                                <MenuItem x:Name="MarkReadMenu" Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
                                 <MenuItem x:Name="RunFiltersMenu" Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
                                 <MenuItem x:Name="ImportMenu" Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
+                                <MenuItem x:Name="NewFolderMenu" Header="{local:T 'New folder…'}" Click="NewFolder_Click" />
                                 <MenuItem x:Name="RenameSearchMenu" Header="{local:T 'Rename…'}" Click="RenameSearch_Click" />
                                 <Separator x:Name="EmptySeparator" />
                                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
