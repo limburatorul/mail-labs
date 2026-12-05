@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using static MailLabs.Strings;
 
@@ -143,6 +144,33 @@ public partial class SettingsWindow
         Sig.Remove(s, gone);
         Select(s.Signatures.FirstOrDefault());
         ShowDefaults();
+    }
+
+    static readonly FilePickerFileType SignatureFiles = new(T("Signatures")) { Patterns = ["*.json"] };
+
+    /// <summary>Every signature of the library into one file, pictures inside, for another Mail Labs.</summary>
+    async void ExportSignatures_Click(object? sender, RoutedEventArgs e)
+    {
+        await KeepSignature();
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = "Signatures.json", FileTypeChoices = [SignatureFiles] });
+        if (f?.TryGetLocalPath() is not { } path) return;
+        try { Sig.Export(s.Signatures, path); SignatureStatus.Text = N(s.Signatures.Count, "{0} signature exported.", "{0} signatures exported."); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SignatureStatus.Text = ex.Message; }
+    }
+
+    async void ImportSignatures_Click(object? sender, RoutedEventArgs e)
+    {
+        await KeepSignature();
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = T("Import…"), FileTypeFilter = [SignatureFiles, FilePickerFileTypes.All] });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+        int before = s.Signatures.Count;
+        SignatureStatus.Text = Sig.Import(s, path) switch
+        {
+            null => T("This isn't a Mail Labs signatures file, or it can't be read."),
+            0 => T("Nothing new in this file."),
+            var n => N(n.Value, "{0} signature imported.", "{0} signatures imported."),
+        };
+        if (s.Signatures.Count > before) Select(s.Signatures[before]);
     }
 
     // ---------- defaults: which address starts with which signature ----------

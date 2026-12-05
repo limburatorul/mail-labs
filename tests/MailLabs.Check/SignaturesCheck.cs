@@ -139,7 +139,7 @@ static class SignaturesCheck
     {
         var tmp = Path.Combine(Path.GetTempPath(), "maillabs-sig-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
-        try { Checks(check, tmp); }
+        try { Checks(check, tmp); FileChecks(check, tmp); }
         finally { try { Directory.Delete(tmp, true); } catch (IOException) { } }
     }
 
@@ -337,6 +337,39 @@ static class SignaturesCheck
         check(target.Signatures.Select(x => x.Name).SequenceEqual(["Work", "sales@work.example", "support@work.example", "press@work.example"]) && tb.SignatureNew == target.Signatures[0].Id
             && tb.Aliases[2].SignatureReply == target.Signatures[3].Id && tb.Signature == "" && tb.Aliases.All(x => x.Signature == ""),
             "thunderbird: imported signatures go to the library as the defaults, not to the old fields");
+    }
+
+    /// <summary>Export and import between two Mail Labs: a round trip with a picture, a clash of names, files that aren't one.</summary>
+    static void FileChecks(Action<bool, string> check, string tmp)
+    {
+        var from = new Settings();
+        var logo = Sig.Add(from, "Work", $"<table><tr><td><img src=\"data:image/png;base64,{Png}\" width=\"40\"></td><td><b>Ana Pop</b></td></tr></table>");
+        Sig.Add(from, "Short", "Ana");
+        var file = Path.Combine(tmp, "signatures.json");
+        Sig.Export(from.Signatures, file);
+        var to = new Settings();
+        check(Sig.Import(to, file) == 2 && to.Signatures.Select(x => (x.Name, x.Html)).SequenceEqual(from.Signatures.Select(x => (x.Name, x.Html))) && to.Signatures[0].Id != logo.Id,
+            "signatures file: a round trip keeps names, layout and the picture exactly, under new ids");
+
+        to.Signatures[1].Html = "Ana Pop, changed here";
+        check(Sig.Import(to, file) == 1 && to.Signatures.Select(x => x.Name).SequenceEqual(["Work", "Short", "Short (2)"]) && to.Signatures[2].Html == "Ana",
+            "signatures file: the same one again is skipped; the same name with other content is kept beside it, numbered");
+
+        File.WriteAllText(file, JsonSerializer.Serialize(new { format = "mail-labs-signatures", version = 1, signatures = new[] { new { name = "Bad", html =
+            "<script>alert(1)</script><b onclick=\"x()\">Hi</b><a href=\"javascript:x()\">l</a><img src=\"https://tracker.example/p.gif\"><img src=\"file:///C:/secret.png\">"
+            + $"<img src=\"data:image/png;base64,{Png}\"><div style=\"background:url(https://tracker.example/b.png)\">x</div>" } } }));
+        var bad = new Settings();
+        check(Sig.Import(bad, file) == 1 && bad.Signatures[0].Html is var h && !h.Contains("script") && !h.Contains("onclick") && !h.Contains("javascript:") && !h.Contains("tracker.example")
+            && !h.Contains("file:") && h.Contains("data:image/png") && h.Contains("<b>Hi</b>"), "signatures file: scripts, handlers, javascript: links and anything fetched or local are left out; pictures inside stay");
+
+        var none = new Settings();
+        foreach (var junk in new[] { "not json", "{}", "[]", "{\"format\":\"other\",\"signatures\":[]}", "{\"format\":\"mail-labs-signatures\",\"signatures\":[{\"name\":1,\"html\":\"x\"}]}" })
+        {
+            File.WriteAllText(file, junk);
+            check(Sig.Import(none, file) is null && none.Signatures.Count == 0, $"signatures file: {junk} isn't one, and nothing is added");
+        }
+        using (var big = File.Create(file)) big.SetLength(Sig.MaxFile + 1);
+        check(Sig.Import(none, file) is null && Sig.Import(none, Path.Combine(tmp, "missing.json")) is null, "signatures file: one over the limit, or missing, isn't read");
     }
 
     /// <summary>The command line's part, where AutomationCheck has an account that could send (its old-style signature already moved to the library).</summary>

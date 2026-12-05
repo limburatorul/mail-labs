@@ -155,6 +155,31 @@ public partial class SettingsWindow
         Select(s.Signatures[before]);
     }
 
+    /// <summary>Every signature of the library into one file, pictures inside, for another Mail Labs.</summary>
+    async void ExportSignatures_Click(object sender, RoutedEventArgs e)
+    {
+        await KeepSignature();
+        var d = new Microsoft.Win32.SaveFileDialog { Filter = T("Signatures") + "|*.json", FileName = "Signatures.json" };
+        if (d.ShowDialog(this) != true) return;
+        try { Sig.Export(s.Signatures, d.FileName); SignatureStatus.Text = N(s.Signatures.Count, "{0} signature exported.", "{0} signatures exported."); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SignatureStatus.Text = ex.Message; }
+    }
+
+    async void ImportSignatures_Click(object sender, RoutedEventArgs e)
+    {
+        await KeepSignature();
+        var d = new Microsoft.Win32.OpenFileDialog { Filter = T("Signatures") + "|*.json|" + T("All files") + "|*.*" };
+        if (d.ShowDialog(this) != true) return;
+        int before = s.Signatures.Count;
+        SignatureStatus.Text = Sig.Import(s, d.FileName) switch
+        {
+            null => T("This isn't a Mail Labs signatures file, or it can't be read."),
+            0 => T("Nothing new in this file."),
+            var n => N(n.Value, "{0} signature imported.", "{0} signatures imported."),
+        };
+        if (s.Signatures.Count > before) Select(s.Signatures[before]);
+    }
+
     // ---------- defaults: which address starts with which signature ----------
 
     /// <summary>Every address that sends, the one shown kept; then its two pickers.</summary>

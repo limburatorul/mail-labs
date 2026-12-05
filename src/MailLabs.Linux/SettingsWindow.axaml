@@ -571,6 +571,10 @@
         <Grid x:Name="SignaturesPane" ColumnDefinitions="250,20,*" IsVisible="False">
           <DockPanel>
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <Button Classes="pill" Content="{local:T 'Import…'}" Click="ImportSignatures_Click" />
+              <Button Classes="pill" Content="{local:T 'Export…'}" Click="ExportSignatures_Click" />
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
               <Button Classes="pill primary" Content="{local:T 'New signature'}" Click="AddSignature_Click" />
               <Button Classes="icon" Content="{x:Static local:Icons.Copy}" ToolTip.Tip="{local:T 'Duplicate'}" AutomationProperties.Name="{local:T 'Duplicate'}" Click="DuplicateSignature_Click" />
               <Button Classes="icon" Content="{x:Static local:Icons.Delete}" ToolTip.Tip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSignature_Click" />

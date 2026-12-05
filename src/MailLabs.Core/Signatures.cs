@@ -373,6 +373,62 @@ public static partial class Sig
         return added;
     }
 
+    // ---------- a file of signatures, from one Mail Labs to another ----------
+
+    const string FileFormat = "mail-labs-signatures";
+    /// <summary>The largest signatures file read: every picture in it is at most <see cref="MaxPicture"/>, as data: URIs.</summary>
+    public const int MaxFile = 32 * 1024 * 1024;
+
+    [GeneratedRegex(@"url\(\s*['""]?\s*(?!data:)[^)]*\)", RegexOptions.IgnoreCase)] private static partial Regex CssUrl();
+
+    /// <summary>The library's signatures as a file another Mail Labs (Windows or Linux) imports: names and HTML, pictures inside. Which address uses which isn't in it.</summary>
+    public static void Export(IEnumerable<MailSignature> sigs, string file) =>
+        File.WriteAllText(file, JsonSerializer.Serialize(new { format = FileFormat, version = 1, signatures = sigs.Select(x => new { name = x.Name, html = x.Html }) }, new JsonSerializerOptions { WriteIndented = true }));
+
+    /// <summary>
+    /// A signatures file into the library. It comes from outside, so its HTML is made safe as a paste is (no scripts,
+    /// handlers or javascript: links) and keeps only pictures that are inside it, up to <see cref="MaxPicture"/>:
+    /// nothing is fetched from the web or taken from this computer. One already there with the same name and content is
+    /// skipped; the same name with other content is kept beside it, with a number. Returns how many were added, null
+    /// when the file isn't one or can't be read.
+    /// </summary>
+    public static int? Import(Settings s, string file)
+    {
+        try
+        {
+            if (new FileInfo(file).Length > MaxFile) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var f) || f.ValueKind != JsonValueKind.String || f.GetString() != FileFormat
+                || !root.TryGetProperty("signatures", out var list) || list.ValueKind != JsonValueKind.Array) return null;
+            var found = new List<(string Name, string Html)>();
+            foreach (var x in list.EnumerateArray())
+            {
+                if (x.ValueKind != JsonValueKind.Object || !x.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String
+                    || !x.TryGetProperty("html", out var h) || h.ValueKind != JsonValueKind.String) return null;
+                var name = n.GetString()!.Trim();
+                found.Add((name.Length > 200 ? name[..200] : name, Clean(h.GetString()!)));
+            }
+            int added = 0;
+            foreach (var (name, html) in found)
+            {
+                if (s.Signatures.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && x.Html == html)) continue;
+                Add(s, name, html);
+                added++;
+            }
+            return added;
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    /// <summary>A signature from a file: <see cref="Html.Safe"/>, no javascript: links, pictures only from inside, no CSS that fetches.</summary>
+    static string Clean(string html)
+    {
+        html = ScriptLink().Replace(Html.Safe(html), "$1#");
+        html = Img().Replace(html, m => Src().Match(m.Value) is { Success: true } s && DataUri().Match(s.Groups[1].Value) is { Success: true } d && d.Groups[1].Length * 3L / 4 <= MaxPicture ? m.Value : "");
+        return CssUrl().Replace(html, "none");
+    }
+
     /// <summary>Plain text as a signature's HTML: its lines stay lines.</summary>
     public static string FromText(string text) => Html.Encode(text.Trim()).Replace("\r\n", "\n").Replace("\n", "<br>");
 

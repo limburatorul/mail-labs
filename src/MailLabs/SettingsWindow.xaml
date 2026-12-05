@@ -496,6 +496,10 @@
                         <DockPanel>
                             <Button x:Name="ImportOutlookButton" DockPanel.Dock="Bottom" Content="{local:T 'Import from Outlook'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="ImportOutlook_Click" />
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="{local:T 'Import…'}" Style="{StaticResource Pill}" Click="ImportSignatures_Click" />
+                                <Button Content="{local:T 'Export…'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Click="ExportSignatures_Click" />
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="{local:T 'New signature'}" Style="{StaticResource PrimaryPill}" Click="AddSignature_Click" />
                                 <Button Content="&#xE8C8;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Duplicate'}" AutomationProperties.Name="{local:T 'Duplicate'}" Click="DuplicateSignature_Click" />
                                 <Button Content="&#xE74D;" Style="{StaticResource IconButton}" ToolTip="{local:T 'Delete'}" AutomationProperties.Name="{local:T 'Delete'}" Click="RemoveSignature_Click" />
