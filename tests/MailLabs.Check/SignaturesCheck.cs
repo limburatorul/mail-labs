@@ -344,10 +344,21 @@ static class SignaturesCheck
     {
         var from = new Settings();
         var logo = Sig.Add(from, "Work", $"<table><tr><td><img src=\"data:image/png;base64,{Png}\" width=\"40\"></td><td><b>Ana Pop</b></td></tr></table>");
-        Sig.Add(from, "Short", "Ana");
+        var brief = Sig.Add(from, "Short", "Ana");
+        var there = new Account { Id = "X", Kind = "imap", Email = "ana@work.example", SignatureNew = logo.Id, SignatureReply = brief.Id };
+        there.Aliases.Add(new Identity { Email = "sales@work.example", SignatureNew = brief.Id });
+        from.Accounts.Add(there);
         var file = Path.Combine(tmp, "signatures.json");
-        Sig.Export(from.Signatures, file);
-        var to = new Settings();
+        Sig.Export(from, file);
+        var to = Old();   // other ids; its own choices (none for ana@home.example) stay as they are
+        to.Accounts[0].SignatureReply = "kept";
+        to.Accounts[0].Aliases[0].SignatureNew = "";
+        var to0 = to;
+        to = new Settings();
+        check(Sig.Import(to0, file) == 2 && Sig.ByName(to0, "Work") is { } w && Sig.ByName(to0, "Short") is { } sh
+            && to0.Accounts[0].SignatureNew == w.Id && to0.Accounts[0].SignatureReply == "kept" && to0.Accounts[0].Aliases[0].SignatureNew == sh.Id
+            && to0.Accounts[1].SignatureNew == "" && to0.Accounts[0].Aliases[1].SignatureNew == "",
+            "signatures file: an address with the same email starts with the same signatures, unless one is already chosen");
         check(Sig.Import(to, file) == 2 && to.Signatures.Select(x => (x.Name, x.Html)).SequenceEqual(from.Signatures.Select(x => (x.Name, x.Html))) && to.Signatures[0].Id != logo.Id,
             "signatures file: a round trip keeps names, layout and the picture exactly, under new ids");
 

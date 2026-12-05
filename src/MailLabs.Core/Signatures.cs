@@ -381,15 +381,45 @@ public static partial class Sig
 
     [GeneratedRegex(@"url\(\s*['""]?\s*(?!data:)[^)]*\)", RegexOptions.IgnoreCase)] private static partial Regex CssUrl();
 
-    /// <summary>The library's signatures as a file another Mail Labs (Windows or Linux) imports: names and HTML, pictures inside. Which address uses which isn't in it.</summary>
-    public static void Export(IEnumerable<MailSignature> sigs, string file) =>
-        File.WriteAllText(file, JsonSerializer.Serialize(new { format = FileFormat, version = 1, signatures = sigs.Select(x => new { name = x.Name, html = x.Html }) }, new JsonSerializerOptions { WriteIndented = true }));
+    /// <summary>Every address that sends, with the account it belongs to: an account's own address keeps its defaults on the account.</summary>
+    static IEnumerable<Identity> Senders(Settings s) => s.Accounts.Where(a => a.Kind != "local").SelectMany(a => a.Identities);
+
+    /// <summary>
+    /// The library's signatures as a file another Mail Labs (Windows or Linux) imports: names and HTML, pictures
+    /// inside, and the addresses that start with each one (by email address: account ids differ between computers).
+    /// </summary>
+    public static void Export(Settings s, string file)
+    {
+        var ids = Senders(s).ToList();
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            format = FileFormat, version = 1,
+            signatures = s.Signatures.Select(x => new
+            {
+                name = x.Name, html = x.Html,
+                newFor = ids.Where(i => i.SignatureNew == x.Id).Select(i => i.Email).Distinct(StringComparer.OrdinalIgnoreCase),
+                replyFor = ids.Where(i => i.SignatureReply == x.Id).Select(i => i.Email).Distinct(StringComparer.OrdinalIgnoreCase),
+            }),
+        }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>An address here with the same email starts with <paramref name="sig"/>, unless it already has one chosen.</summary>
+    static void Use(Settings s, string email, string sig, bool reply)
+    {
+        foreach (var i in Senders(s).Where(i => i.Email.Equals(email, StringComparison.OrdinalIgnoreCase) && (reply ? i.SignatureReply : i.SignatureNew).Length == 0))
+        {
+            if (reply) i.SignatureReply = sig; else i.SignatureNew = sig;
+            // The account's own address is made anew from the account on every read: the account keeps its defaults.
+            if (i.IsDefault) { if (reply) i.Account.SignatureReply = sig; else i.Account.SignatureNew = sig; }
+        }
+    }
 
     /// <summary>
     /// A signatures file into the library. It comes from outside, so its HTML is made safe as a paste is (no scripts,
     /// handlers or javascript: links) and keeps only pictures that are inside it, up to <see cref="MaxPicture"/>:
     /// nothing is fetched from the web or taken from this computer. One already there with the same name and content is
-    /// skipped; the same name with other content is kept beside it, with a number. Returns how many were added, null
+    /// skipped; the same name with other content is kept beside it, with a number. An address here with the same email
+    /// as one that used it there starts with it too, when it has none chosen yet. Returns how many were added, null
     /// when the file isn't one or can't be read.
     /// </summary>
     public static int? Import(Settings s, string file)
@@ -401,20 +431,28 @@ public static partial class Sig
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("format", out var f) || f.ValueKind != JsonValueKind.String || f.GetString() != FileFormat
                 || !root.TryGetProperty("signatures", out var list) || list.ValueKind != JsonValueKind.Array) return null;
-            var found = new List<(string Name, string Html)>();
+            var found = new List<(string Name, string Html, List<string> New, List<string> Reply)>();
+            static List<string>? Emails(JsonElement x, string key)
+            {
+                if (!x.TryGetProperty(key, out var a)) return [];   // a file from before addresses were in it
+                if (a.ValueKind != JsonValueKind.Array || a.EnumerateArray().Any(e => e.ValueKind != JsonValueKind.String)) return null;
+                return [.. a.EnumerateArray().Select(e => e.GetString()!.Trim()).Where(e => e.Length is > 0 and < 320)];
+            }
             foreach (var x in list.EnumerateArray())
             {
                 if (x.ValueKind != JsonValueKind.Object || !x.TryGetProperty("name", out var n) || n.ValueKind != JsonValueKind.String
                     || !x.TryGetProperty("html", out var h) || h.ValueKind != JsonValueKind.String) return null;
                 var name = n.GetString()!.Trim();
-                found.Add((name.Length > 200 ? name[..200] : name, Clean(h.GetString()!)));
+                if (Emails(x, "newFor") is not { } forNew || Emails(x, "replyFor") is not { } forReply) return null;
+                found.Add((name.Length > 200 ? name[..200] : name, Clean(h.GetString()!), forNew, forReply));
             }
             int added = 0;
-            foreach (var (name, html) in found)
+            foreach (var (name, html, forNew, forReply) in found)
             {
-                if (s.Signatures.Any(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && x.Html == html)) continue;
-                Add(s, name, html);
-                added++;
+                var sig = s.Signatures.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && x.Html == html);
+                if (sig is null) { sig = Add(s, name, html); added++; }
+                foreach (var e in forNew) Use(s, e, sig.Id, reply: false);
+                foreach (var e in forReply) Use(s, e, sig.Id, reply: true);
             }
             return added;
         }

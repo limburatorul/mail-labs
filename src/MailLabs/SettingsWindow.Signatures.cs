@@ -161,7 +161,7 @@ public partial class SettingsWindow
         await KeepSignature();
         var d = new Microsoft.Win32.SaveFileDialog { Filter = T("Signatures") + "|*.json", FileName = "Signatures.json" };
         if (d.ShowDialog(this) != true) return;
-        try { Sig.Export(s.Signatures, d.FileName); SignatureStatus.Text = N(s.Signatures.Count, "{0} signature exported.", "{0} signatures exported."); }
+        try { Sig.Export(s, d.FileName); SignatureStatus.Text = N(s.Signatures.Count, "{0} signature exported.", "{0} signatures exported."); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SignatureStatus.Text = ex.Message; }
     }
 
@@ -178,6 +178,7 @@ public partial class SettingsWindow
             var n => N(n.Value, "{0} signature imported.", "{0} signatures imported."),
         };
         if (s.Signatures.Count > before) Select(s.Signatures[before]);
+        ShowDefaults();   // addresses here that used them there
     }
 
     // ---------- defaults: which address starts with which signature ----------
