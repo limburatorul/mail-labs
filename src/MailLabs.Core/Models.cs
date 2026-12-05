@@ -99,6 +99,8 @@ public sealed partial class Settings
     public int FolderZoom { get; set; } = 100;
     public int ListZoom { get; set; } = 100;
     public int ReaderZoom { get; set; } = 100;
+    /// <summary>The message shown on a dark background, whatever the app's theme (the reader's moon/sun button).</summary>
+    public bool ReaderDark { get; set; }
     /// <summary>The text sizes on offer: 50 to 150 percent in steps of 5.</summary>
     public static readonly int[] Zooms = [.. Enumerable.Range(0, 21).Select(i => 50 + i * 5)];
 

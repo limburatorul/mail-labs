@@ -61,6 +61,8 @@ public static class Icons
     public static readonly string Save = "\uF67F";   // save
     public static readonly string Checkmark = "\uF294";   // checkmark
     public static readonly string Note = "\uF56B";   // note
+    public static readonly string Moon = "\uF87D";   // weather_moon
+    public static readonly string Sun = "\uF8A1";   // weather_sunny
     public static readonly string Mute = "\uF118";   // alert_off
     public static readonly string Screener = "\uF5D6";   // person_question_mark
     public static readonly string People = "\uF5A8";   // people

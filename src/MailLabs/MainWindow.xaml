@@ -761,6 +761,7 @@
                                     <Button x:Name="ReadButton" Content="&#xE715;" Style="{StaticResource ToolButton}" Click="ToggleRead_Click" />
                                     <Button x:Name="RemindButton" Content="&#xEA8F;" Style="{StaticResource ToolButton}" Click="Remind_Click" />
                                     <Button x:Name="StarButton" Content="&#xE734;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Star (S)'}" Click="ToggleStar_Click" />
+                                    <Button x:Name="ReaderDarkButton" Style="{StaticResource ToolButton}" Click="ReaderDark_Click" />
                                     <Button Content="&#xE945;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Quick steps'}" AutomationProperties.Name="{local:T 'Quick steps'}" Click="QuickStepsButton_Click">
                                         <Button.ContextMenu><ContextMenu /></Button.ContextMenu>
                                     </Button>

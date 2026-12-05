@@ -195,6 +195,11 @@ static class ToolsCheck
               && !Safety.CheckRecipients(["bob@acme-corp.com", "x@other.com"], "me@gmail.com", ctx).Any(w => w.Kind == Safety.Kind.External), "safety: internal and external recipients mixed, not for a mail provider");
         var page = MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false, [(Safety.Level.Danger, "<b>careful</b>")]);
         check(page.Contains("&lt;b&gt;careful&lt;/b&gt;") && page.Contains("#D70015") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("role=\"alert\""), "reader: notices shown as banners, encoded; none without");
+        MailLabs.Html.Dark = true;
+        var dark = MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false);
+        MailLabs.Html.Dark = false;
+        check(dark.Contains("html{filter:invert(1)") && dark.Contains("img,video") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("invert("),
+            "reader: dark background turns the page over and pictures back; light leaves the mail as sent");
 
         // ---- attachments index ----
         var withFiles = Mail("files@docs.com", "Contract");

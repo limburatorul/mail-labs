@@ -124,10 +124,18 @@ public static partial class Html
     /// </summary>
     public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false)
     {
-        var top = Base + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
+        var top = Base + (Dark ? DarkStyle : "") + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
         if (m.HtmlBody is { } h) return top + Redirects().Replace(remote ? WithoutTrackers(h) : h, "").Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
+
+    /// <summary>The message on a dark background (Settings.ReaderDark); the window sets it.</summary>
+    public static bool Dark { get; set; }
+
+    // Dark: the whole page turned over (white to black, dark text to light, hues kept), pictures turned back so they look as
+    // sent. It works the same on mail that sets its own colours, which a dark stylesheet of our own could not override.
+    // ponytail: a picture set as a CSS class's background stays turned over; only inline ones are caught.
+    const string DarkStyle = "<style>html{filter:invert(1) hue-rotate(180deg);background:#ececec}img,video,picture,svg,[background],[style*=background-image]{filter:invert(1) hue-rotate(180deg)}</style>";
 
     /// <summary>The reader's text size in percent (Settings.ReaderZoom); the window sets it.</summary>
     public static int Zoom { get; set; } = 100;
@@ -141,7 +149,7 @@ public static partial class Html
     /// </summary>
     public static string LoadingPage(string label)
     {
-        var sb = new StringBuilder("<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"" + LoadingCsp + "\">").Append(Base);
+        var sb = new StringBuilder("<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"" + LoadingCsp + "\">").Append(Base).Append(Dark ? DarkStyle : "");
         sb.Append("<style>.l{height:10px;border-radius:5px;margin:12px 0;background:linear-gradient(100deg,rgba(0,0,0,.09) 40%,rgba(0,0,0,.045) 50%,rgba(0,0,0,.09) 60%) fixed 0 0/200% 100%}")
           .Append(".g{height:14px}@keyframes ml-shine{from{background-position:100% 0}to{background-position:0 0}}@keyframes ml-in{from{opacity:0}}")
           .Append("@media (prefers-reduced-motion:no-preference){.l{animation:ml-shine 1.6s linear infinite}:root{animation:ml-in .12s ease-out}}</style>")

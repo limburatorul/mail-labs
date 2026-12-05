@@ -904,5 +904,7 @@
   "Unflag": "Rimuovi contrassegno",
   "Quick reply": "Risposta rapida",
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Alcune immagini di queste firme sono sul Web ({0}). Scaricarle una volta e tenerle nella firma, così si vedono qui e partono con ogni messaggio?",
-  "Some pictures could not be downloaded; they stay links to the web.": "Alcune immagini non sono state scaricate; restano collegamenti al Web."
+  "Some pictures could not be downloaded; they stay links to the web.": "Alcune immagini non sono state scaricate; restano collegamenti al Web.",
+  "Dark background": "Sfondo scuro",
+  "Light background": "Sfondo chiaro"
 }

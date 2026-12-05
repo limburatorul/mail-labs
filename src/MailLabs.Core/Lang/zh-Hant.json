@@ -904,5 +904,7 @@
   "Unflag": "清除標幟",
   "Quick reply": "快速回覆",
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "這些簽章中的部分圖片位於網路上 ({0})。是否下載一次並儲存在簽章中，使其在此處顯示並隨每封郵件傳送?",
-  "Some pictures could not be downloaded; they stay links to the web.": "部分圖片無法下載；它們仍為網路連結。"
+  "Some pictures could not be downloaded; they stay links to the web.": "部分圖片無法下載；它們仍為網路連結。",
+  "Dark background": "深色背景",
+  "Light background": "淺色背景"
 }

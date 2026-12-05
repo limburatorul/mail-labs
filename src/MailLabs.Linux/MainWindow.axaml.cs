@@ -1054,15 +1054,33 @@ public partial class MainWindow : Window
         Messages.Classes.Set("avatars", s.ShowAvatars);
         Resources["FolderScale"] = new Avalonia.Media.ScaleTransform(s.FolderZoom / 100.0, s.FolderZoom / 100.0);
         Resources["ListScale"] = new Avalonia.Media.ScaleTransform(s.ListZoom / 100.0, s.ListZoom / 100.0);
-        if (Html.Zoom != s.ReaderZoom)
+        ShowReaderDark();
+        if (Html.Zoom != s.ReaderZoom || Html.Dark != s.ReaderDark)
         {
             Html.Zoom = s.ReaderZoom;
+            Html.Dark = s.ReaderDark;
             if (Reader.IsVisible) ShowPage();
         }
         if (bimiShown != s.BimiLogos) { bimiShown = s.BimiLogos; if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
     }
 
     bool bimiShown;
+
+    void ReaderDark_Click(object? sender, RoutedEventArgs e)
+    {
+        s.ReaderDark = !s.ReaderDark;
+        s.Save();
+        ApplyListLook();
+    }
+
+    /// <summary>The button says what a press does: a moon for a dark background, a sun for a light one.</summary>
+    void ShowReaderDark()
+    {
+        var tip = s.ReaderDark ? T("Light background") : T("Dark background");
+        ReaderDarkButton.Content = s.ReaderDark ? Icons.Sun : Icons.Moon;
+        ToolTip.SetTip(ReaderDarkButton, tip);
+        Avalonia.Automation.AutomationProperties.SetName(ReaderDarkButton, tip);
+    }
 
     // A company's logo came (Bimi): the rows from that domain, and the reader's sender, show it.
     void LogoArrived(string domain)

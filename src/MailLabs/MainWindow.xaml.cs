@@ -1273,15 +1273,33 @@ public partial class MainWindow : Window
         static ScaleTransform Scale(int percent) { var t = new ScaleTransform(percent / 100.0, percent / 100.0); t.Freeze(); return t; }
         Resources["FolderScale"] = Scale(s.FolderZoom);
         r["ListScale"] = Scale(s.ListZoom);
-        if (Html.Zoom != s.ReaderZoom)
+        ShowReaderDark();
+        if (Html.Zoom != s.ReaderZoom || Html.Dark != s.ReaderDark)
         {
             Html.Zoom = s.ReaderZoom;
+            Html.Dark = s.ReaderDark;
             if (IsLoaded && current is not null && currentMime is not null) Render(current, currentMime);
         }
         if (bimiShown != s.BimiLogos) { bimiShown = s.BimiLogos; if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
     }
 
     bool bimiShown;
+
+    void ReaderDark_Click(object sender, RoutedEventArgs e)
+    {
+        s.ReaderDark = !s.ReaderDark;
+        s.Save();
+        ApplyListLook();
+    }
+
+    /// <summary>The button says what a press does: a moon for a dark background, a sun for a light one.</summary>
+    void ShowReaderDark()
+    {
+        var tip = s.ReaderDark ? T("Light background") : T("Dark background");
+        ReaderDarkButton.Content = s.ReaderDark ? "" : "";
+        ReaderDarkButton.ToolTip = tip;
+        System.Windows.Automation.AutomationProperties.SetName(ReaderDarkButton, tip);
+    }
 
     // A narrow window takes the room from the list, then the sidebar, so the reader keeps its 360 px instead of running past
     // the window's edge. The widths the user chose (Settings) come back when the window grows again.
