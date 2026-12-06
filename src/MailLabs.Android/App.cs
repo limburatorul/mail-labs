@@ -571,6 +571,9 @@ public class App : Avalonia.Application
                     () => OpenMessage(m), new Thickness(12, 0));
         b.MinHeight = 0;
         b[!TemplatedControl.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("SystemRegionBrush");   // the slide shows colour only beside it
+        // No grey flash under the finger while scrolling or sliding: the row keeps its colour when touched.
+        foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" })
+            b.Resources[key] = b.FindResource("SystemRegionBrush") ?? Avalonia.Application.Current?.FindResource("SystemRegionBrush");
         AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date));
         return Swipeable(b, () => Mailer.Archive([m]), () => Mailer.Delete([m]));
     }
