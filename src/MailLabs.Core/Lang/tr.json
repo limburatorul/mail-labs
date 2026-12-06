@@ -924,5 +924,7 @@
   "Couldn't reach DeepL. Check the connection and try again.": "DeepL'e ulaşılamadı. Bağlantıyı denetleyip yeniden deneyin.",
   "Let AI clients (MCP) read and search my mail and ask to send messages": "Yapay zekâ istemcilerinin (MCP) postamı okumasına, aramasına ve ileti göndermeyi istemesine izin ver",
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Ardından yapay zekâ istemcinizin MCP ayarlarına mail-labs --mcp komutunu ekleyin. Mail Labs bir şey gönderilmeden önce size sorar.",
-  "An AI client wants to send this message": "Bir yapay zekâ istemcisi bu iletiyi göndermek istiyor"
+  "An AI client wants to send this message": "Bir yapay zekâ istemcisi bu iletiyi göndermek istiyor",
+  "Send the messages AI clients write without asking me each time": "Yapay zekâ istemcilerinin yazdığı iletileri her seferinde bana sormadan gönder",
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Yapay zekâ istemcileri, önce size göstermeden sizin adınıza posta gönderecek. Buna yalnızca güvendiğiniz yapay zekâ istemcileri için izin verin. İzin verilsin mi?"
 }

@@ -73,6 +73,7 @@ public partial class SettingsWindow : Window
         BuildThemePicker();
         InboxCategories.IsChecked = s.InboxCategories;
         McpEnabled.IsChecked = s.McpEnabled;
+        McpSendUnasked.IsChecked = s.McpSendUnasked;
         LanguageBox.ItemsSource = Strings.Available.Select(l => new Choice(l.Name, l.Code)).Prepend(new Choice(T("Same as Windows"), "auto")).ToList();
         LanguageBox.SelectedValue = Strings.Setting;
         UndoSeconds.ItemsSource = new[] { new Choice(T("Off"), 0), new Choice(N(5, "{0} second", "{0} seconds"), 5), new Choice(N(10, "{0} second", "{0} seconds"), 10), new Choice(N(20, "{0} second", "{0} seconds"), 20), new Choice(N(30, "{0} second", "{0} seconds"), 30) };
@@ -141,6 +142,12 @@ public partial class SettingsWindow : Window
         var shown = aliases.Select(x => x.Email.Trim()).Where(x => x.Contains('@')).ToList();
         IdentityServerNote.Text = shown.Count == 0 ? "" : T("Your mail server must allow sending from {0}.", string.Join(", ", shown));
         IdentityServerNote.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Sending without the approval dialog: the user says yes to it once, here, as it is ticked.</summary>
+    void McpSendUnasked_Click(object sender, RoutedEventArgs e)
+    {
+        if (McpSendUnasked.IsChecked == true && !Dialogs.Confirm(this, T("AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?"), T("Allow"), danger: true)) McpSendUnasked.IsChecked = false;
     }
 
     void AddIdentity_Click(object sender, RoutedEventArgs e)
@@ -735,6 +742,7 @@ public partial class SettingsWindow : Window
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
         s.McpEnabled = McpEnabled.IsChecked == true;
+        s.McpSendUnasked = McpSendUnasked.IsChecked == true;
         s.ScreenerOn = ScreenerOn.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment or Field.Unread or Field.Flagged));

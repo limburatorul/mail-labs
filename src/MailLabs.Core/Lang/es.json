@@ -924,5 +924,7 @@
   "Couldn't reach DeepL. Check the connection and try again.": "No se pudo conectar con DeepL. Comprueba la conexión e inténtalo de nuevo.",
   "Let AI clients (MCP) read and search my mail and ask to send messages": "Permitir que los clientes de IA (MCP) lean y busquen en mi correo y pidan enviar mensajes",
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Después agregue mail-labs --mcp como comando en la configuración MCP de su cliente de IA. Mail Labs le preguntará antes de enviar nada.",
-  "An AI client wants to send this message": "Un cliente de IA quiere enviar este mensaje"
+  "An AI client wants to send this message": "Un cliente de IA quiere enviar este mensaje",
+  "Send the messages AI clients write without asking me each time": "Enviar los mensajes que escriben los clientes de IA sin preguntarme cada vez",
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Los clientes de IA enviarán correo en su nombre sin mostrárselo antes. Permítalo solo para clientes de IA de confianza. ¿Permitirlo?"
 }

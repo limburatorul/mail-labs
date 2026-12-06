@@ -229,6 +229,11 @@ static class AutomationCheck
             && Ai("apply", "--filter", "x", "--id", "1") is { Code: 2 }, "mcp: lists and reads, but never empties, exports or runs rules");
         check(declined.Code == 2 && declined.Err.Contains("didn't approve") && approvals == 1 && shown.Contains("To: x@y.example") && shown.Contains("Subject: From the AI") && shown.Contains("hello there")
             && Store.Outbox().Count == 0, "mcp: send shows the whole message to the user first; declined, nothing is sent or queued");
+        s.McpSendUnasked = true;
+        var unasked = Ai("send", "--to", "x@y.example", "--subject", "x", "--body", "x", "--timeout", "20");
+        check(approvals == 1 && unasked.Code == 2 && unasked.Err.StartsWith("Not sent: ") && !unasked.Err.Contains("approve"),
+            "mcp: with sending allowed once in Settings, it goes to the server without the dialog");
+        s.McpSendUnasked = false;
         Automation.ConfirmSend = null;
         check(Ai("send", "--to", "x@y.example", "--subject", "x", "--body", "x") is { Code: 2 } && approvals == 1, "mcp: with nobody to ask, nothing is sent");
         check(Mcp.Command("send_message", new() { ["to"] = "a@x.example", ["subject"] = "s", ["body"] = "b" }) is ["send", "--timeout", "600", "--to", "a@x.example", "--subject", "s", "--body", "b"]

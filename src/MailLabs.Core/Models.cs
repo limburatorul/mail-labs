@@ -64,6 +64,8 @@ public sealed partial class Settings
     public bool InboxCategories { get; set; }
     /// <summary>AI clients (Claude and others) may read and search mail and ask to send through <c>mail-labs --mcp</c>. Off unless chosen.</summary>
     public bool McpEnabled { get; set; }
+    /// <summary>What an AI client sends goes without the approval dialog: the user agreed to that once, when ticking it.</summary>
+    public bool McpSendUnasked { get; set; }
     public List<QuickText> Templates { get; set; } = [new() { Name = "Thanks", Text = "Thank you, I'll get back to you soon." }];
     /// <summary>One of Theme.All's keys; "system" follows Windows' light or dark.</summary>
     public string Theme { get; set; } = "system";

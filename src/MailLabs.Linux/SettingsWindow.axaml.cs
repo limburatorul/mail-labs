@@ -106,6 +106,7 @@ public partial class SettingsWindow : Window
         if (!Desktop.HasTray) { CloseToTray.IsEnabled = false; ToolTip.SetTip(CloseToTray, T("GNOME shows no notification-area icons without an extension.")); }
         InboxCategories.IsChecked = s.InboxCategories;
         McpEnabled.IsChecked = s.McpEnabled;
+        McpSendUnasked.IsChecked = s.McpSendUnasked;
         var languages = Strings.Available.Select(l => new Choice(l.Name, l.Code)).Prepend(new Choice(T("Same as the system"), "auto")).ToList();
         LanguageBox.ItemsSource = languages;
         LanguageBox.SelectedItem = languages.FirstOrDefault(c => (string)c.Value == Strings.Setting) ?? languages[0];
@@ -231,6 +232,12 @@ public partial class SettingsWindow : Window
     }
 
     // ---------- identities: the other addresses an account sends from ----------
+
+    /// <summary>Sending without the approval dialog: the user says yes to it once, here, as it is ticked.</summary>
+    async void McpSendUnasked_Click(object? sender, RoutedEventArgs e)
+    {
+        if (McpSendUnasked.IsChecked == true && !await Dialogs.Confirm(this, T("AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?"), T("Allow"), danger: true)) McpSendUnasked.IsChecked = false;
+    }
 
     void AddAlias_Click(object? sender, RoutedEventArgs e)
     {
@@ -1597,6 +1604,7 @@ public partial class SettingsWindow : Window
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
         s.McpEnabled = McpEnabled.IsChecked == true;
+        s.McpSendUnasked = McpSendUnasked.IsChecked == true;
         if (UndoSeconds.SelectedItem is Choice { Value: int u }) s.UndoSeconds = u;
         if (MarkReadBox.SelectedItem is Choice { Value: MarkReadWhen mr }) s.MarkRead = mr;
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;

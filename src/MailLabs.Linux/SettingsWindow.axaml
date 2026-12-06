@@ -478,6 +478,7 @@
             <CheckBox x:Name="CloseToTray" Content="{local:T 'Keep running in the notification area after the window closes'}" Margin="0,0,0,14" />
             <CheckBox x:Name="InboxCategories" Content="{local:T 'Sort the inbox into People, Newsletters and Notifications'}" Margin="0,0,0,14" />
             <CheckBox x:Name="McpEnabled" Content="{local:T 'Let AI clients (MCP) read and search my mail and ask to send messages'}" Margin="0,0,0,4" />
+            <CheckBox x:Name="McpSendUnasked" Content="{local:T 'Send the messages AI clients write without asking me each time'}" Click="McpSendUnasked_Click" Margin="24,0,0,4" />
             <TextBlock Classes="hint" Text="{local:T 'Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.'}" TextWrapping="Wrap" Margin="24,0,0,14" />
             <TextBlock Text="{local:T 'Undo send'}" Classes="label" />
             <ComboBox x:Name="UndoSeconds" Width="160" HorizontalAlignment="Left" />

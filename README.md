@@ -134,7 +134,7 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 
 `mail-labs --mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on standard input and output, for Claude Desktop, Claude Code and other AI clients: add it to the client's MCP servers as the command `mail-labs` with the argument `--mcp` (on Windows the full path of `mail-labs.exe`). It gives the running Mail Labs the commands above, over the same pipe of this user only; nothing listens on the network.
 
-It is off until **Settings → General → Let AI clients (MCP) read and search my mail** is ticked. The tools are `list_messages`, `read_message`, `check_mail`, `mark_messages` and `send_message`; nothing deletes, exports, writes files or runs rules. A message the AI wants to send is shown whole in Mail Labs, and goes only when you press Send there.
+It is off until **Settings → General → Let AI clients (MCP) read and search my mail** is ticked. The tools are `list_messages`, `read_message`, `check_mail`, `mark_messages` and `send_message`; nothing deletes, exports, writes files or runs rules. A message the AI wants to send is shown whole in Mail Labs, and goes only when you press Send there. Or tick **Send the messages AI clients write without asking me each time**: after one confirmation, they go without the dialog.
 
 ## Works with Stash and Cron Labs
 

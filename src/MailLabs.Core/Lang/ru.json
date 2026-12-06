@@ -924,5 +924,7 @@
   "Couldn't reach DeepL. Check the connection and try again.": "Не удалось связаться с DeepL. Проверьте подключение и повторите попытку.",
   "Let AI clients (MCP) read and search my mail and ask to send messages": "Разрешить ИИ-клиентам (MCP) читать мою почту, искать в ней и запрашивать отправку сообщений",
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Затем добавьте mail-labs --mcp как команду в настройках MCP вашего ИИ-клиента. Mail Labs спросит вас, прежде чем что-либо отправить.",
-  "An AI client wants to send this message": "ИИ-клиент хочет отправить это сообщение"
+  "An AI client wants to send this message": "ИИ-клиент хочет отправить это сообщение",
+  "Send the messages AI clients write without asking me each time": "Отправлять сообщения, написанные ИИ-клиентами, не спрашивая меня каждый раз",
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "ИИ-клиенты будут отправлять почту от вашего имени, не показывая её вам заранее. Разрешайте это только доверенным ИИ-клиентам. Разрешить?"
 }

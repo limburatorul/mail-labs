@@ -924,5 +924,7 @@
   "Couldn't reach DeepL. Check the connection and try again.": "无法连接到 DeepL。请检查连接后重试。",
   "Let AI clients (MCP) read and search my mail and ask to send messages": "允许 AI 客户端 (MCP) 读取和搜索我的邮件，并请求发送邮件",
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "然后在 AI 客户端的 MCP 设置中将 mail-labs --mcp 添加为命令。发送任何内容之前，Mail Labs 都会询问你。",
-  "An AI client wants to send this message": "AI 客户端想要发送此邮件"
+  "An AI client wants to send this message": "AI 客户端想要发送此邮件",
+  "Send the messages AI clients write without asking me each time": "发送 AI 客户端撰写的邮件，无需每次询问我",
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "AI 客户端将以你的名义发送邮件，而不会先给你看。只对你信任的 AI 客户端允许此操作。是否允许?"
 }

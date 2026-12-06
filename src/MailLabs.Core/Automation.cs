@@ -868,7 +868,8 @@ public static partial class Automation
         var (acc, m) = Compose(a);
         var people = string.Join(", ", m.To.Mailboxes.Concat(m.Cc.Mailboxes).Concat(m.Bcc.Mailboxes).Select(x => x.Address));
         // From an AI client the user sees the message and says yes in the app; nobody there (no window to ask in) is a no.
-        if (mcp && !(ConfirmSend is { } ask && await ask(Preview(m)).WaitAsync(ct)))
+        // Unless the user agreed once (Settings) that it may send without asking.
+        if (mcp && !Mailer.S.McpSendUnasked && !(ConfirmSend is { } ask && await ask(Preview(m)).WaitAsync(ct)))
             return new(2, "", "Not sent: the user didn't approve it in Mail Labs.");
         Pgp.Unattended.Value = true;   // a passphrase nobody typed yet: not sent, rather than a dialog nobody sees
         return await Outbox.SendNow(acc, m, ct) is { } why ? new(2, "", "Not sent: " + why) : new(0, "Sent to " + people);
