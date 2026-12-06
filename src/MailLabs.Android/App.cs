@@ -363,12 +363,12 @@ public class App : Avalonia.Application
             double dx = at.X - start.X, dy = at.Y - start.Y;
             if (!sliding)
             {
-                // More across than down is a swipe.
-                // The list's scrolling and pull-to-refresh take the finger for themselves on the first few pixels down:
-                // while the finger goes more across than down they are kept out of it.
-                if (Math.Abs(dx) >= Math.Abs(dy)) e.PreventGestureRecognition();
-                if (Math.Abs(dx) < 8 && Math.Abs(dy) < 8) return;
-                if (Math.Abs(dy) * 1.2 >= Math.Abs(dx)) { Done(); return; }   // the list scrolling
+                // A swipe only when the finger clearly goes sideways (twice as much across as down): the first pixels
+                // of a scroll wobble, and taking those from the list left it unable to scroll. Once it is a swipe,
+                // the list's scrolling and pull-to-refresh are kept out of it.
+                if (Math.Abs(dy) >= 6 && Math.Abs(dy) >= Math.Abs(dx)) { Done(); return; }   // the list scrolling
+                if (Math.Abs(dx) < 6 || Math.Abs(dx) < Math.Abs(dy) * 2) return;   // not yet clear
+                e.PreventGestureRecognition();
                 sliding = swiping = true;
                 start = at;   // the row moves from here, without a jump
                 e.Pointer.Capture(list);   // neither the row's tap nor the scrolling now
