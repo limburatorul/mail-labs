@@ -132,10 +132,15 @@ public static partial class Html
     /// <summary>The message on a dark background (Settings.ReaderDark); the window sets it.</summary>
     public static bool Dark { get; set; }
 
-    // Dark: the whole page turned over (white to black, dark text to light, hues kept), pictures turned back so they look as
-    // sent. It works the same on mail that sets its own colours, which a dark stylesheet of our own could not override.
+    // Dark: the whole page turned over (white to black, dark text to light), pictures turned back so they look exactly as
+    // sent: invert twice is the picture itself. It works the same on mail that sets its own colours, which a dark stylesheet
+    // of our own could not override. Coloured text changes hue (red to cyan); keeping hues with hue-rotate cost the
+    // pictures their colours (230,30,30 came back 181,66,66), and pictures were chosen.
+    // A picture inside one already turned back (an img in a block with a background picture, an image in an svg) is left
+    // alone: turned back twice it would be negative again.
     // ponytail: a picture set as a CSS class's background stays turned over; only inline ones are caught.
-    const string DarkStyle = "<style>html{filter:invert(1) hue-rotate(180deg);background:#ececec}img,video,picture,svg,[background],[style*=background-image]{filter:invert(1) hue-rotate(180deg)}</style>";
+    const string Pictures = "img,video,svg,canvas,[background],[style*=background-image],[style*=\"url(\"]";
+    const string DarkStyle = "<style>html{filter:invert(1);background:#ececec}" + Pictures + "{filter:invert(1)}:is(" + Pictures + ") :is(" + Pictures + "){filter:none}</style>";
 
     /// <summary>The reader's text size in percent (Settings.ReaderZoom); the window sets it.</summary>
     public static int Zoom { get; set; } = 100;

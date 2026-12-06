@@ -198,8 +198,8 @@ static class ToolsCheck
         MailLabs.Html.Dark = true;
         var dark = MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false);
         MailLabs.Html.Dark = false;
-        check(dark.Contains("html{filter:invert(1)") && dark.Contains("img,video") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("invert("),
-            "reader: dark background turns the page over and pictures back; light leaves the mail as sent");
+        check(dark.Contains("html{filter:invert(1);") && dark.Contains("img,video") && dark.Contains(") :is(") && !dark.Contains("hue-rotate") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("invert("),
+            "reader: dark background turns the page over and pictures back exactly, once even when nested; light leaves the mail as sent");
 
         // ---- attachments index ----
         var withFiles = Mail("files@docs.com", "Contract");
