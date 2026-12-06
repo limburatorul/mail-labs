@@ -5,7 +5,7 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />   <!-- an update from the GitHub release, with the person's yes -->   <!-- the background check survives a restart -->
   <!-- No backup: the mail cache would leave the phone, and the passwords in it are sealed with a key that never does. -->
-  <application android:label="Mail Labs" android:allowBackup="false" android:supportsRtl="true">
+  <application android:label="Mail Labs" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true">
     <!-- The code scanner (Google Play services) fetched when the app is installed, not at the first scan. -->
     <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
     <!-- The downloaded update handed to the system's installer, and nothing else of the app's files. -->

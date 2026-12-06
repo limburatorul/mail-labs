@@ -9,7 +9,7 @@ namespace MailLabs;
 [Application]
 public class AndroidApp(IntPtr handle, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(handle, transfer);
 
-[Activity(Label = "Mail Labs", Theme = "@style/MailLabs", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
+[Activity(Label = "Mail Labs", Icon = "@mipmap/ic_launcher", Theme = "@style/MailLabs", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.UiMode)]
 public class MainActivity : AvaloniaMainActivity
 {
