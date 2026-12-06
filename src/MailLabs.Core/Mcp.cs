@@ -24,9 +24,15 @@ public static class Mcp
         }
         """)!;
 
-    static JsonObject Tool(string name, string description, JsonObject properties, params string[] required) => new()
+    /// <summary>
+    /// A tool, with the hints a client decides from whether to ask the user each time: without them every tool counts
+    /// as one that may change or delete anything. <paramref name="readOnly"/>: changes nothing; otherwise it changes
+    /// mail but never deletes it.
+    /// </summary>
+    static JsonObject Tool(string name, string description, bool readOnly, JsonObject properties, params string[] required) => new()
     {
         ["name"] = name, ["description"] = description,
+        ["annotations"] = new JsonObject { ["readOnlyHint"] = readOnly, ["destructiveHint"] = false, ["openWorldHint"] = name == "send_message" },
         ["inputSchema"] = new JsonObject { ["type"] = "object", ["properties"] = properties, ["required"] = new JsonArray([.. required.Select(r => (JsonNode)r)]) },
     };
 
@@ -39,12 +45,12 @@ public static class Mcp
 
     static readonly JsonArray Tools =
     [
-        Tool("list_messages", "Lists messages, newest first, as JSON: id, date (UTC), account, folder, from, to, subject, unread, attachments.", Selection.DeepClone().AsObject()),
-        Tool("read_message", "One message's headers and text.", Props(("id", "integer", "The message's id, from list_messages")), "id"),
-        Tool("check_mail", "Checks the accounts for new mail now; says how many messages arrived.", Props(("account", "string", "Account name or address (default: all)"))),
-        Tool("mark_messages", "Marks messages read, unread, starred or unstarred.",
+        Tool("list_messages", "Lists messages, newest first, as JSON: id, date (UTC), account, folder, from, to, subject, unread, attachments.", true, Selection.DeepClone().AsObject()),
+        Tool("read_message", "One message's headers and text.", true, Props(("id", "integer", "The message's id, from list_messages")), "id"),
+        Tool("check_mail", "Checks the accounts for new mail now; says how many messages arrived.", true, Props(("account", "string", "Account name or address (default: all)"))),
+        Tool("mark_messages", "Marks messages read, unread, starred or unstarred.", false,
             Props(("ids", "array", "Message ids"), ("as", "string", "read, unread, star or unstar")), "ids", "as"),
-        Tool("send_message", "Sends a message. The user sees it in Mail Labs and must approve it; until then nothing is sent.",
+        Tool("send_message", "Sends a message. The user sees it in Mail Labs and must approve it; until then nothing is sent.", false,
             Props(("to", "string", "Addresses, comma-separated"), ("cc", "string", "Addresses, comma-separated"), ("bcc", "string", "Addresses, comma-separated"),
                 ("subject", "string", "Subject"), ("body", "string", "Plain text"), ("from", "string", "Sender address (one of the user's identities; default: the first account)")),
             "to", "subject", "body"),

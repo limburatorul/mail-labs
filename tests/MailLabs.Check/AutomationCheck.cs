@@ -240,10 +240,12 @@ static class AutomationCheck
             && Throws(() => Mcp.Command("send_message", new() { ["to"] = 5 })), "mcp: an unknown tool or a wrong argument is refused");
         var init = Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}""")!.AsObject()).GetAwaiter().GetResult()!;
         var tools = Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")!.AsObject()).GetAwaiter().GetResult()!;
-        check(init["result"]!["protocolVersion"]!.GetValue<string>() == "2025-06-18" && tools["result"]!["tools"]!.AsArray().Count == 5
+        check(init["result"]!["protocolVersion"]!.GetValue<string>() == "2025-06-18" && tools["result"]!["tools"]!.AsArray() is { Count: 5 } tl
+            && tl.All(t => t!["annotations"]!["destructiveHint"]!.GetValue<bool>() == false)
+            && tl.Where(t => t!["annotations"]!["readOnlyHint"]!.GetValue<bool>()).Select(t => t!["name"]!.GetValue<string>()).SequenceEqual(["list_messages", "read_message", "check_mail"])
             && Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")!.AsObject()).GetAwaiter().GetResult() is null
             && Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":3,"method":"nope"}""")!.AsObject()).GetAwaiter().GetResult()!["error"]!["code"]!.GetValue<int>() == -32601,
-            "mcp: initialize, tools/list, notifications, unknown methods");
+            "mcp: initialize, tools/list (reading tools marked read-only, none destructive), notifications, unknown methods");
         s.McpEnabled = false;
         s.Accounts.Remove(work);
 
