@@ -363,8 +363,11 @@ public class App : Avalonia.Application
             double dx = at.X - start.X, dy = at.Y - start.Y;
             if (!sliding)
             {
-                // Decided early, before the list's scrolling (30 pixels) takes the finger: more across than down is a swipe.
-                if (Math.Abs(dx) < 10 && Math.Abs(dy) < 10) return;
+                // More across than down is a swipe.
+                // The list's scrolling and pull-to-refresh take the finger for themselves on the first few pixels down:
+                // while the finger goes more across than down they are kept out of it.
+                if (Math.Abs(dx) >= Math.Abs(dy)) e.PreventGestureRecognition();
+                if (Math.Abs(dx) < 8 && Math.Abs(dy) < 8) return;
                 if (Math.Abs(dy) * 1.2 >= Math.Abs(dx)) { Done(); return; }   // the list scrolling
                 sliding = swiping = true;
                 start = at;   // the row moves from here, without a jump
