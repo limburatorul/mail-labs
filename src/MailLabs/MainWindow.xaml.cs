@@ -74,6 +74,8 @@ public partial class MainWindow : Window
             w.Navigate("https://mail.local/loading");
         };
         SetupTray();
+        // Opened or closed by the user (nodes still being built aren't in the tree yet): kept for the next rebuild and start.
+        FolderNode.Folded += n => { if (!All(roots).Contains(n)) return; s.Expanded[n.Key] = n.IsExpanded; s.Save(); };
         BuildFolders();
         InitPim();
         InitUpdates();
@@ -127,6 +129,7 @@ public partial class MainWindow : Window
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
+            root.IsExpanded = s.Expanded.GetValueOrDefault(root.Key, true);
             (root.Status, root.StatusError, root.Bar) = Mailer.Said(a.Id);   // a sync under way keeps its line when the tree is rebuilt
             var delim = Store.Get("delim." + a.Id) ?? "/";
             var mine = rows.Where(r => r.Account == a.Id).OrderBy(r => r.Role switch { "inbox" => 0, "drafts" => 1, "sent" => 2, "archive" => 3, "" => 5, "spam" => 7, "trash" => 8, _ => 6 })
@@ -136,7 +139,8 @@ public partial class MainWindow : Window
             {
                 // Local folders keep their English names in the database: shown in the user's language.
                 var english = r.Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
-                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id), IsExpanded = false };
+                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
+                node.IsExpanded = s.Expanded.GetValueOrDefault(node.Key, false);
                 byPath[r.Path] = node;
             }
             foreach (var r in mine)

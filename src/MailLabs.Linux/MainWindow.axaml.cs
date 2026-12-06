@@ -71,6 +71,8 @@ public partial class MainWindow : Window
         Mailer.NewMail += (account, items) => Dispatcher.UIThread.Post(() => Notify(account, items));
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         Closing += Window_Closing;
+        // Opened or closed by the user (nodes still being built aren't in the tree yet): kept for the next rebuild and start.
+        FolderNode.Folded += n => { if (!All(roots).Contains(n)) return; s.Expanded[n.Key] = n.IsExpanded; s.Save(); };
         BuildFolders();
         InitMore();        if (s.Accounts.Count == 0) Opened += async (_, _) => { ReaderEmptyText.Text = T("Add an account, or import your accounts from another mail app."); await Import(); };
     }
@@ -109,6 +111,7 @@ public partial class MainWindow : Window
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
+            root.IsExpanded = s.Expanded.GetValueOrDefault(root.Key, true);
             (root.Status, root.StatusError, root.Bar) = Mailer.Said(a.Id);   // a sync under way keeps its line when the tree is rebuilt
             var delim = Store.Get("delim." + a.Id) ?? "/";
             var mine = rows.Where(r => r.Account == a.Id).OrderBy(r => r.Role switch { "inbox" => 0, "drafts" => 1, "sent" => 2, "archive" => 3, "" => 5, "spam" => 7, "trash" => 8, _ => 6 })
@@ -118,7 +121,8 @@ public partial class MainWindow : Window
             {
                 // Local folders keep their English names in the database: shown in the user's language.
                 var english = r.Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
-                byPath[r.Path] = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id), IsExpanded = false };
+                var node = byPath[r.Path] = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
+                node.IsExpanded = s.Expanded.GetValueOrDefault(node.Key, false);
             }
             foreach (var r in mine)
             {

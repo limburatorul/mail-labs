@@ -79,6 +79,8 @@ public sealed partial class Settings
     public double ListWidth { get; set; } = 400;
     /// <summary>Where the main window was when it closed: left, top, width, height (not maximized), and 1 when it was maximized. Null: never closed yet.</summary>
     public double[]? Window { get; set; }
+    /// <summary>Sidebar folders the user opened or closed, by <see cref="FolderNode.Key"/>; the rest keep their default.</summary>
+    public Dictionary<string, bool> Expanded { get; set; } = [];
 
     /// <summary>
     /// Whether a remembered window can be put back there: enough of its title bar (100 by 30) is on one of the screens
@@ -252,7 +254,12 @@ public sealed class FolderNode : Notify
     public string Name { get; init; } = "";
     public string Role { get; init; } = "";  // inbox sent drafts trash spam archive, or ""
     public List<FolderNode> Children { get; } = [];
-    public bool IsExpanded { get; set; } = true;
+    bool expanded = true;
+    public bool IsExpanded { get => expanded; set { if (expanded == value) return; expanded = value; Raise(); Folded?.Invoke(this); } }
+    /// <summary>A folder was opened or closed in the sidebar, by the user or on the way to a selected folder.</summary>
+    public static event Action<FolderNode>? Folded;
+    /// <summary>What <see cref="Settings.Expanded"/> remembers it by: the path for real folders, the id for the rest.</summary>
+    public string Key => Path.Length > 0 ? AccountId + "|" + Path : AccountId + "|#" + Id;
 
     int unread;
     public int Unread { get => unread; set { unread = value; Raise(); Raise(nameof(UnreadText)); } }
