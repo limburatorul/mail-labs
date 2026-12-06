@@ -72,6 +72,7 @@ public partial class SettingsWindow : Window
         VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
         BuildThemePicker();
         InboxCategories.IsChecked = s.InboxCategories;
+        McpEnabled.IsChecked = s.McpEnabled;
         LanguageBox.ItemsSource = Strings.Available.Select(l => new Choice(l.Name, l.Code)).Prepend(new Choice(T("Same as Windows"), "auto")).ToList();
         LanguageBox.SelectedValue = Strings.Setting;
         UndoSeconds.ItemsSource = new[] { new Choice(T("Off"), 0), new Choice(N(5, "{0} second", "{0} seconds"), 5), new Choice(N(10, "{0} second", "{0} seconds"), 10), new Choice(N(20, "{0} second", "{0} seconds"), 20), new Choice(N(30, "{0} second", "{0} seconds"), 30) };
@@ -733,6 +734,7 @@ public partial class SettingsWindow : Window
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
+        s.McpEnabled = McpEnabled.IsChecked == true;
         s.ScreenerOn = ScreenerOn.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment or Field.Unread or Field.Flagged));

@@ -222,6 +222,12 @@ public partial class App : Application
             Mailer.Start(S);
             DavSync.Start(S);
             Automation.Quit = () => Avalonia.Threading.Dispatcher.UIThread.Post(() => { window.Quitting = true; S.Save(); desktop.Shutdown(); });
+            // A message an AI client (mail-labs --mcp) wants to send: shown in full, sent only on the user's yes.
+            Automation.ConfirmSend = text => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!window.IsVisible) window.ShowFromTray();
+                return Dialogs.ShowText(window, T("An AI client wants to send this message"), text, T("Send"));
+            });
             Automation.Serve();
             desktop.Exit += (_, _) => DavSync.Stop();
             if (Mailto is not null) window.OpenMailto(Mailto);

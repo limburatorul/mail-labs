@@ -213,6 +213,38 @@ static class AutomationCheck
         var unsent = Do("send", "--to", "x@y.example", "--subject", "x", "--body", "x", "--timeout", "20");
         check(unsent.Code == 2 && unsent.Err.StartsWith("Not sent: ") && Store.Outbox().Count == 0, "cli: a server that can't be reached is exit 2 with the reason, and nothing is left queued");
         SignaturesCheck.Cli(check, s, work, tmp, a => Do(a) is var r ? (r.Code, r.Out, r.Err) : default);
+
+        // ---- MCP: an AI client's commands (mail-labs --mcp) ----
+        Automation.Result Ai(params string[] a) => Automation.Run(a, tmp, mcp: true).GetAwaiter().GetResult();
+        check(Do("read", "--id", m1.ToString()) is { Code: 0 } rd && rd.Out.Contains("Subject: Menu boards") && rd.Out.Contains("the new menu boards are ready")
+            && Do("read") is { Code: 2 } && Do("read", "--id", "1", "--id", "2") is { Code: 2 } && Do("read", "--id", "999999") is { Code: 1 },
+            "cli: read prints one message's headers and text; no --id or two are exit 2");
+        check(Ai("list") is { Code: 2 } off && off.Err.Contains("off"), "mcp: refused while AI access is off (the default)");
+        s.McpEnabled = true;
+        int approvals = 0;
+        string shown = "";
+        Automation.ConfirmSend = text => { approvals++; shown = text; return Task.FromResult(false); };
+        var declined = Ai("send", "--to", "x@y.example", "--subject", "From the AI", "--body", "hello there");
+        check(Ai("list", "--id", m1.ToString()) is { Code: 0 } && Ai("empty", "--trash") is { Code: 2 } e2 && e2.Err.Contains("isn't available") && Ai("export", "--to", "x") is { Code: 2 }
+            && Ai("apply", "--filter", "x", "--id", "1") is { Code: 2 }, "mcp: lists and reads, but never empties, exports or runs rules");
+        check(declined.Code == 2 && declined.Err.Contains("didn't approve") && approvals == 1 && shown.Contains("To: x@y.example") && shown.Contains("Subject: From the AI") && shown.Contains("hello there")
+            && Store.Outbox().Count == 0, "mcp: send shows the whole message to the user first; declined, nothing is sent or queued");
+        Automation.ConfirmSend = null;
+        check(Ai("send", "--to", "x@y.example", "--subject", "x", "--body", "x") is { Code: 2 } && approvals == 1, "mcp: with nobody to ask, nothing is sent");
+        check(Mcp.Command("send_message", new() { ["to"] = "a@x.example", ["subject"] = "s", ["body"] = "b" }) is ["send", "--timeout", "600", "--to", "a@x.example", "--subject", "s", "--body", "b"]
+            && Mcp.Command("mark_messages", new() { ["ids"] = new System.Text.Json.Nodes.JsonArray(3, 4), ["as"] = "star" }) is ["mark", "--id", "3", "--id", "4", "--star"]
+            && Mcp.Command("list_messages", new() { ["unread"] = true, ["search"] = "menu" }) is ["list", "--json", "--limit", "50", "--search", "menu", "--unread"],
+            "mcp: tools become the commands they stand for");
+        bool Throws(Action f) { try { f(); return false; } catch (FormatException) { return true; } }
+        check(Throws(() => Mcp.Command("mark_messages", new() { ["ids"] = new System.Text.Json.Nodes.JsonArray(1), ["as"] = "delete" })) && Throws(() => Mcp.Command("empty_trash", new()))
+            && Throws(() => Mcp.Command("send_message", new() { ["to"] = 5 })), "mcp: an unknown tool or a wrong argument is refused");
+        var init = Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}""")!.AsObject()).GetAwaiter().GetResult()!;
+        var tools = Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""")!.AsObject()).GetAwaiter().GetResult()!;
+        check(init["result"]!["protocolVersion"]!.GetValue<string>() == "2025-06-18" && tools["result"]!["tools"]!.AsArray().Count == 5
+            && Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","method":"notifications/initialized"}""")!.AsObject()).GetAwaiter().GetResult() is null
+            && Mcp.Handle(System.Text.Json.Nodes.JsonNode.Parse("""{"jsonrpc":"2.0","id":3,"method":"nope"}""")!.AsObject()).GetAwaiter().GetResult()!["error"]!["code"]!.GetValue<int>() == -32601,
+            "mcp: initialize, tools/list, notifications, unknown methods");
+        s.McpEnabled = false;
         s.Accounts.Remove(work);
 
         // ---- the pipe: one request, one answer ----

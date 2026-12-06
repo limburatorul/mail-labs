@@ -921,5 +921,8 @@
   "DeepL is busy. Try again in a moment.": "DeepL meşgul. Biraz sonra yeniden deneyin.",
   "DeepL couldn't translate the message (error {0}).": "DeepL iletiyi çeviremedi (hata {0}).",
   "DeepL's answer had no translation in it.": "DeepL'in yanıtında çeviri yoktu.",
-  "Couldn't reach DeepL. Check the connection and try again.": "DeepL'e ulaşılamadı. Bağlantıyı denetleyip yeniden deneyin."
+  "Couldn't reach DeepL. Check the connection and try again.": "DeepL'e ulaşılamadı. Bağlantıyı denetleyip yeniden deneyin.",
+  "Let AI clients (MCP) read and search my mail and ask to send messages": "Yapay zekâ istemcilerinin (MCP) postamı okumasına, aramasına ve ileti göndermeyi istemesine izin ver",
+  "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Ardından yapay zekâ istemcinizin MCP ayarlarına mail-labs --mcp komutunu ekleyin. Mail Labs bir şey gönderilmeden önce size sorar.",
+  "An AI client wants to send this message": "Bir yapay zekâ istemcisi bu iletiyi göndermek istiyor"
 }

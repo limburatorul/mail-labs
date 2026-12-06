@@ -921,5 +921,8 @@
   "DeepL is busy. Try again in a moment.": "DeepL 忙碌中。請稍後再試。",
   "DeepL couldn't translate the message (error {0}).": "DeepL 無法翻譯此郵件(錯誤 {0})。",
   "DeepL's answer had no translation in it.": "DeepL 的回應中沒有譯文。",
-  "Couldn't reach DeepL. Check the connection and try again.": "無法連線到 DeepL。請檢查連線後再試一次。"
+  "Couldn't reach DeepL. Check the connection and try again.": "無法連線到 DeepL。請檢查連線後再試一次。",
+  "Let AI clients (MCP) read and search my mail and ask to send messages": "允許 AI 用戶端 (MCP) 讀取和搜尋我的郵件，並要求傳送郵件",
+  "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "然後在 AI 用戶端的 MCP 設定中將 mail-labs --mcp 新增為命令。傳送任何內容之前，Mail Labs 都會詢問您。",
+  "An AI client wants to send this message": "AI 用戶端想要傳送此郵件"
 }

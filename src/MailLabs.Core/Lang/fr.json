@@ -921,5 +921,8 @@
   "DeepL is busy. Try again in a moment.": "DeepL est occupé. Réessayez dans un instant.",
   "DeepL couldn't translate the message (error {0}).": "DeepL n’a pas pu traduire le message (erreur {0}).",
   "DeepL's answer had no translation in it.": "La réponse de DeepL ne contenait aucune traduction.",
-  "Couldn't reach DeepL. Check the connection and try again.": "Impossible de joindre DeepL. Vérifiez la connexion et réessayez."
+  "Couldn't reach DeepL. Check the connection and try again.": "Impossible de joindre DeepL. Vérifiez la connexion et réessayez.",
+  "Let AI clients (MCP) read and search my mail and ask to send messages": "Autoriser les clients d’IA (MCP) à lire et rechercher mes e-mails et à demander l’envoi de messages",
+  "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Ajoutez ensuite mail-labs --mcp comme commande dans les paramètres MCP de votre client d’IA. Mail Labs vous demande avant tout envoi.",
+  "An AI client wants to send this message": "Un client d’IA veut envoyer ce message"
 }

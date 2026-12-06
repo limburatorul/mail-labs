@@ -105,6 +105,7 @@ public partial class SettingsWindow : Window
         CloseToTray.IsChecked = s.CloseToTray;
         if (!Desktop.HasTray) { CloseToTray.IsEnabled = false; ToolTip.SetTip(CloseToTray, T("GNOME shows no notification-area icons without an extension.")); }
         InboxCategories.IsChecked = s.InboxCategories;
+        McpEnabled.IsChecked = s.McpEnabled;
         var languages = Strings.Available.Select(l => new Choice(l.Name, l.Code)).Prepend(new Choice(T("Same as the system"), "auto")).ToList();
         LanguageBox.ItemsSource = languages;
         LanguageBox.SelectedItem = languages.FirstOrDefault(c => (string)c.Value == Strings.Setting) ?? languages[0];
@@ -1595,6 +1596,7 @@ public partial class SettingsWindow : Window
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;
+        s.McpEnabled = McpEnabled.IsChecked == true;
         if (UndoSeconds.SelectedItem is Choice { Value: int u }) s.UndoSeconds = u;
         if (MarkReadBox.SelectedItem is Choice { Value: MarkReadWhen mr }) s.MarkRead = mr;
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;

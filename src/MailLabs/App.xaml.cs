@@ -301,6 +301,12 @@ public partial class App : Application
         Mailer.Start(settings);
         DavSync.Start(settings);
         Automation.Quit = () => Dispatcher.BeginInvoke(window.Exit);
+        // A message an AI client (mail-labs --mcp) wants to send: shown in full, sent only on the user's yes.
+        Automation.ConfirmSend = text => Dispatcher.InvokeAsync(() =>
+        {
+            window.ShowFromTray();
+            return Dialogs.ShowText(window, Strings.T("An AI client wants to send this message"), text, Strings.T("Send"));
+        }).Task;
         Automation.Serve();
         if (mailto is not null) window.OpenMailto(mailto);
     }

@@ -116,6 +116,7 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 | `send` | Sends a message as Send does: the address's signature for new messages, a copy in Sent, no Undo delay. Waits until the server took it. | `--account`, `--from <identity address>`, `--to` `--cc` `--bcc` (repeatable or comma-separated), `--subject`, `--body <text>` or `--body-file <path>` (UTF-8; `-` reads standard input), `--html`, `--attach <path>` (repeatable), `--template "<name>"`, `--signature "<name>"` (another one from the library), `--no-signature`, `--sign`, `--encrypt` | `Sent to …`; 2 with the reason when it wasn't. Nothing is queued for a retry. With `--sign`/`--encrypt` a missing key or a passphrase not typed in this run is exit 2: it is never sent unprotected instead. |
 | `check` | Checks the accounts for new mail now and waits for it. | `--account` | `N new messages`: what arrived since the previous `check` (or since Mail Labs started), also mail the open connection had already brought in; 1 when some accounts couldn't be checked, 2 when none could |
 | `list` | Lists the messages. | selection, `--json`, `--sort date\|from\|subject\|size` (pinned first, then newest first; `from` and `subject` A to Z, ignoring Re:/Fwd:; `size` largest first), `--asc` or `--desc` | `id<TAB>date<TAB>from<TAB>subject` per line, the date in local time (`yyyy-MM-dd HH:mm`); `--json`: id, date (UTC, `2026-11-29T10:00:05Z`), account, folder, from, fromName, to, subject, unread, attachments (files that can be saved: a signature isn't one); 1 when none |
+| `read` | Prints one message (downloading it if needed). | `--id` (required) | its headers (From, To, Cc, Subject, attachments) and its text; 1 when there is no such message |
 | `save-attachments` | Saves the attached files into a folder (downloading the message if needed). | selection, `--to <folder>`, `--types pdf,xlsx`, `--name "{date}-{from}-{name}"` (also `{subject}`), `--mark-read` | one saved path per line; never overwrites (adds ` (2)`); 1 when nothing matched |
 | `export` | Writes the messages as files. | selection, `--to <folder or file>`, `--format eml` (one `date-subject.eml` each) or `mbox` (`--to` is the file; messages are added to its end) | the count; 1 when none |
 | `apply` | Runs a Quick Step, or a filter's actions, on the messages. | selection (required), `--quick-step "<name>"` or `--filter "<name>"` | the count; 1 when none; 2 when there is no such name |
@@ -128,6 +129,12 @@ Which messages (shared by several commands): `--id <n>` (repeatable), or `--sear
 | `import-secrets` | Reads such a file, stores each password the way this computer keeps them (Windows: encrypted for your user; Linux: the keyring), matched by account id, and deletes the file. Mail Labs must not be running. | `--from <file>` | the count; 2 on a damaged file (nothing changed) |
 
 `MailLabs.exe --tray` (Linux: `mail-labs --tray`) starts Mail Labs in the notification area without showing its window. Problems nobody was there to see (a Cron Labs job that didn't start, passwords that couldn't be imported) are written to `automation.log` in the data folder.
+
+## AI clients (MCP)
+
+`mail-labs --mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on standard input and output, for Claude Desktop, Claude Code and other AI clients: add it to the client's MCP servers as the command `mail-labs` with the argument `--mcp` (on Windows the full path of `mail-labs.exe`). It gives the running Mail Labs the commands above, over the same pipe of this user only; nothing listens on the network.
+
+It is off until **Settings → General → Let AI clients (MCP) read and search my mail** is ticked. The tools are `list_messages`, `read_message`, `check_mail`, `mark_messages` and `send_message`; nothing deletes, exports, writes files or runs rules. A message the AI wants to send is shown whole in Mail Labs, and goes only when you press Send there.
 
 ## Works with Stash and Cron Labs
 

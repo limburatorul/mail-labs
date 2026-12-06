@@ -110,7 +110,7 @@ public static partial class Automation
 
     // ---------- arguments ----------
 
-    public const string Usage = "Usage: mail-labs --do <command> [options]   Commands: send, check, list, save-attachments, export, apply, mark, remind, empty, quit, status, export-secrets, import-secrets. mail-labs --help lists their options.";
+    public const string Usage = "Usage: mail-labs --do <command> [options]   Commands: send, check, list, read, save-attachments, export, apply, mark, remind, empty, quit, status, export-secrets, import-secrets. mail-labs --help lists their options.";
 
     /// <summary>--help: the README's command table as text.</summary>
     public const string Help = """
@@ -138,6 +138,7 @@ public static partial class Automation
         list              Lists the messages: id, date, from, subject, separated by tabs; 1 when none.
                           selection, --json (dates in UTC), --sort date|from|subject|size (pinned first, then
                           newest first; from and subject A to Z, size largest first), --asc or --desc
+        read              Prints one message: its headers and its text.  --id (required)
         save-attachments  Saves the attached files into a folder; never overwrites.
                           selection, --to <folder>, --types pdf,xlsx, --name "{date}-{from}-{subject}-{name}",
                           --mark-read
@@ -167,6 +168,7 @@ public static partial class Automation
         ["send"] = (["account", "from", "to", "cc", "bcc", "subject", "body", "body-file", "attach", "template", "signature"], ["html", "sign", "encrypt", "no-signature"]),
         ["check"] = (["account"], []),
         ["list"] = ([.. SelectValues, "sort"], [.. SelectFlags, "json", "asc", "desc"]),
+        ["read"] = (["id"], []),
         ["save-attachments"] = ([.. SelectValues, "to", "types", "name"], [.. SelectFlags, "mark-read"]),
         ["export"] = ([.. SelectValues, "to", "format"], SelectFlags),
         ["apply"] = ([.. SelectValues, "quick-step", "filter"], SelectFlags),
@@ -266,6 +268,7 @@ public static partial class Automation
                 if (!a.Has("trash") && !a.Has("spam")) throw new Fail("empty takes --trash and/or --spam.");
                 break;
             case "list": SortOf(a); break;
+            case "read": if (Ids(a).Count != 1) throw new Fail("read takes one --id."); break;
             case "save-attachments": a.Need("to"); break;
             case "export":
                 a.Need("to");
@@ -279,7 +282,7 @@ public static partial class Automation
     // ---------- the program that was started with --do ----------
 
     /// <summary>Whether a program was started for its command line, not to open the app.</summary>
-    public static bool IsCommandLine(string[] args) => args is ["--do" or "--version" or "--help", ..];
+    public static bool IsCommandLine(string[] args) => args is ["--do" or "--version" or "--help" or "--mcp", ..];
 
     /// <summary>
     /// The whole command line: --version, --help, --do …; anything else is answered with the usage and exit 2
@@ -292,6 +295,7 @@ public static partial class Automation
             case ["--version"]: Print(Version, error: false); return 0;
             case ["--help"] or ["--do", "help" or "--help"]: Print(Help, error: false); return 0;
             case ["--do", ..]: return Cli(args[1..]);
+            case ["--mcp"]: return Mcp.Serve();
             default: Print(Usage, error: true); return 2;
         }
     }
@@ -328,7 +332,7 @@ public static partial class Automation
     internal static Action StartApp = StartInTray;
 
     /// <summary>Wrong arguments end here, with the usage, before the app is looked for, asked or started.</summary>
-    internal static async Task<Result> Client(string[] args, string cwd)
+    internal static async Task<Result> Client(string[] args, string cwd, bool mcp = false)
     {
         Args a;
         try { a = Parse(args, cwd); }
@@ -356,7 +360,7 @@ public static partial class Automation
         catch (Fail f) { return new(2, "", f.Message); }
 
         if (!running) StartApp();
-        var r = await Ask(args, cwd, a.Timeout, running ? "Mail Labs is running but doesn't answer." : "Mail Labs couldn't start.");
+        var r = await Ask(args, cwd, a.Timeout, running ? "Mail Labs is running but doesn't answer." : "Mail Labs couldn't start.", mcp);
         if (a.Command != "quit" || r.Code != 0) return r;
 
         // quit: done once the process is gone, so the caller can copy the data folder.
@@ -370,7 +374,7 @@ public static partial class Automation
     }
 
     /// <summary>One command to the running app over its pipe, waiting up to 30 s for the pipe to be there (the app may be starting).</summary>
-    internal static async Task<Result> Ask(string[] args, string cwd, int timeout, string noAnswer)
+    internal static async Task<Result> Ask(string[] args, string cwd, int timeout, string noAnswer, bool mcp = false)
     {
         using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         try { await pipe.ConnectAsync(30_000); }
@@ -379,7 +383,7 @@ public static partial class Automation
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(timeout + 5));   // the app gives up at the timeout and says so; this is for an app that hangs
         try
         {
-            await WriteLine(pipe, JsonSerializer.Serialize(new Request(args, cwd)), limit.Token);
+            await WriteLine(pipe, JsonSerializer.Serialize(new Request(args, cwd, mcp)), limit.Token);
             return JsonSerializer.Deserialize<Result>(await ReadLine(pipe, limit.Token)) ?? new(2, "", "Mail Labs gave no answer.");
         }
         catch (OperationCanceledException) { return new(2, "", $"Timed out after {timeout} s."); }
@@ -408,7 +412,8 @@ public static partial class Automation
 
     // ---------- the pipe ----------
 
-    sealed record Request(string[] Args, string Cwd);
+    /// <summary><paramref name="Mcp"/>: asked by an AI client through <c>--mcp</c>, held to what <see cref="McpCommands"/> allows.</summary>
+    sealed record Request(string[] Args, string Cwd, bool Mcp = false);
 
     const int MaxLine = 64 * 1024 * 1024;   // a body given with --body travels in the request
 
@@ -465,7 +470,7 @@ public static partial class Automation
         {
             using var hello = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var req = JsonSerializer.Deserialize<Request>(await ReadLine(pipe, hello.Token)) ?? throw new JsonException();
-            r = await Run(req.Args, req.Cwd);
+            r = await Run(req.Args, req.Cwd, req.Mcp);
             quit = r.Code == 0 && req.Args.FirstOrDefault()?.ToLowerInvariant() == "quit";
             await WriteLine(pipe, JsonSerializer.Serialize(r), CancellationToken.None);
         }
@@ -474,19 +479,24 @@ public static partial class Automation
     }
 
     /// <summary>One command, in the running app: parsed, carried out within its timeout, turned into exit code and text. Never throws.</summary>
-    public static async Task<Result> Run(IReadOnlyList<string> args, string cwd)
+    public static async Task<Result> Run(IReadOnlyList<string> args, string cwd, bool mcp = false)
     {
         Args a;
         try { a = Parse(args, cwd); }
         catch (Fail f) { return new(2, "", f.Message + Environment.NewLine + Usage); }
+        // An AI client: only while the user turned it on, and only reading, checking, marking and (confirmed) sending.
+        // The pipe being this user's only is the authentication, as for the command line.
+        if (mcp && !Mailer.S.McpEnabled) return new(2, "", "AI access (MCP) is off in Mail Labs: Settings > General.");
+        if (mcp && !McpCommands.Contains(a.Command)) return new(2, "", $"{a.Command} isn't available to AI clients.");
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(a.Timeout));
         try
         {
             return a.Command switch
             {
-                "send" => await Send(a, cts.Token),
+                "send" => await Send(a, cts.Token, mcp),
                 "check" => await Check(a, cts.Token),
                 "list" => List(a),
+                "read" => await Read(a, cts.Token),
                 "save-attachments" => await SaveAttachments(a, cts.Token),
                 "export" => await Export(a, cts.Token),
                 "apply" => await Apply(a),
@@ -853,12 +863,35 @@ public static partial class Automation
         return (acc, m);
     }
 
-    static async Task<Result> Send(Args a, CancellationToken ct)
+    static async Task<Result> Send(Args a, CancellationToken ct, bool mcp = false)
     {
         var (acc, m) = Compose(a);
         var people = string.Join(", ", m.To.Mailboxes.Concat(m.Cc.Mailboxes).Concat(m.Bcc.Mailboxes).Select(x => x.Address));
+        // From an AI client the user sees the message and says yes in the app; nobody there (no window to ask in) is a no.
+        if (mcp && !(ConfirmSend is { } ask && await ask(Preview(m)).WaitAsync(ct)))
+            return new(2, "", "Not sent: the user didn't approve it in Mail Labs.");
         Pgp.Unattended.Value = true;   // a passphrase nobody typed yet: not sent, rather than a dialog nobody sees
         return await Outbox.SendNow(acc, m, ct) is { } why ? new(2, "", "Not sent: " + why) : new(0, "Sent to " + people);
+    }
+
+    /// <summary>Commands an AI client may give (<see cref="Mcp"/>). Nothing that deletes, writes files or runs rules.</summary>
+    internal static readonly string[] McpCommands = ["list", "read", "check", "mark", "send"];
+
+    /// <summary>Shows the message an AI client wants to send and returns whether the user approved it. Set by each app; null: refused.</summary>
+    public static Func<string, Task<bool>>? ConfirmSend { get; set; }
+
+    /// <summary>The message as the user is asked to approve it: who, what, the text.</summary>
+    internal static string Preview(MimeMessage m) =>
+        $"From: {m.From}\nTo: {m.To}\n{(m.Cc.Count > 0 ? $"Cc: {m.Cc}\n" : "")}{(m.Bcc.Count > 0 ? $"Bcc: {m.Bcc}\n" : "")}Subject: {m.Subject}\n"
+        + string.Concat(m.Attachments.Select(x => $"Attachment: {(x as MimePart)?.FileName}\n")) + "\n" + Html.BodyText(m);
+
+    static async Task<Result> Read(Args a, CancellationToken ct)
+    {
+        if (Select(a).FirstOrDefault() is not { } m) return new(1, "", "No message matched.");
+        if (await Raw(m, ct) is not { } raw) return new(2, "", "The message couldn't be downloaded.");
+        var x = Html.Parse(raw);
+        return new(0, $"Id: {m.Id}\nDate: {Family.Utc(m.Date)}\nFrom: {x.From}\nTo: {x.To}\n{(x.Cc.Count > 0 ? $"Cc: {x.Cc}\n" : "")}Subject: {x.Subject}\n"
+            + string.Concat(AttachmentIndex.Files(x).Select(p => $"Attachment: {(p as MimePart)?.FileName}\n")) + "\n" + Html.BodyText(x));
     }
 
     // ---------- portable passwords ----------
