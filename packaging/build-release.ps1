@@ -37,11 +37,10 @@ if (-not $Notes) { $Notes = "Mail Labs $version" }
 # update the copies already installed.
 $apk = $null
 if ($env:MAILLABS_APK_PASS -and (Test-Path "$env:USERPROFILE\.maillabs\maillabs-android.keystore")) {
-    dotnet build "$root\src\MailLabs.Android" -c Release "-p:AndroidSdkDirectory=$env:LOCALAPPDATA\Android\Sdk" --nologo -v quiet
+    dotnet build "$root\src\MailLabs.Android" -c Release --no-incremental "-p:AndroidSdkDirectory=$env:LOCALAPPDATA\Android\Sdk" --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
     $apk = "$root\publish\MailLabs-v$version.apk"
-    Copy-Item "$root\src\MailLabs.Androidin\Release
-et10.0-androidpp.protagonistlabs.maillabs-Signed.apk" $apk -Force
+    Copy-Item "$root\src\MailLabs.Android\bin\Release\net10.0-android\app.protagonistlabs.maillabs-Signed.apk" $apk -Force
 } else { 'no Android release key: the release has no .apk' }
 $feed = [ordered]@{
     version     = $version
