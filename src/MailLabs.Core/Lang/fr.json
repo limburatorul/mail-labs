@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Certaines images de ces signatures sont sur le Web ({0}). Les télécharger une fois et les garder dans la signature, pour qu'elles s'affichent ici et partent avec chaque message ?",
   "Some pictures could not be downloaded; they stay links to the web.": "Certaines images n'ont pas pu être téléchargées ; elles restent des liens vers le Web.",
   "Dark background": "Fond sombre",
-  "Light background": "Fond clair"
+  "Light background": "Fond clair",
+  "Translate": "Traduire",
+  "Show original": "Afficher l’original",
+  "Translation": "Traduction",
+  "DeepL API key": "Clé d’API DeepL",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "Traduire (dans le menu Plus d’un message) envoie à DeepL le texte de ce seul message, avec votre propre clé d’API DeepL, uniquement quand vous appuyez dessus. Ni l’expéditeur, ni les destinataires, ni les images, ni les pièces jointes. Avec une clé DeepL gratuite, DeepL peut conserver le texte ; avec une clé payante (Pro), il le supprime après la traduction. Une clé se crée sur deepl.com.",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "Traduit par DeepL depuis : {0}. Plus › Afficher l’original rétablit le message.",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "Pour traduire, ajoutez votre clé d’API DeepL dans Paramètres, sous Confidentialité.",
+  "This message has no text to translate.": "Ce message n’a pas de texte à traduire.",
+  "This message is too long for DeepL to translate in one go.": "Ce message est trop long pour que DeepL le traduise en une fois.",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL n’a pas accepté la clé d’API. Vérifiez-la dans Paramètres, sous Confidentialité.",
+  "Your DeepL character allowance is used up.": "Votre quota de caractères DeepL est épuisé.",
+  "DeepL is busy. Try again in a moment.": "DeepL est occupé. Réessayez dans un instant.",
+  "DeepL couldn't translate the message (error {0}).": "DeepL n’a pas pu traduire le message (erreur {0}).",
+  "DeepL's answer had no translation in it.": "La réponse de DeepL ne contenait aucune traduction.",
+  "Couldn't reach DeepL. Check the connection and try again.": "Impossible de joindre DeepL. Vérifiez la connexion et réessayez."
 }

@@ -201,6 +201,20 @@ static class ToolsCheck
         check(dark.Contains("html{filter:invert(1);") && dark.Contains("img,video") && dark.Contains(") :is(") && !dark.Contains("hue-rotate") && !MailLabs.Html.ReaderPage(Mail("a@b.com", "x", "body"), false).Contains("invert("),
             "reader: dark background turns the page over and pictures back exactly, once even when nested; light leaves the mail as sent");
 
+        // ---- DeepL ----
+        check(DeepL.Target("en") == "EN-US" && DeepL.Target("zh") == "ZH-HANS" && DeepL.Target("zh-Hant") == "ZH-HANT" && DeepL.Target("de") == "DE",
+            "deepl: the app's languages by DeepL's codes, English and Chinese with their variant");
+        check(DeepL.Endpoint("abc:fx").Host == "api-free.deepl.com" && DeepL.Endpoint(" abc ").Host == "api.deepl.com" && DeepL.Endpoint("abc").Scheme == "https",
+            "deepl: a free key (:fx) goes to the free server, any other to Pro, always https");
+        var noKey = DeepL.Translate(null, "Hallo", "EN-US").GetAwaiter().GetResult();
+        var noText = DeepL.Translate("k:fx", "  \n ", "EN-US").GetAwaiter().GetResult();
+        var tooLong = DeepL.Translate("k:fx", new string('ä', DeepL.MaxBytes), "EN-US").GetAwaiter().GetResult();
+        check(noKey is { Text: null, Error: not null } && noText is { Text: null, Error: not null } && tooLong is { Text: null, Error: not null },
+            "deepl: no key, no text or a text over DeepL's size is refused here, nothing sent");
+        var translatedPage = MailLabs.Html.TextPage("<script>x</script> see https://a.example", [(Safety.Level.Info, "Translated")]);
+        check(translatedPage.Contains("&lt;script&gt;") && !translatedPage.Contains("<script>") && translatedPage.Contains("<a href=\"https://a.example\">") && translatedPage.Contains("Translated"),
+            "deepl: the translation is shown as encoded text with its links and the notice");
+
         // ---- attachments index ----
         var withFiles = Mail("files@docs.com", "Contract");
         var bb = new BodyBuilder { HtmlBody = "<p>see <img src=\"cid:logo\"></p>" };

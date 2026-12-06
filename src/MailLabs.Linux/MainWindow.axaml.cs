@@ -538,6 +538,7 @@ public partial class MainWindow : Window
     void Render(Msg m, MimeMessage mime)
     {
         currentMime = mime;
+        translated = null;
         bool inSpam = Store.Folder(m.Folder)?.Role == "spam";
         bool hasRemote = mime.HtmlBody is { } h && Html.HasRemote(h);
         remoteAllowed = !inSpam && hasRemote && Trusted(m.FromAddr);
@@ -611,7 +612,9 @@ public partial class MainWindow : Window
     {
         if (currentMime is null) return;
         pageWanted = ownPage = true;
-        Web.NavigateToString(Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On), new Uri("https://mail.local/"));
+        Web.NavigateToString(translated is { } text
+            ? Html.StandaloneTextPage(text, [.. notices ?? [], (Safety.Level.Info, T("Translated by DeepL from {0}. More › Show original brings back the message.", DeepL.LanguageName(translatedFrom ?? "")))], skeletonPage || Motion.On)
+            : Html.StandalonePage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On), new Uri("https://mail.local/"));
     }
 
     bool pageWanted;     // the message's page was asked for and hasn't come yet
@@ -887,6 +890,22 @@ public partial class MainWindow : Window
         if (m is null || Store.Body(m.Id) is not { } raw) return;
         var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Files.Safe(m.ShownSubject) + ".eml" });
         if (f?.TryGetLocalPath() is { } path) File.WriteAllBytes(path, raw);
+    }
+
+    string? translated, translatedFrom;   // the message's text in the user's language, while Translate shows it
+
+    /// <summary>The message's text sent to DeepL with the user's key and shown in their language; pressed again, the message as it came.</summary>
+    async void Translate_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is not { } m || currentMime is not { } mime) return;
+        if (translated is not null) { Render(m, mime); return; }
+        Cursor = new Cursor(StandardCursorType.Wait);
+        var (text, from, error) = await DeepL.Translate(s.DeepLKey, Html.BodyText(mime), DeepL.Target(Code));
+        Cursor = Cursor.Default;
+        if (current != m) return;   // another message opened meanwhile
+        if (error is not null) { await Dialogs.Tell(this, error); return; }
+        (translated, translatedFrom) = (text, from);
+        ShowPage();
     }
 
     async void Source_Click(object? sender, RoutedEventArgs e)

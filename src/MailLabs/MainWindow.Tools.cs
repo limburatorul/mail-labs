@@ -585,6 +585,7 @@ public partial class MainWindow
     void ReaderMore_Opened(object sender, RoutedEventArgs e)
     {
         ReaderReadMenu.Header = ReadMarker.Label(ReadTargets());
+        ReaderTranslateMenu.Header = translated is null ? T("Translate") : T("Show original");
         UpdateToolMenu(current, ReaderNoteMenu, ReaderMuteMenu, ReaderBlockMenu, ReaderBlockDomainMenu, true);
     }
 

@@ -124,10 +124,21 @@ public static partial class Html
     /// </summary>
     public static string ReaderPage(MimeMessage m, bool remote, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false)
     {
-        var top = Base + (Dark ? DarkStyle : "") + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
+        var top = Top(notices, fadeIn);
         if (m.HtmlBody is { } h) return top + Redirects().Replace(remote ? WithoutTrackers(h) : h, "").Replace("cid:", "https://mail.local/cid/", StringComparison.OrdinalIgnoreCase);
         return top + "<pre class=\"plain\">" + Linkify(Encode(m.TextBody ?? "")) + "</pre>";
     }
+
+    static string Top(IReadOnlyList<(Safety.Level Level, string Text)>? notices, bool fadeIn) =>
+        Base + (Dark ? DarkStyle : "") + (fadeIn ? FadeIn : "") + (Zoom != 100 ? $"<style>html{{zoom:{Zoom}%}}</style>" : "") + Notices(notices);
+
+    /// <summary>A message's text alone (a translation), as the reader shows plain-text mail.</summary>
+    public static string TextPage(string text, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false) =>
+        Top(notices, fadeIn) + "<pre class=\"plain\">" + Linkify(Encode(text)) + "</pre>";
+
+    /// <summary><see cref="TextPage"/> as one self-contained document with its security rules, for the Linux app.</summary>
+    public static string StandaloneTextPage(string text, IReadOnlyList<(Safety.Level Level, string Text)>? notices = null, bool fadeIn = false) =>
+        "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"" + Csp(false).Replace("https://mail.local", "") + "\">" + TextPage(text, notices, fadeIn) + "</html>";
 
     /// <summary>The message on a dark background (Settings.ReaderDark); the window sets it.</summary>
     public static bool Dark { get; set; }

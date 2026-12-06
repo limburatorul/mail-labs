@@ -763,6 +763,12 @@
                         <ListBox x:Name="BlockedList" Grid.Row="1" Height="140" Style="{StaticResource Side}" Background="{DynamicResource Well}" SelectionMode="Extended" />
                         <Button Grid.Row="1" Grid.Column="1" Content="{local:T 'Remove'}" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Tag="blocked" Click="RemoveEntry_Click" />
                     </Grid>
+
+                    <TextBlock Text="{local:T 'Translation'}" Style="{StaticResource SectionTitle}" Margin="0,24,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="{local:T 'Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.'}" />
+                    <TextBlock Text="{local:T 'DeepL API key'}" Style="{StaticResource Label}" />
+                    <PasswordBox x:Name="DeepLKeyBox" AutomationProperties.Name="{local:T 'DeepL API key'}" />
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Некоторые изображения в этих подписях находятся в Интернете ({0}). Скачать их один раз и сохранить в подписи, чтобы они отображались здесь и отправлялись с каждым сообщением?",
   "Some pictures could not be downloaded; they stay links to the web.": "Некоторые изображения не удалось скачать; они остаются ссылками в Интернет.",
   "Dark background": "Тёмный фон",
-  "Light background": "Светлый фон"
+  "Light background": "Светлый фон",
+  "Translate": "Перевести",
+  "Show original": "Показать оригинал",
+  "Translation": "Перевод",
+  "DeepL API key": "Ключ API DeepL",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "«Перевести» (в меню «Ещё» сообщения) отправляет в DeepL текст только этого сообщения, с вашим собственным ключом API DeepL, и только когда вы нажмёте. Не отправителя, не получателей, не изображения и не вложения. С бесплатным ключом DeepL может сохранить текст; с платным (Pro) — удаляет его после перевода. Ключ создаётся на deepl.com.",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "Переведено DeepL, язык оригинала: {0}. «Ещё» › «Показать оригинал» вернёт сообщение.",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "Чтобы переводить, добавьте ключ API DeepL в разделе «Конфиденциальность» параметров.",
+  "This message has no text to translate.": "В этом сообщении нет текста для перевода.",
+  "This message is too long for DeepL to translate in one go.": "Это сообщение слишком длинное, чтобы DeepL перевёл его за один раз.",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL не принял ключ API. Проверьте его в разделе «Конфиденциальность» параметров.",
+  "Your DeepL character allowance is used up.": "Лимит символов DeepL исчерпан.",
+  "DeepL is busy. Try again in a moment.": "DeepL занят. Повторите попытку чуть позже.",
+  "DeepL couldn't translate the message (error {0}).": "DeepL не удалось перевести сообщение (ошибка {0}).",
+  "DeepL's answer had no translation in it.": "В ответе DeepL нет перевода.",
+  "Couldn't reach DeepL. Check the connection and try again.": "Не удалось связаться с DeepL. Проверьте подключение и повторите попытку."
 }

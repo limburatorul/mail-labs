@@ -377,6 +377,11 @@
               <ListBox x:Name="TrustedList" Classes="rows" Height="160" SelectionMode="Multiple" />
             </Border>
           </DockPanel>
+          <TextBlock Text="{local:T 'Translation'}" Classes="title" Margin="0,24,0,6" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,0,0,10"
+                     Text="{local:T 'Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.'}" />
+          <TextBlock Text="{local:T 'DeepL API key'}" Classes="label" />
+          <TextBox x:Name="DeepLKeyBox" PasswordChar="•" AutomationProperties.Name="{local:T 'DeepL API key'}" />
         </StackPanel>
 
         <!-- ============ Encryption: OpenPGP keys, Autocrypt ============ -->

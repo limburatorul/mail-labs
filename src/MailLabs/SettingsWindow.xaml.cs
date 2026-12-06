@@ -61,6 +61,7 @@ public partial class SettingsWindow : Window
         RAccount.ItemsSource = new List<object> { new Account { Name = T("Every account"), Id = "" } }.Concat(s.Accounts).ToList();
         RuleList.ItemsSource = s.Rules;
         SpamOn.IsChecked = s.SpamFilter;
+        DeepLKeyBox.Password = s.DeepLKey ?? "";
         Threshold.Value = s.SpamThreshold;
         var (good, bad) = Spam.Trained;
         Trained.Text = T("Trained on {0:N0} good and {1:N0} spam messages.", good, bad) + (good == 0 || bad == 0 ? " " + T("It starts deciding once it has seen some of each.") : "");
@@ -728,6 +729,7 @@ public partial class SettingsWindow : Window
         if (wait) { e.Cancel = true; closingAsked = true; }
         foreach (var x in s.Signatures.Where(x => x.Name.Trim().Length == 0)) x.Name = Sig.UniqueName(s, "");
         s.SpamFilter = SpamOn.IsChecked == true;
+        if (DeepLKeyBox.Password.Trim() != (s.DeepLKey ?? "")) s.DeepLKey = DeepLKeyBox.Password;
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;

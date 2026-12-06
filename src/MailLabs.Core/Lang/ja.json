@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "これらの署名の一部の画像は Web 上にあります ({0})。一度ダウンロードして署名に保存し、ここに表示してすべてのメッセージに含めますか?",
   "Some pictures could not be downloaded; they stay links to the web.": "一部の画像をダウンロードできませんでした。Web へのリンクのままです。",
   "Dark background": "暗い背景",
-  "Light background": "明るい背景"
+  "Light background": "明るい背景",
+  "Translate": "翻訳",
+  "Show original": "原文を表示",
+  "Translation": "翻訳",
+  "DeepL API key": "DeepL API キー",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "[翻訳] (メッセージの [その他] メニュー) を押したときだけ、そのメッセージ 1 通の本文が、あなた自身の DeepL API キーで DeepL に送られます。差出人、宛先、画像、添付ファイルは送られません。無料の DeepL キーでは DeepL が本文を保存することがあり、有料 (Pro) キーでは翻訳後に削除されます。キーは deepl.com で作成できます。",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "DeepL が {0} から翻訳しました。[その他] › [原文を表示] で元のメッセージに戻ります。",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "翻訳するには、[設定] の [プライバシー] で DeepL API キーを追加してください。",
+  "This message has no text to translate.": "このメッセージには翻訳する本文がありません。",
+  "This message is too long for DeepL to translate in one go.": "このメッセージは長すぎて、DeepL で一度に翻訳できません。",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL が API キーを受け付けませんでした。[設定] の [プライバシー] で確認してください。",
+  "Your DeepL character allowance is used up.": "DeepL の文字数の上限に達しました。",
+  "DeepL is busy. Try again in a moment.": "DeepL が混み合っています。しばらくしてからもう一度お試しください。",
+  "DeepL couldn't translate the message (error {0}).": "DeepL でメッセージを翻訳できませんでした (エラー {0})。",
+  "DeepL's answer had no translation in it.": "DeepL の応答に翻訳が含まれていませんでした。",
+  "Couldn't reach DeepL. Check the connection and try again.": "DeepL に接続できませんでした。接続を確認して、もう一度お試しください。"
 }

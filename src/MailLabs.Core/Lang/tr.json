@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Bu imzalardaki bazı resimler web'de ({0}). Burada görünmeleri ve her iletiyle gitmeleri için bir kez indirilip imzada saklansın mı?",
   "Some pictures could not be downloaded; they stay links to the web.": "Bazı resimler indirilemedi; web bağlantısı olarak kalıyorlar.",
   "Dark background": "Koyu arka plan",
-  "Light background": "Açık arka plan"
+  "Light background": "Açık arka plan",
+  "Translate": "Çevir",
+  "Show original": "Orijinali göster",
+  "Translation": "Çeviri",
+  "DeepL API key": "DeepL API anahtarı",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "Çevir (bir iletinin Diğer menüsünde), yalnızca bastığınızda o tek iletinin metnini kendi DeepL API anahtarınızla DeepL'e gönderir. Göndereni, alıcıları, resimleri veya ekleri göndermez. Ücretsiz bir DeepL anahtarıyla DeepL metni saklayabilir; ücretli (Pro) anahtarla çeviriden sonra siler. Anahtar deepl.com adresinde oluşturulur.",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "DeepL tarafından şu dilden çevrildi: {0}. Diğer › Orijinali göster iletiyi geri getirir.",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "Çevirmek için Ayarlar'daki Gizlilik bölümüne DeepL API anahtarınızı ekleyin.",
+  "This message has no text to translate.": "Bu iletide çevrilecek metin yok.",
+  "This message is too long for DeepL to translate in one go.": "Bu ileti, DeepL'in tek seferde çevirmesi için çok uzun.",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL API anahtarını kabul etmedi. Ayarlar'daki Gizlilik bölümünden denetleyin.",
+  "Your DeepL character allowance is used up.": "DeepL karakter hakkınız doldu.",
+  "DeepL is busy. Try again in a moment.": "DeepL meşgul. Biraz sonra yeniden deneyin.",
+  "DeepL couldn't translate the message (error {0}).": "DeepL iletiyi çeviremedi (hata {0}).",
+  "DeepL's answer had no translation in it.": "DeepL'in yanıtında çeviri yoktu.",
+  "Couldn't reach DeepL. Check the connection and try again.": "DeepL'e ulaşılamadı. Bağlantıyı denetleyip yeniden deneyin."
 }

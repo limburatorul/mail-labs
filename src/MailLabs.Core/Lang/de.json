@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Einige Bilder in diesen Signaturen liegen im Web ({0}). Sollen sie einmal heruntergeladen und in der Signatur gespeichert werden, damit sie hier angezeigt werden und mit jeder Nachricht mitgehen?",
   "Some pictures could not be downloaded; they stay links to the web.": "Einige Bilder konnten nicht heruntergeladen werden; sie bleiben Links ins Web.",
   "Dark background": "Dunkler Hintergrund",
-  "Light background": "Heller Hintergrund"
+  "Light background": "Heller Hintergrund",
+  "Translate": "Übersetzen",
+  "Show original": "Original anzeigen",
+  "Translation": "Übersetzung",
+  "DeepL API key": "DeepL-API-Schlüssel",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "„Übersetzen“ (im Menü „Mehr“ einer Nachricht) sendet den Text dieser einen Nachricht mit Ihrem eigenen DeepL-API-Schlüssel an DeepL, und nur, wenn Sie es auswählen. Nicht den Absender, die Empfänger, Bilder oder Anhänge. Mit einem kostenlosen DeepL-Schlüssel darf DeepL den Text behalten; mit einem bezahlten (Pro-)Schlüssel löscht DeepL ihn nach der Übersetzung. Einen Schlüssel erstellen Sie auf deepl.com.",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "Von DeepL übersetzt (Original: {0}). Mehr › Original anzeigen holt die Nachricht zurück.",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "Zum Übersetzen fügen Sie Ihren DeepL-API-Schlüssel in den Einstellungen unter „Datenschutz“ hinzu.",
+  "This message has no text to translate.": "Diese Nachricht enthält keinen Text zum Übersetzen.",
+  "This message is too long for DeepL to translate in one go.": "Diese Nachricht ist zu lang, um von DeepL in einem Schritt übersetzt zu werden.",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL hat den API-Schlüssel nicht akzeptiert. Prüfen Sie ihn in den Einstellungen unter „Datenschutz“.",
+  "Your DeepL character allowance is used up.": "Ihr DeepL-Zeichenkontingent ist aufgebraucht.",
+  "DeepL is busy. Try again in a moment.": "DeepL ist ausgelastet. Versuchen Sie es gleich noch einmal.",
+  "DeepL couldn't translate the message (error {0}).": "DeepL konnte die Nachricht nicht übersetzen (Fehler {0}).",
+  "DeepL's answer had no translation in it.": "Die Antwort von DeepL enthielt keine Übersetzung.",
+  "Couldn't reach DeepL. Check the connection and try again.": "DeepL ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut."
 }

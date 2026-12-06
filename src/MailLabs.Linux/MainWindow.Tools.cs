@@ -73,6 +73,7 @@ public partial class MainWindow
     void ReaderMore_Opening(object? sender, EventArgs e)
     {
         ReaderReadMenu.Header = ReadMarker.Label(ReadTargets());
+        ReaderTranslateMenu.Header = translated is null ? T("Translate") : T("Show original");
         bool real = current is { OutboxId: 0 };
         ReaderMuteMenu.IsVisible = ReaderStepsMenu.IsVisible = real;
         ReaderBlockMenu.IsVisible = real && current!.FromAddr.Length > 0;

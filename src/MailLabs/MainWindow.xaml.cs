@@ -549,7 +549,8 @@ public partial class MainWindow : Window
         if (currentMime is null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not found", ""); return; }
         if (uri.AbsolutePath == "/view")
         {
-            var html = Html.ReaderPage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On);
+            var html = translated is { } text ? Html.TextPage(text, [.. notices ?? [], (Safety.Level.Info, T("Translated by DeepL from {0}. More › Show original brings back the message.", DeepL.LanguageName(translatedFrom ?? "")))], skeletonPage || Motion.On)
+                : Html.ReaderPage(currentMime, remoteAllowed, notices, skeletonPage || Motion.On);
             e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(html)), 200, "OK",
                 $"Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: {Html.Csp(remoteAllowed)}\r\nReferrer-Policy: no-referrer");
             return;
@@ -705,6 +706,7 @@ public partial class MainWindow : Window
     void Render(Msg m, MimeMessage mime)
     {
         currentMime = mime;
+        translated = null;
         bool inSpam = Store.Folder(m.Folder)?.Role == "spam";
         bool hasRemote = mime.HtmlBody is { } h && Html.HasRemote(h);
         remoteAllowed = !inSpam && hasRemote && Trusted(m.FromAddr);
@@ -1042,6 +1044,23 @@ public partial class MainWindow : Window
     {
         if (current is null || Store.Body(current.Id) is not { } raw) return;
         Dialogs.ShowText(this, T("Message source"), Encoding.UTF8.GetString(raw));
+    }
+
+    string? translated, translatedFrom;   // the message's text in the user's language, while Translate shows it
+
+    /// <summary>The message's text sent to DeepL with the user's key and shown in their language; pressed again, the message as it came.</summary>
+    async void Translate_Click(object sender, RoutedEventArgs e)
+    {
+        if (current is not { } m || currentMime is not { } mime) return;
+        if (translated is not null) { Render(m, mime); return; }
+        Mouse.OverrideCursor = Cursors.Wait;
+        var (text, from, error) = await DeepL.Translate(s.DeepLKey, Html.BodyText(mime), DeepL.Target(Code));
+        Mouse.OverrideCursor = null;
+        if (current != m) return;   // another message opened meanwhile
+        if (error is not null) { Dialogs.Tell(this, error); return; }
+        (translated, translatedFrom) = (text, from);
+        pageWanted = true;
+        Web.CoreWebView2?.Navigate("https://mail.local/view?" + m.Id + "t");
     }
 
     void Print_Click(object sender, RoutedEventArgs e) => Web.CoreWebView2?.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);

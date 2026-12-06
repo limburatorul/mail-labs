@@ -97,6 +97,7 @@ public partial class SettingsWindow : Window
         RAccount.ItemsSource = new List<Account> { new() { Name = T("Every account"), Id = "" } }.Concat(s.Accounts).Select(x => new Choice(x.Title, x.Id)).ToList();
         RuleList.ItemsSource = s.Rules.ToList();
         SpamOn.IsChecked = s.SpamFilter;
+        DeepLKeyBox.Text = s.DeepLKey ?? "";
         Threshold.Value = s.SpamThreshold;
         var (good, bad) = Spam.Trained;
         Trained.Text = T("Trained on {0:N0} good and {1:N0} spam messages.", good, bad) + (good == 0 || bad == 0 ? " " + T("It starts deciding once it has seen some of each.") : "");
@@ -1590,6 +1591,7 @@ public partial class SettingsWindow : Window
     void SaveAll()
     {
         s.SpamFilter = SpamOn.IsChecked == true;
+        if ((DeepLKeyBox.Text ?? "").Trim() != (s.DeepLKey ?? "")) s.DeepLKey = DeepLKeyBox.Text;
         s.SpamThreshold = (int)Threshold.Value;
         s.CloseToTray = CloseToTray.IsChecked == true;
         s.InboxCategories = InboxCategories.IsChecked == true;

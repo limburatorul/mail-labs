@@ -774,6 +774,7 @@
                                                 <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
                                                 <MenuItem Header="{local:T 'View source'}" Click="Source_Click" />
                                                 <MenuItem Header="{local:T 'Print…'}" Click="Print_Click" />
+                                                <MenuItem x:Name="ReaderTranslateMenu" Header="{local:T 'Translate'}" Click="Translate_Click" />
                                                 <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
                                                 <Separator />
                                                 <MenuItem x:Name="ReaderBlockMenu" Header="{local:T 'Block sender'}" Click="BlockSender_Click" />

@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "Niektóre obrazy w tych podpisach są w sieci Web ({0}). Pobrać je raz i zachować w podpisie, aby były widoczne tutaj i wysyłane z każdą wiadomością?",
   "Some pictures could not be downloaded; they stay links to the web.": "Nie udało się pobrać niektórych obrazów; pozostają linkami do sieci Web.",
   "Dark background": "Ciemne tło",
-  "Light background": "Jasne tło"
+  "Light background": "Jasne tło",
+  "Translate": "Przetłumacz",
+  "Show original": "Pokaż oryginał",
+  "Translation": "Tłumaczenie",
+  "DeepL API key": "Klucz API DeepL",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "Przetłumacz (w menu Więcej wiadomości) wysyła do DeepL tekst tej jednej wiadomości, z Twoim własnym kluczem API DeepL, tylko po naciśnięciu. Nie nadawcę, odbiorców, obrazy ani załączniki. Przy darmowym kluczu DeepL może zachować tekst; przy płatnym (Pro) usuwa go po przetłumaczeniu. Klucz tworzy się na deepl.com.",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "Przetłumaczone przez DeepL z języka: {0}. Więcej › Pokaż oryginał przywraca wiadomość.",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "Aby tłumaczyć, dodaj klucz API DeepL w Ustawieniach, w sekcji Prywatność.",
+  "This message has no text to translate.": "Ta wiadomość nie zawiera tekstu do przetłumaczenia.",
+  "This message is too long for DeepL to translate in one go.": "Ta wiadomość jest zbyt długa, by DeepL przetłumaczył ją za jednym razem.",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL nie przyjął klucza API. Sprawdź go w Ustawieniach, w sekcji Prywatność.",
+  "Your DeepL character allowance is used up.": "Limit znaków DeepL został wyczerpany.",
+  "DeepL is busy. Try again in a moment.": "DeepL jest zajęty. Spróbuj ponownie za chwilę.",
+  "DeepL couldn't translate the message (error {0}).": "DeepL nie mógł przetłumaczyć wiadomości (błąd {0}).",
+  "DeepL's answer had no translation in it.": "Odpowiedź DeepL nie zawierała tłumaczenia.",
+  "Couldn't reach DeepL. Check the connection and try again.": "Nie można połączyć się z DeepL. Sprawdź połączenie i spróbuj ponownie."
 }

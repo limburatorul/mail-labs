@@ -906,5 +906,20 @@
   "Some pictures in these signatures are on the web ({0}). Download them once and keep them in the signature, so they show here and go with every message?": "這些簽章中的部分圖片位於網路上 ({0})。是否下載一次並儲存在簽章中，使其在此處顯示並隨每封郵件傳送?",
   "Some pictures could not be downloaded; they stay links to the web.": "部分圖片無法下載；它們仍為網路連結。",
   "Dark background": "深色背景",
-  "Light background": "淺色背景"
+  "Light background": "淺色背景",
+  "Translate": "翻譯",
+  "Show original": "顯示原文",
+  "Translation": "翻譯",
+  "DeepL API key": "DeepL API 金鑰",
+  "Translate (in the More menu of a message) sends the text of that one message to DeepL, with your own DeepL API key, only when you press it. Not the sender, the recipients, pictures or attachments. With a free DeepL key, DeepL may keep the text; with a paid (Pro) key it deletes it after translating. A key is made at deepl.com.": "「翻譯」(在郵件的「更多」功能表中)僅在您按下時,才使用您自己的 DeepL API 金鑰將這一封郵件的內文傳送給 DeepL。不會傳送寄件者、收件者、圖片或附件。使用免費 DeepL 金鑰時,DeepL 可能會保留文字;使用付費(Pro)金鑰時,翻譯後即刪除。金鑰可在 deepl.com 建立。",
+  "Translated by DeepL from {0}. More › Show original brings back the message.": "已由 DeepL 從{0}翻譯。「更多」›「顯示原文」可還原郵件。",
+  "To translate, add your DeepL API key in Settings, under Privacy.": "若要翻譯,請在「設定」的「隱私權」中新增您的 DeepL API 金鑰。",
+  "This message has no text to translate.": "此郵件沒有可翻譯的文字。",
+  "This message is too long for DeepL to translate in one go.": "此郵件太長,DeepL 無法一次翻譯。",
+  "DeepL didn't accept the API key. Check it in Settings, under Privacy.": "DeepL 未接受此 API 金鑰。請在「設定」的「隱私權」中檢查。",
+  "Your DeepL character allowance is used up.": "您的 DeepL 字元額度已用完。",
+  "DeepL is busy. Try again in a moment.": "DeepL 忙碌中。請稍後再試。",
+  "DeepL couldn't translate the message (error {0}).": "DeepL 無法翻譯此郵件(錯誤 {0})。",
+  "DeepL's answer had no translation in it.": "DeepL 的回應中沒有譯文。",
+  "Couldn't reach DeepL. Check the connection and try again.": "無法連線到 DeepL。請檢查連線後再試一次。"
 }
