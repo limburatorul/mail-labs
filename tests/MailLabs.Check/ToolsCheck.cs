@@ -323,6 +323,10 @@ static class ToolsCheck
         check(Filters.Matches(new Cond { Field = Field.From, Op = Op.EndsWith, Value = "@harborcoffee.example" }, row)
            && Filters.Matches(new Cond { Field = Field.To, Op = Op.EndsWith, Value = "@x.example" }, row),
               "colour rules: the same on list rows");
+        check(Filters.Matches(new Cond { Field = Field.From, Op = Op.Is, Value = "sofia radu" }, named, 0)
+           && Filters.Matches(new Cond { Field = Field.From, Op = Op.Is, Value = "Sofia Radu" }, row)
+           && !Filters.Matches(new Cond { Field = Field.From, Op = Op.IsNot, Value = "Sofia Radu" }, row),
+              "filters: the sender is also their name (from is \"Sofia Radu\")");
 
         // New mail's paperclip comes from the server's BODYSTRUCTURE: a PDF named only in Content-Type (no
         // Content-Disposition) is a file; a cid picture inside the HTML and a signature are not.

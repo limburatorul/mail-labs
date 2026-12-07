@@ -153,6 +153,10 @@ public static partial class Html
     const string Pictures = "img,video,svg,canvas,[background],[style*=background-image],[style*=\"url(\"]";
     const string DarkStyle = "<style>html{filter:invert(1);background:#ececec}" + Pictures + "{filter:invert(1)}:is(" + Pictures + ") :is(" + Pictures + "){filter:none}</style>";
 
+    /// <summary>For the compose editor: puts the dark look on its page or takes it off, without touching what is written.</summary>
+    public static string DarkScript(bool dark) =>
+        "document.getElementById('ml-dark')?.remove();" + (dark ? "document.head.insertAdjacentHTML('beforeend'," + System.Text.Json.JsonSerializer.Serialize(DarkStyle.Replace("<style>", "<style id=\"ml-dark\">")) + ");" : "");
+
     /// <summary>The reader's text size in percent (Settings.ReaderZoom); the window sets it.</summary>
     public static int Zoom { get; set; } = 100;
 

@@ -65,9 +65,11 @@ public partial class ComposeWindow : Window
         changed = false;
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         Closing += Window_Closing;
+        ShowDark();
         WebEditor.Guard(Editor);
         Editor.NavigationCompleted += async (_, _) =>
         {
+            await Editor.InvokeScript(Html.DarkScript(s.ReaderDark));
             initialHtml = await BodyHtml();   // the editor's own spelling of the starting text, to tell later whether anything was typed
             if (template is not null) { await ApplyTemplate(template, atStart: true); template = null; }
             if ((To.Text ?? "").Length > 0 && mode != ComposeMode.Forward) { Editor.Focus(); await Editor.InvokeScript("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);"); }
@@ -222,6 +224,23 @@ public partial class ComposeWindow : Window
     }
 
     Task<string> BodyHtml() => WebEditor.Read(Editor, body);
+
+    /// <summary>The same dark or light background as the reader's moon/sun button; only how it looks here, the mail is sent as written.</summary>
+    async void Dark_Click(object? sender, RoutedEventArgs e)
+    {
+        s.ReaderDark = !s.ReaderDark;
+        s.Save();
+        ShowDark();
+        await Editor.InvokeScript(Html.DarkScript(s.ReaderDark));
+    }
+
+    void ShowDark()
+    {
+        var tip = s.ReaderDark ? T("Light background") : T("Dark background");
+        DarkButton.Content = s.ReaderDark ? Icons.Sun : Icons.Moon;
+        ToolTip.SetTip(DarkButton, tip);
+        Avalonia.Automation.AutomationProperties.SetName(DarkButton, tip);
+    }
 
     async Task<MimeMessage?> Build(bool forSending)
     {

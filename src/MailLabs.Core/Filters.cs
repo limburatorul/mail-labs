@@ -49,7 +49,7 @@ public static partial class Filters
 
     static IEnumerable<string>? Addresses(Field f, MimeMessage m) => f switch
     {
-        Field.From => m.From.Mailboxes.Select(a => a.Address),
+        Field.From => m.From.Mailboxes.SelectMany(a => new[] { a.Address, a.Name ?? "" }),   // "is Frostpane reviews" means the sender's name too
         Field.To => m.To.Mailboxes.Select(a => a.Address),
         Field.Cc => m.Cc.Mailboxes.Select(a => a.Address),
         Field.AnyRecipient => m.To.Mailboxes.Concat(m.Cc.Mailboxes).Select(a => a.Address),
@@ -99,7 +99,7 @@ public static partial class Filters
         };
         return c.Field switch
         {
-            Field.From => CompareAddresses(c.Op, t, [m.FromAddr], c.Value),
+            Field.From => CompareAddresses(c.Op, t, [m.FromAddr, m.FromName], c.Value),
             Field.To or Field.Cc or Field.AnyRecipient => CompareAddresses(c.Op, t, AddressesIn(t), c.Value),
             _ => Compare(c.Op, t, c.Value),
         };

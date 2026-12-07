@@ -60,6 +60,7 @@ public partial class ComposeWindow : Window
         Loaded += async (_, _) =>
         {
             var pgp = ShowPgp(start: true);
+            ShowDark();
             await InitEditor();
             await pgp;
         };
@@ -146,6 +147,7 @@ public partial class ComposeWindow : Window
         w.NavigationCompleted += async (_, _) =>
         {
             await w.ExecuteScriptAsync("document.getElementById('ed').addEventListener('input', () => document.title = 'changed')");
+            await w.ExecuteScriptAsync(Html.DarkScript(s.ReaderDark));
             if (To.Text.Length > 0 && mode != ComposeMode.Forward) { Editor.Focus(); await w.ExecuteScriptAsync("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);"); }
             else To.Focus();
         };
@@ -157,6 +159,23 @@ public partial class ComposeWindow : Window
     }
 
     System.Windows.Threading.DispatcherTimer? keep;
+
+    /// <summary>The same dark or light background as the reader's moon/sun button; only how it looks here, the mail is sent as written.</summary>
+    async void Dark_Click(object sender, RoutedEventArgs e)
+    {
+        s.ReaderDark = !s.ReaderDark;
+        s.Save();
+        ShowDark();
+        if (Editor.CoreWebView2 is { } w) await w.ExecuteScriptAsync(Html.DarkScript(s.ReaderDark));
+    }
+
+    void ShowDark()
+    {
+        var tip = s.ReaderDark ? T("Light background") : T("Dark background");
+        DarkButton.Content = s.ReaderDark ? "" : "";
+        DarkButton.ToolTip = tip;
+        System.Windows.Automation.AutomationProperties.SetName(DarkButton, tip);
+    }
 
     /// <summary>WebView2's process died: the editor is loaded again (made anew when the control itself is gone) with the text as last remembered, and says so.</summary>
     async void EditorFailed(bool gone)
