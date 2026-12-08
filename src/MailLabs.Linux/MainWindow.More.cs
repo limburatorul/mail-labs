@@ -343,6 +343,14 @@ public partial class MainWindow
 
     static List<Msg> RowOf(object? sender) => (sender as Control)?.DataContext is Msg r ? r.Members ?? [r] : [];
 
+    /// <summary>The row's Archive button only where it can archive: an account without an Archive folder doesn't show it.</summary>
+    static bool CanArchive(object? row) => row is Msg r && (r.Members ?? [r]).Any(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id);
+
+    void QuickArchive_Shown(object? sender, EventArgs e)
+    {
+        if (sender is Control b) b.IsVisible = CanArchive(b.DataContext);
+    }
+
     void QuickArchive_Click(object? sender, RoutedEventArgs e)
     {
         var msgs = RowOf(sender).Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();

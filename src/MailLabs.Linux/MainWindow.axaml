@@ -27,7 +27,7 @@
     <DataTemplate x:Key="QuickActions">
       <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
         <StackPanel Orientation="Horizontal">
-          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+          <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Archive}" ToolTip.Tip="{local:T 'Archive'}" Click="QuickArchive_Click" DataContextChanged="QuickArchive_Shown" />
           <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Snooze}" ToolTip.Tip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
           <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.Bell}" ToolTip.Tip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
           <Button Classes="icon" Width="30" Height="30" FontSize="14" Content="{x:Static local:Icons.MailRead}" ToolTip.Tip="{Binding ReadLabel}" Click="QuickRead_Click" />

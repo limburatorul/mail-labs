@@ -24,7 +24,7 @@
         <DataTemplate x:Key="QuickActionsTemplate">
             <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
                 <StackPanel Orientation="Horizontal">
-                    <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" />
+                    <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" Loaded="QuickArchive_Loaded" DataContextChanged="QuickArchive_Context" />
                     <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
                     <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
                     <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
