@@ -794,8 +794,9 @@ public sealed class AccountSync(Account account)
             }
             catch (Exception e) when (!c.IsConnected || e is IOException or ProtocolException)
             {
-                // The connection dropped mid-job: the job runs again after reconnecting.
-                jobs.Writer.TryWrite(j);
+                // The connection dropped mid-job: the job runs again after reconnecting. Unless the server did it and only its answer
+                // couldn't be read: doing it again would do it twice.
+                if (!Garbled(e)) jobs.Writer.TryWrite(j);
                 throw;
             }
         }
@@ -810,13 +811,22 @@ public sealed class AccountSync(Account account)
             // A draft saved again replaces the server's older copy, also when deleting that one was never sent (the app was closed first).
             IList<UniqueId> older = folder.Role == "drafts" && m.MessageId is { Length: > 0 } mid ? await f.SearchAsync(SearchQuery.HeaderContains("Message-ID", mid), ct) : [];
             var mflags = (flags.HasFlag(MF.Seen) ? MessageFlags.Seen : 0) | (flags.HasFlag(MF.Draft) ? MessageFlags.Draft : 0) | (flags.HasFlag(MF.Flagged) ? MessageFlags.Flagged : 0);
-            var uid = await f.AppendAsync(new AppendRequest(m, mflags), ct);
+            UniqueId? uid;
+            // Stored, but the answer can't be read (SmarterMail): it isn't sent again; the next sync finds it by its Message-ID.
+            try { uid = await f.AppendAsync(new AppendRequest(m, mflags), ct); }
+            catch (ImapProtocolException e) when (Garbled(e)) { return 0; }
             if (older.Count > 0) await Expunge(f, older, ct);
             return uid?.Id ?? 0;
         }, async (folder, uid) => await Expunge(await Open(c, folder.Path, FolderAccess.ReadWrite, ct), [new UniqueId((uint)uid)], ct));
         if (again || said.Length > 0) problem = said;
         return paths;
     }
+
+    /// <summary>
+    /// The server did what was asked but its answer is malformed: SmarterMail ends a command with an empty response code,
+    /// "OK [] …", which MailKit can't read, and the connection is dropped. What was asked mustn't be asked again.
+    /// </summary>
+    static bool Garbled(Exception e) => e is ImapProtocolException && e.Message.StartsWith("Syntax error in", StringComparison.Ordinal) && e.Message.Contains("response code", StringComparison.Ordinal);
 
     static async Task Expunge(IMailFolder f, IList<UniqueId> uids, CancellationToken ct)
     {
