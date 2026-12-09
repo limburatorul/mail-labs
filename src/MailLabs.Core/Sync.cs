@@ -1141,9 +1141,14 @@ public sealed class AccountSync(Account account)
         // Flag changes made elsewhere (read on the phone, starred on the web).
         IList<IMessageSummary> changed;
         var flagReq = MessageSummaryItems.UniqueId | MessageSummaryItems.Flags;
-        if (!fresh && row.ModSeq > 0 && f.Supports(FolderFeature.ModSequences))
-            changed = f.HighestModSeq == (ulong)row.ModSeq ? [] : await f.FetchAsync(0, -1, new FetchRequest(flagReq) { ChangedSince = (ulong)row.ModSeq }, ct);
-        else
+        changed = [];
+        bool asked = false;
+        // An empty folder has no 1:*: SmarterMail answers that with BAD. Some servers also refuse CHANGEDSINCE itself; then the plain way below.
+        if (!fresh && row.ModSeq > 0 && f.Supports(FolderFeature.ModSequences) && (f.Count == 0 || f.HighestModSeq == (ulong)row.ModSeq)) asked = true;
+        else if (!fresh && row.ModSeq > 0 && f.Supports(FolderFeature.ModSequences))
+            try { changed = await f.FetchAsync(0, -1, new FetchRequest(flagReq) { ChangedSince = (ulong)row.ModSeq }, ct); asked = true; }
+            catch (ImapCommandException e) when (e.Response == ImapCommandResponse.Bad) { }
+        if (!asked)
         {
             var recent = server.OrderByDescending(u => u.Id).Take(1000).Where(u => local.ContainsKey(u.Id)).ToList();
             changed = recent.Count == 0 ? [] : await f.FetchAsync(recent, new FetchRequest(flagReq), ct);
