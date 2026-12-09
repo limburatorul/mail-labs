@@ -848,7 +848,7 @@ public partial class MainWindow : Window
 
     async void Compose(ComposeMode mode, string? to = null)
     {
-        var m = mode == ComposeMode.New ? null : Selected().FirstOrDefault() ?? current;
+        var m = mode == ComposeMode.New ? null : current ?? Selected().FirstOrDefault();   // the message being read (one picked in its conversation, too), not the newest of its row
         if (mode != ComposeMode.New && m is null) return;
         var acc = AccountFor(m);
         if (acc is null) { Settings_Click(this, new RoutedEventArgs()); return; }
@@ -1038,7 +1038,7 @@ public partial class MainWindow : Window
 
     void SaveEml_Click(object sender, RoutedEventArgs e)
     {
-        var m = Selected().FirstOrDefault() ?? current;
+        var m = current ?? Selected().FirstOrDefault();   // the message being read (one picked in its conversation, too), not the newest of its row
         if (m is null || Store.Body(m.Id) is not { } raw) return;
         var d = new SaveFileDialog { FileName = Files.Safe(m.ShownSubject) + ".eml", Filter = T("Email message") + "|*.eml" };
         if (d.ShowDialog(this) == true) File.WriteAllBytes(d.FileName, raw);

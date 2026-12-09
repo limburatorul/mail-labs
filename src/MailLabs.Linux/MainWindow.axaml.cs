@@ -748,7 +748,7 @@ public partial class MainWindow : Window
 
     async void Compose(ComposeMode mode, string? to = null, MessageTemplate? template = null)
     {
-        var m = mode == ComposeMode.New ? null : Selected().FirstOrDefault() ?? current;
+        var m = mode == ComposeMode.New ? null : current ?? Selected().FirstOrDefault();   // the message being read (one picked in its conversation, too), not the newest of its row
         if (mode != ComposeMode.New && m is null) return;
         var acc = AccountFor(m);
         if (acc is null) { await OpenSettings(); return; }
@@ -890,7 +890,7 @@ public partial class MainWindow : Window
 
     async void SaveEml_Click(object? sender, RoutedEventArgs e)
     {
-        var m = Selected().FirstOrDefault() ?? current;
+        var m = current ?? Selected().FirstOrDefault();   // the message being read (one picked in its conversation, too), not the newest of its row
         if (m is null || Store.Body(m.Id) is not { } raw) return;
         var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = Files.Safe(m.ShownSubject) + ".eml" });
         if (f?.TryGetLocalPath() is { } path) File.WriteAllBytes(path, raw);
