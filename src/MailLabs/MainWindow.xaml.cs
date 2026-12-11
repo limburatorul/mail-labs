@@ -633,7 +633,8 @@ public partial class MainWindow : Window
         var dv = new System.Windows.Media.DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            dc.DrawEllipse((System.Windows.Media.Brush)FindResource("Accent"), null, new Point(16, 16), 16, 16);
+            // Red with a white ring, as other apps' badges: the theme's accent (orange, light blue) was hard to read on the taskbar.
+            dc.DrawEllipse(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xD9, 0x1E, 0x18)), new System.Windows.Media.Pen(System.Windows.Media.Brushes.White, 1.5), new Point(16, 16), 15, 15);
             var ft = new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 new System.Windows.Media.Typeface(FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), text.Length > 2 ? 13 : text.Length > 1 ? 17 : 20,
                 System.Windows.Media.Brushes.White, 1);
