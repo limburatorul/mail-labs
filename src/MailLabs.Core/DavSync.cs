@@ -91,7 +91,13 @@ public static class DavSync
     public static DavCollection Local(bool contacts) => new("local", "", contacts ? "contacts" : "calendar", "", T("On this computer"), "", false, true, "", "", "", null, "");
 
     /// <summary>Where a new event can go: this computer first, then every calendar switched on that can be written.</summary>
-    public static List<DavCollection> Calendars() => [Local(false), .. Store.DavCollections().Where(c => c.Kind == "calendar" && c.Enabled && !c.ReadOnly)];
+    public static List<DavCollection> Calendars() => [Local(false), .. Store.DavCollections().Where(c => c.Kind == "calendar" && c.Enabled && !c.ReadOnly && Holds(c, "VEVENT"))];
+
+    /// <summary>Where a new task can go: this computer, then every calendar or task list on a server that takes tasks (VTODO).</summary>
+    public static List<DavCollection> TaskLists() => [Local(false), .. Store.DavCollections().Where(c => c.Kind == "calendar" && c.Enabled && !c.ReadOnly && Holds(c, "VTODO"))];
+
+    /// <summary>A server that doesn't say which components a calendar takes is taken to take both.</summary>
+    static bool Holds(DavCollection c, string comp) => c.Components.Length == 0 || c.Components.Split(',').Contains(comp);
 
     /// <summary>Where a new contact can go, the same way.</summary>
     public static List<DavCollection> AddressBooks() => [Local(true), .. Store.DavCollections().Where(c => c.Kind == "contacts" && c.Enabled && !c.ReadOnly)];
@@ -130,16 +136,23 @@ public static class DavSync
         try
         {
             if (Problem(a) is { } p) return p;
-            using var http = new DavHttp(a.User, a.Password!);
+            if (a.Feed) { await SyncFeed(a, ct); return null; }
+            using var http = Http(a);
             await Discover(http, a, ct);
             return null;
         }
         catch (Exception e) { return Explain(e); }
     }
 
+    static DavHttp Http(DavAccount a) => a.Google
+        ? new DavHttp(a.User, "", async ct => await GoogleAuth.AccessToken(a.Password!, ct))
+        : new DavHttp(a.User, a.Password!);
+
     static string? Problem(DavAccount a)
     {
-        if (DavPresets.IsGoogle(a.Url) || DavPresets.IsGoogle(a.CardUrl) || DavPresets.IsGoogle(a.User)) return T("Google Calendar and Contacts need a Google sign-in (OAuth), which Mail Labs doesn't support yet.");
+        if (a.Feed) return FeedUrl(a.Url) is null ? T("That doesn't look like a calendar address.") : null;
+        bool google = DavPresets.IsGoogle(a.Url) || DavPresets.IsGoogle(a.CardUrl) || DavPresets.IsGoogle(a.User);
+        if (google && !a.Google) return T("Google Calendar and Contacts need Sign in with Google.");
         if (a.Password is null) return T("Password needed");
         if (ServiceUrl(a, false) is null) return T("That doesn't look like a server address.");
         return null;
@@ -162,7 +175,8 @@ public static class DavSync
         {
             if (Problem(a) is { } p) { Report(a, p, true); return; }
             Report(a, T("Syncing…"));
-            using var http = new DavHttp(a.User, a.Password!);
+            if (a.Feed) { await SyncFeed(a, ct); return; }
+            using var http = Http(a);
             var notes = new List<string>();
             bool changed = false;
             foreach (var (col, found) in await Discover(http, a, ct))
@@ -180,6 +194,52 @@ public static class DavSync
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (Exception e) { Report(a, Explain(e), true); }   // anything at all: shown, and tried again next round
+    }
+
+    // ---------- calendar subscriptions (.ics feeds) ----------
+
+    static readonly HttpClient feeds = new() { Timeout = TimeSpan.FromSeconds(60) };
+
+    /// <summary>webcal:// is https:// (http:// stays http://); anything else isn't a feed.</summary>
+    public static Uri? FeedUrl(string url)
+    {
+        url = url.Trim();
+        if (url.StartsWith("webcals://", StringComparison.OrdinalIgnoreCase)) url = "https://" + url[10..];
+        else if (url.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase)) url = "https://" + url[9..];
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http" ? u : null;
+    }
+
+    static async Task<string> FetchFeed(DavAccount a, CancellationToken ct)
+    {
+        using var r = await feeds.GetAsync(FeedUrl(a.Url)!, ct);
+        if (!r.IsSuccessStatusCode) throw new DavException(T("The calendar address answered {0}.", (int)r.StatusCode));
+        var text = await r.Content.ReadAsStringAsync(ct);
+        if (!text.Contains("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase)) throw new DavException(T("That address isn't a calendar (.ics)."));
+        return text;
+    }
+
+    /// <summary>A subscription is read again whole; when it changed, its events here are replaced by the feed's.</summary>
+    static async Task SyncFeed(DavAccount a, CancellationToken ct)
+    {
+        var url = FeedUrl(a.Url)!.AbsoluteUri;
+        var text = await FetchFeed(a, ct);
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+        if (Store.DavCollections(a.Id).Count == 0)
+            Store.SaveDavCollections(a.Id, ["calendar"], [("calendar", new Dav.Found(url, a.Title, "", true, "VEVENT", "", ""))]);
+        var col = Store.DavCollections(a.Id)[0];
+        if (col.Enabled && col.CTag != hash)
+        {
+            var events = Pim.ReadIcs(text);
+            Store.ClearDavCollection(col.Id);
+            foreach (var e in events)
+            {
+                e.Calendar = col.Id;
+                Store.PutServerEvent(col.Id, e.Uid, hash, "", e);
+            }
+            Store.SetDavState(col.Id, hash, "", "", true);
+            Changed?.Invoke();
+        }
+        Report(a, "");
     }
 
     /// <summary>The account's CalDAV and CardDAV servers: the preset's for an email address, else the address given.</summary>
@@ -257,23 +317,26 @@ public static class DavSync
             Store.DavUndelete(col.Id, href);
         }
 
-        // 2. changed here
-        var versions = Store.DavRows(events, col.Id).ToDictionary(r => r.Id, r => r.Dirty);
+        // 2. changed here (a calendar's tasks go with its events: CalDAV keeps both in one collection)
+        var kind = events ? Store.DavKind.Events : Store.DavKind.Contacts;
+        var versions = Store.DavRows(kind, col.Id).ToDictionary(r => (r.Id, kind), r => r.Dirty);
+        if (events) foreach (var r in Store.DavRows(Store.DavKind.Tasks, col.Id)) versions[(r.Id, Store.DavKind.Tasks)] = r.Dirty;
         var dirty = events
-            ? Store.DirtyEvents(col.Id).Select(e => (e.Id, e.Href, e.ETag, Body: Pim.WriteIcs([e]), Copy: (Action)(() => Store.KeepOnThisComputer(e))))
-            : Store.DirtyContacts(col.Id).Select(k => (k.Id, k.Href, k.ETag, Body: Pim.WriteVcf([k]), Copy: (Action)(() => Store.KeepOnThisComputer(k))));
+            ? Store.DirtyEvents(col.Id).Select(e => (e.Id, Kind: kind, e.Href, e.ETag, Body: Pim.WriteIcs([e]), Copy: (Action)(() => Store.KeepOnThisComputer(e))))
+                .Concat(Store.DirtyTasks(col.Id).Select(t => (t.Id, Kind: Store.DavKind.Tasks, t.Href, t.ETag, Body: Pim.WriteTodo(t), Copy: (Action)(() => Store.KeepOnThisComputer(t)))))
+            : Store.DirtyContacts(col.Id).Select(k => (k.Id, Kind: kind, k.Href, k.ETag, Body: Pim.WriteVcf([k]), Copy: (Action)(() => Store.KeepOnThisComputer(k))));
         foreach (var item in dirty.ToList())
         {
             bool isNew = item.Href.Length == 0;
             var href = isNew ? Uri.UnescapeDataString(url.AbsolutePath).TrimEnd('/') + "/" + Guid.NewGuid().ToString("N") + (card ? ".vcf" : ".ics") : item.Href;
             var r = await http.Send("PUT", Res(url, href), item.Body, null, ct, card ? "text/vcard; charset=utf-8" : "text/calendar; charset=utf-8",
                 ifMatch: isNew ? null : item.ETag, ifNoneMatch: isNew);
-            if (r.Ok) { Store.DavUploaded(events, item.Id, versions.GetValueOrDefault(item.Id), href, r.ETag, item.Body); continue; }
+            if (r.Ok) { Store.DavUploaded(item.Kind, item.Id, versions.GetValueOrDefault((item.Id, item.Kind)), href, r.ETag, item.Body); continue; }
             if (r.Status >= 500) throw new DavException(T("The server answered {0}", r.Status));
             // 412: changed on the server meanwhile; 403: read-only; anything else refused. The server's version wins,
             // the one made here stays on this computer.
-            if (isNew) Store.MoveToThisComputer(events, item.Id);
-            else { item.Copy(); Store.DavDiscard(events, item.Id); }
+            if (isNew) Store.MoveToThisComputer(item.Kind, item.Id);
+            else { item.Copy(); Store.DavDiscard(item.Kind, item.Id); }
             notes.Add(r.Status == 412
                 ? T("{0}: an item changed here and on the server; the server's version is shown, yours is kept in On this computer.", col.Name)
                 : T("{0}: the server didn't take a change ({1}); it is kept in On this computer.", col.Name, r.Status));
@@ -281,7 +344,8 @@ public static class DavSync
         }
 
         // 3. changed there
-        var local = Store.DavRows(events, col.Id).Where(r => r.Href.Length > 0).GroupBy(r => r.Href).ToDictionary(g => g.Key, g => g.First().ETag);
+        var local = Store.DavRows(kind, col.Id).Concat(events ? Store.DavRows(Store.DavKind.Tasks, col.Id) : [])
+            .Where(r => r.Href.Length > 0).GroupBy(r => r.Href).ToDictionary(g => g.Key, g => g.First().ETag);
         var fetch = new List<string>();
         var gone = new List<string>();
         string token = col.Token, ctag = now.CTag;
@@ -320,13 +384,21 @@ public static class DavSync
             var (found, missing) = Dav.Resources(r.Body, r.Url, card);
             foreach (var (href, etag, data) in found)
             {
-                if (events) { if (Pim.ReadIcs(data).FirstOrDefault() is { } e) Store.PutServerEvent(col.Id, href, etag, data, e); }
+                if (events)
+                {
+                    if (Pim.ReadIcs(data).FirstOrDefault() is { } e) Store.PutServerEvent(col.Id, href, etag, data, e);
+                    else if (Pim.ReadTodo(data).FirstOrDefault() is { } t) Store.PutServerTask(col.Id, href, etag, data, t);
+                }
                 else if (Pim.ReadVcf(data, withoutEmail: true).FirstOrDefault() is { } k) Store.PutServerContact(col.Id, href, etag, data, k);
             }
             gone.AddRange(missing);
             changed |= found.Count + missing.Count > 0;
         }
-        foreach (var href in gone.Distinct()) Store.DavRemove(events, col.Id, href);
+        foreach (var href in gone.Distinct())
+        {
+            Store.DavRemove(kind, col.Id, href);
+            if (events) Store.DavRemove(Store.DavKind.Tasks, col.Id, href);
+        }
         changed |= gone.Count > 0;
         Store.SetDavState(col.Id, ctag, token, "", synced: true);
         return changed;

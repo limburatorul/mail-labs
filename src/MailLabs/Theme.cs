@@ -11,11 +11,16 @@ namespace MailLabs;
 /// </summary>
 public static class Theme
 {
-    public static Palette[] All => Palette.All;
+    public static Palette[] All => S.CustomTheme is { } own ? [.. Palette.All, own with { Key = "custom", Name = Strings.T("My theme") }] : Palette.All;
 
     public static Palette Current { get; private set; } = Palette.All[1];
     public static event Action? Changed;
     static bool listening;
+    static Settings? settings;
+    static Settings S => settings ?? Mailer.S;
+    /// <summary>The settings the theme reads (own theme, backdrop), before <see cref="Mailer.Start"/> has them.</summary>
+    public static void Use(Settings s) => settings = s;
+    public static readonly bool Mica = Environment.OSVersion.Version.Build >= 22621;   // DWMWA_SYSTEMBACKDROP_TYPE arrived in 22H2
 
     static bool WindowsIsDark() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
@@ -31,7 +36,7 @@ public static class Theme
                 listening = true;
                 SystemEvents.UserPreferenceChanged += (_, e) =>
                 {
-                    if (e.Category == UserPreferenceCategory.General && Mailer.S.Theme == "system")
+                    if (e.Category == UserPreferenceCategory.General && S.Theme == "system")
                         Application.Current.Dispatcher.BeginInvoke(() => Apply("system"));
                 };
             }
@@ -57,6 +62,8 @@ public static class Theme
         B("Ground", ground);
         if (t.Sky is { } sky)
             r["Ground"] = Frozen(new LinearGradientBrush(C(sky), ground, 90));
+        // The main window's ground lets Windows 11's acrylic through (sidebar and the gaps between cards), tinted with the theme.
+        ApplyGlass();
         B("Glass", card);
         B("ReaderCard", card);
         if (t.Dark)
@@ -125,6 +132,18 @@ public static class Theme
 
     static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
     static Color WithAlpha(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
+    /// <summary>Only the main window's ground over the backdrop: the settings sliders call it on every move, without rebuilding the theme.</summary>
+    public static void ApplyGlass()
+    {
+        var t = Current; var r = Application.Current.Resources; var s = S; Color ground = C(t.Ground);
+        byte see = (byte)Math.Round(255 * (1 - Math.Clamp(s.Transparency, 0, 90) / 100.0));
+        double lit = Math.Clamp(s.GlassBrightness, -100, 100) / 100.0;
+        Color Glassy(Color c) => WithAlpha(Mix(c, lit < 0 ? Colors.Black : Colors.White, Math.Abs(lit)), see);
+        r["GroundGlass"] = !Mica || s.Backdrop == 1 ? r["Ground"] : t.Sky is { } sky
+            ? Frozen(new LinearGradientBrush(Glassy(C(sky)), Glassy(ground), 90))
+            : Frozen(new SolidColorBrush(Glassy(ground)));
+    }
+
     static Color Mix(Color a, Color b, double by) =>
         Color.FromArgb(a.A, (byte)(a.R + (b.R - a.R) * by), (byte)(a.G + (b.G - a.G) * by), (byte)(a.B + (b.B - a.B) * by));
     static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }

@@ -633,7 +633,7 @@ public static class Mailer
     /// <summary>The account's password, or for one signed in with Google a fresh access token (XOAUTH2).</summary>
     internal static async Task SignIn(IMailService server, Account a, string user, CancellationToken ct)
     {
-        if (a.Auth == "google") await server.AuthenticateAsync(new SaslMechanismOAuth2(user, await GoogleAuth.AccessToken(a.Password ?? "", ct)), ct);
+        if (a.Auth is "google" or "microsoft") await server.AuthenticateAsync(new SaslMechanismOAuth2(user, await GoogleAuth.AccessToken(a.Password ?? "", ct, a.Auth == "microsoft")), ct);
         else await server.AuthenticateAsync(user, a.Password ?? "", ct);
     }
 
@@ -663,7 +663,7 @@ public static class Mailer
             await s.DisconnectAsync(true, ct);
             return null;
         }
-        catch (AuthenticationException e) when (a.Auth == "google") { return e.Message; }
+        catch (AuthenticationException e) when (a.Auth is "google" or "microsoft") { return e.Message; }
         catch (AuthenticationException) { return T("The server didn't accept the user name or password. Gmail, Yahoo and iCloud need an app password; Outlook.com and Microsoft 365 need Microsoft sign-in, which Mail Labs doesn't support yet."); }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or SslHandshakeException or ProtocolException or CommandException or OperationCanceledException or TimeoutException)
         { return e.Message; }
@@ -785,7 +785,7 @@ public sealed class AccountSync(Account account)
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (AuthenticationException)
             {
-                Mailer.Report(Account, Account.Auth == "google" ? T("Google sign-in has expired: sign in again in Settings, Accounts.") : T("Wrong password"), true);
+                Mailer.Report(Account, Account.Auth == "google" ? T("Google sign-in has expired: sign in again in Settings, Accounts.") : Account.Auth == "microsoft" ? T("Microsoft sign-in has expired: sign in again in Settings, Accounts.") : T("Wrong password"), true);
                 CheckFailed("Wrong password");
                 await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
             }

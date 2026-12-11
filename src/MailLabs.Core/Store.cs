@@ -61,6 +61,12 @@ public sealed class TaskItem : Notify
     bool done;
     public bool Done { get => done; set { done = value; RaiseAll(); } }
     public string Notes { get; set; } = "";
+    /// <summary>The task list it is in: "local" (this computer) or a CalDAV collection's id; the rest as for <see cref="CalEvent"/>.</summary>
+    public string List { get; set; } = "local";
+    public string Uid { get; set; } = Guid.NewGuid().ToString();
+    public string Href { get; set; } = "";
+    public string ETag { get; set; } = "";
+    public string Raw { get; set; } = "";
     public string DueText => Due is { } d ? (d.Date == DateTime.Today ? T("Today, {0}", d.ToString("t")) : DayAndTime(d)) : "";
     public bool Overdue => !done && Due is { } d && d < DateTime.Now;
 }
@@ -735,21 +741,44 @@ public static partial class Store
 
     // ---------- tasks ----------
 
+    const string TaskCols = "id, title, due, done, notes, list, uid, href, etag, raw";
     static TaskItem ReadTask(SqliteDataReader r) => new()
     {
         Id = r.GetInt64(0), Title = r.GetString(1), Due = r.IsDBNull(2) ? null : new DateTime(r.GetInt64(2)), Done = r.GetInt64(3) != 0, Notes = r.GetString(4),
+        List = r.GetString(5), Uid = r.GetString(6), Href = r.GetString(7), ETag = r.GetString(8), Raw = r.GetString(9),
     };
 
-    public static List<TaskItem> Tasks() => Query("SELECT id, title, due, done, notes FROM tasks ORDER BY done, due IS NULL, due, created DESC", ReadTask);
+    public static List<TaskItem> Tasks() => Query($"SELECT {TaskCols} FROM tasks ORDER BY done, due IS NULL, due, created DESC", ReadTask);
 
+    /// <summary>A task on a server is marked changed, and uploaded at the next sync; moved to another list, the old one loses it.</summary>
     public static void SaveTask(TaskItem t)
     {
         object? due = t.Due?.Ticks;
-        if (t.Id == 0) t.Id = (long)Scalar("INSERT INTO tasks(title, due, done, notes, created) VALUES($1,$2,$3,$4,$5) RETURNING id", t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks)!;
-        else Run("UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5 WHERE id=$1", t.Id, t.Title, due, t.Done ? 1 : 0, t.Notes);
+        using var c = Open();
+        if (t.Id > 0)
+        {
+            var row = Query(c, "SELECT list, href, etag FROM tasks WHERE id=$1", r => (List: r.GetString(0), Href: r.GetString(1), ETag: r.GetString(2)), t.Id).FirstOrDefault();
+            if (row.List is not null && row.List != t.List)
+            {
+                if (row.Href.Length > 0) Tombstone(c, row.List, row.Href, row.ETag);
+                Exec(c, "DELETE FROM tasks WHERE id=$1", t.Id);
+                t.Id = 0; t.Href = ""; t.ETag = "";
+            }
+        }
+        int dirty = t.List == "local" ? 0 : 1;
+        if (t.Id == 0) t.Id = Query(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+            r => r.GetInt64(0), t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, t.List, t.Uid, dirty)[0];
+        else Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, dirty=CASE WHEN $6 THEN dirty+1 ELSE 0 END WHERE id=$1", t.Id, t.Title, due, t.Done ? 1 : 0, t.Notes, dirty);
+        if (dirty > 0) DavDirty?.Invoke();
     }
 
-    public static void DeleteTask(long id) => Run("DELETE FROM tasks WHERE id=$1", id);
+    public static void DeleteTask(long id)
+    {
+        using var c = Open();
+        var row = Query(c, "SELECT list, href, etag FROM tasks WHERE id=$1", r => (List: r.GetString(0), Href: r.GetString(1), ETag: r.GetString(2)), id).FirstOrDefault();
+        if (row.Href is { Length: > 0 }) Tombstone(c, row.List, row.Href, row.ETag);
+        Exec(c, "DELETE FROM tasks WHERE id=$1", id);
+    }
 
     // ---------- small things ----------
 

@@ -65,4 +65,27 @@ public partial class MainWindow
             UpdateProgress.Visibility = Visibility.Collapsed;
         }
     }
+
+    // Windows 11 acrylic behind the window: the sidebar and the gaps between the cards show it through GroundGlass.
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Thickness4 margins);
+    record struct Thickness4(int L, int R, int T, int B);
+
+    void Window_SourceInitialized(object? sender, EventArgs e)
+    {
+        if (!Theme.Mica) return;
+        var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this);
+        src.CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
+        var m = new Thickness4(-1, -1, -1, -1);
+        DwmExtendFrameIntoClientArea(src.Handle, ref m);
+        void Apply()
+        {
+            int d = Theme.Current.Dark ? 1 : 0;   // the backdrop follows the theme, not Windows
+            DwmSetWindowAttribute(src.Handle, 20, ref d, sizeof(int));
+            int b = Math.Clamp(Mailer.S.Backdrop, 1, 3);   // DWMWA_SYSTEMBACKDROP_TYPE: 1 none, 2 Mica, 3 acrylic
+            DwmSetWindowAttribute(src.Handle, 38, ref b, sizeof(int));
+        }
+        Apply();
+        Theme.Changed += Apply;
+    }
 }

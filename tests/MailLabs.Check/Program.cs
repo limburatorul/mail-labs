@@ -259,6 +259,25 @@ Check(Kinds.Of("bob@x.com", h => h == "Auto-Submitted" ? "no" : null) == Kinds.P
 
 // ---- tracking pixels ----
 var tracked = "<p>Hi</p><img src=\"https://shop.com/logo.png\" width=\"120\"><img src=\"https://x.list-manage.com/track/open.php?u=1\"><img src=\"https://a.b/c.gif\" width=\"1\" height=\"1\">";
+Check(DavSync.FeedUrl("webcal://cal.example/f.ics")?.AbsoluteUri == "https://cal.example/f.ics" && DavSync.FeedUrl("webcals://x.example/a")?.Scheme == "https" && DavSync.FeedUrl("ftp://x/a") is null, "a webcal:// subscription is read over https, other schemes aren't feeds");
+{
+    var todo = new TaskItem { Title = "Pay, rent; now", Notes = "line1\nline2", Due = new DateTime(2026, 12, 20, 9, 30, 0), Done = true };
+    var todoBack = Pim.ReadTodo(Pim.WriteTodo(todo)).Single();
+    Check(todoBack.Uid == todo.Uid && todoBack.Title == todo.Title && todoBack.Notes == todo.Notes && todoBack.Due == todo.Due && todoBack.Done, "a task goes to a CalDAV server and back as the same VTODO");
+    Check(Pim.ReadIcs(Pim.WriteTodo(todo)).Count == 0 && Pim.ReadTodo("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nDTSTART:20261201T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR").Count == 0, "tasks and events in one calendar aren't taken for each other");
+    Store.PutServerTask("list-check", "/cal/t1.ics", "\"e1\"", "", todoBack);
+    var todoKept = Store.Tasks().Single(t => t.List == "list-check");
+    todoKept.Title = "Changed here"; Store.SaveTask(todoKept);
+    Check(Store.DirtyTasks("list-check").Count == 1, "a server task changed here waits for its upload");
+    Store.PutServerTask("list-check", "/cal/t1.ics", "\"e2\"", "", new TaskItem { Uid = todoBack.Uid, Title = "Server's" });
+    Check(Store.Tasks().Single(t => t.List == "list-check").Title == "Changed here", "the server's version doesn't overwrite a change not yet uploaded");
+    Store.DeleteTask(todoKept.Id);
+    Check(Store.Tasks().All(t => t.List != "list-check"), "a deleted server task leaves (and is deleted there at the next sync)");
+}
+{ var pinned = new Settings { LockPin = Settings.HashPin("4821") }; Check(pinned.PinMatches("4821") && !pinned.PinMatches("4822") && !new Settings().PinMatches(""), "the app lock opens with its PIN only, and no PIN set opens nothing"); }
+Check(Html.CleanLink("https://shop.example/p?id=7&utm_source=news&fbclid=x&ref=a") == "https://shop.example/p?id=7&ref=a", "tracking parameters leave a link, its own stay");
+Check(Html.CleanLink("https://shop.example/p?id=7") == "https://shop.example/p?id=7", "a clean link is left as it is");
+Check(Html.CleanLink("https://shop.example/p?utm_medium=x") == "https://shop.example/p", "a link with only tracking loses its ?");
 Check(Html.Trackers(tracked) == 2, "two tracking pixels found, the logo isn't one");
 var clean = Html.WithoutTrackers(tracked);
 Check(clean.Contains("logo.png") && !clean.Contains("list-manage") && !clean.Contains("c.gif"), "trackers removed, the logo kept");

@@ -32,6 +32,20 @@ public static partial class Html
     static bool IsTracker(string img) => TrackerSrc().IsMatch(img) || (Invisible().IsMatch(img) && Remote().IsMatch(img));
 
     /// <summary>How many open-tracking pictures a message carries: they report when, where and whether you read it.</summary>
+    /// <summary>A link without the query parameters that only tell the sender who clicked (utm_*, fbclid, gclid…).</summary>
+    public static string CleanLink(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Query.Length < 2) return url;
+        var kept = u.Query[1..].Split('&').Where(p =>
+        {
+            var k = Uri.UnescapeDataString(p.Split('=')[0]).ToLowerInvariant();
+            return !(k.StartsWith("utm_") || k.StartsWith("mc_") || k.StartsWith("_hs") || k.StartsWith("oly_") || TrackingKeys.Contains(k));
+        }).ToList();
+        if (kept.Count == u.Query[1..].Split('&').Length) return url;
+        return new UriBuilder(u) { Query = string.Join('&', kept) }.Uri.AbsoluteUri;
+    }
+    static readonly HashSet<string> TrackingKeys = ["fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "igshid", "mkt_tok", "vero_id", "vero_conv", "_openstat", "trk", "trkcampaign", "sc_cid", "ttclid", "twclid", "li_fat_id"];
+
     public static int Trackers(string html) => Images().Matches(html).Count(m => IsTracker(m.Value));
 
     /// <summary>Tracking pictures taken out, so they stay blocked even when the sender's other pictures are allowed.</summary>

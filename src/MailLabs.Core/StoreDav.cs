@@ -52,6 +52,24 @@ public static partial class Store
                 error TEXT NOT NULL DEFAULT '', UNIQUE(account, url)) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS dav_deleted(collection TEXT NOT NULL, href TEXT NOT NULL, etag TEXT NOT NULL, PRIMARY KEY(collection, href)) WITHOUT ROWID;
             """);
+        InitDavTasks(c);
+    }
+
+    // Tasks came first as this computer's only; a CalDAV task list (VTODO) needs where each one is on the server.
+    static void InitDavTasks(SqliteConnection c)
+    {
+        var cols = Query(c, "SELECT name FROM pragma_table_info('tasks')", r => r.GetString(0));
+        if (cols.Contains("list")) return;
+        Atomically(c, """
+            ALTER TABLE tasks ADD COLUMN list TEXT NOT NULL DEFAULT 'local';
+            ALTER TABLE tasks ADD COLUMN uid TEXT NOT NULL DEFAULT '';
+            ALTER TABLE tasks ADD COLUMN href TEXT NOT NULL DEFAULT '';
+            ALTER TABLE tasks ADD COLUMN etag TEXT NOT NULL DEFAULT '';
+            ALTER TABLE tasks ADD COLUMN raw TEXT NOT NULL DEFAULT '';
+            ALTER TABLE tasks ADD COLUMN dirty INTEGER NOT NULL DEFAULT 0;
+            UPDATE tasks SET uid = lower(hex(randomblob(16)));
+            CREATE INDEX tasks_href ON tasks(list, href);
+            """);
     }
 
     static void Atomically(SqliteConnection c, string sql)
@@ -214,11 +232,14 @@ public static partial class Store
 
     internal sealed record DavRow(long Id, string Href, string ETag, long Dirty);
 
-    static (string Table, string Col) Of(bool events) => events ? ("events", "calendar") : ("contacts", "book");
+    /// <summary>Which table: events, contacts or tasks (a calendar collection holds both events and tasks).</summary>
+    internal enum DavKind { Events, Contacts, Tasks }
+    static (string Table, string Col) Of(bool events) => Of(events ? DavKind.Events : DavKind.Contacts);
+    static (string Table, string Col) Of(DavKind k) => k switch { DavKind.Events => ("events", "calendar"), DavKind.Contacts => ("contacts", "book"), _ => ("tasks", "list") };
 
-    internal static List<DavRow> DavRows(bool events, string collection)
+    internal static List<DavRow> DavRows(DavKind kind, string collection)
     {
-        var (t, col) = Of(events);
+        var (t, col) = Of(kind);
         return Query($"SELECT id, href, etag, dirty FROM {t} WHERE {col}=$1", r => new DavRow(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetInt64(3)), collection);
     }
 
@@ -230,19 +251,38 @@ public static partial class Store
         return list;
     }
 
+    internal static List<TaskItem> DirtyTasks(string list) => Query($"SELECT {TaskCols} FROM tasks WHERE list=$1 AND dirty > 0", ReadTask, list);
+
+    internal static void KeepOnThisComputer(TaskItem t) =>
+        SaveTask(new TaskItem { Title = t.Title, Due = t.Due, Done = t.Done, Notes = t.Notes });
+
+    /// <summary>A task as the server has it now; one changed here meanwhile is left for its upload.</summary>
+    internal static void PutServerTask(string list, string href, string etag, string raw, TaskItem t)
+    {
+        using var c = Open();
+        var rows = Query(c, "SELECT id, dirty FROM tasks WHERE list=$1 AND href=$2", r => (Id: r.GetInt64(0), Dirty: r.GetInt64(1)), list, href);
+        if (rows.Any(r => r.Dirty > 0)) return;
+        object? due = t.Due?.Ticks;
+        if (rows.Count > 0)
+            Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0 WHERE id=$1", rows[0].Id, t.Title, due, t.Done ? 1 : 0, t.Notes, t.Uid, etag, raw);
+        else
+            Exec(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, href, etag, raw) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, list, t.Uid, href, etag, raw);
+    }
+
     internal static List<Contact> DirtyContacts(string book) => Query($"SELECT {ContactCols} FROM contacts WHERE book=$1 AND dirty > 0", ReadContact, book);
 
     /// <summary>An upload went through: where it is and its version now. A change made meanwhile (dirty moved on) still waits.</summary>
-    internal static void DavUploaded(bool events, long id, long dirty, string href, string etag, string raw)
+    internal static void DavUploaded(DavKind kind, long id, long dirty, string href, string etag, string raw)
     {
-        var (t, _) = Of(events);
+        var (t, _) = Of(kind);
         Run($"UPDATE {t} SET href=$2, etag=$3, raw=$4, dirty=CASE WHEN dirty=$5 THEN 0 ELSE dirty END WHERE id=$1", id, href, etag, raw, dirty);
     }
 
     /// <summary>The server refused a local change: forget it and take the server's version at the next download.</summary>
-    internal static void DavDiscard(bool events, long id)
+    internal static void DavDiscard(DavKind kind, long id)
     {
-        var (t, _) = Of(events);
+        var (t, _) = Of(kind);
         Run($"UPDATE {t} SET dirty=0, etag='' WHERE id=$1", id);
     }
 
@@ -289,22 +329,22 @@ public static partial class Store
     }
 
     /// <summary>Gone from the server. Changed here meanwhile: kept on this computer instead of lost.</summary>
-    internal static void DavRemove(bool events, string collection, string href)
+    internal static void DavRemove(DavKind kind, string collection, string href)
     {
-        var (t, col) = Of(events);
+        var (t, col) = Of(kind);
         using var c = Open();
         foreach (var (id, dirty) in Query(c, $"SELECT id, dirty FROM {t} WHERE {col}=$1 AND href=$2", r => (r.GetInt64(0), r.GetInt64(1)), collection, href))
         {
             if (dirty > 0) { Exec(c, $"UPDATE OR REPLACE {t} SET {col}='local', href='', etag='', raw='', dirty=0 WHERE id=$1", id); continue; }
-            if (events) Exec(c, "DELETE FROM event_overrides WHERE series=$1", id);
+            if (kind == DavKind.Events) Exec(c, "DELETE FROM event_overrides WHERE series=$1", id);
             Exec(c, $"DELETE FROM {t} WHERE id=$1", id);
         }
     }
 
     /// <summary>A new item the server wouldn't take: it stays, on this computer.</summary>
-    internal static void MoveToThisComputer(bool events, long id)
+    internal static void MoveToThisComputer(DavKind kind, long id)
     {
-        var (t, col) = Of(events);
+        var (t, col) = Of(kind);
         Run($"UPDATE OR REPLACE {t} SET {col}='local', href='', etag='', raw='', dirty=0 WHERE id=$1", id);
     }
 
@@ -361,6 +401,7 @@ public static partial class Store
         Exec(c, "DELETE FROM event_overrides WHERE series IN (SELECT id FROM events WHERE calendar=$1)", id);
         Exec(c, "DELETE FROM events WHERE calendar=$1", id);
         Exec(c, "DELETE FROM contacts WHERE book=$1", id);
+        Exec(c, "DELETE FROM tasks WHERE list=$1", id);
         Exec(c, "DELETE FROM dav_deleted WHERE collection=$1", id);
         Exec(c, "UPDATE dav_collections SET ctag='', token='', synced=0, error='' WHERE id=$1", id);
     }

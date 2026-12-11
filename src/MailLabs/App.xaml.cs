@@ -262,7 +262,7 @@ public partial class App : Application
             Environment.Exit(Automation.CommandLine(e.Args));
         }
         bool tray = e.Args.Contains("--tray");   // in the notification area, without showing the window
-        var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase));
+        var mailto = e.Args.FirstOrDefault(a => a.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || a.StartsWith("webcal", StringComparison.OrdinalIgnoreCase));   // or a calendar to subscribe to
         mutex = new Mutex(true, MutexName, out bool first);
         if (!first && e.Args.Contains("--restart"))   // started by the copy that is quitting (a new language): wait for it
             try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
@@ -284,6 +284,7 @@ public partial class App : Application
         // The text's language, or Chinese is drawn with Japanese glyph shapes on a Windows that isn't Chinese.
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(Strings.TextLanguage)));
+        Theme.Use(settings);
         Theme.Apply(settings.Theme);   // before any window: they take their colours from it
         var window = new MainWindow(settings);
         MainWindow = window;
@@ -292,7 +293,7 @@ public partial class App : Application
         {
             window.ShowFromTray();
             var f = System.IO.Path.Combine(Settings.Folder, "mailto.txt");
-            if (System.IO.File.Exists(f)) { window.OpenMailto(System.IO.File.ReadAllText(f)); System.IO.File.Delete(f); }
+            if (System.IO.File.Exists(f)) { window.OpenLinkArg(System.IO.File.ReadAllText(f)); System.IO.File.Delete(f); }
         }), null, Timeout.Infinite, false);
         // Asked by the reader (opening encrypted mail) and by the outbox (signing): always on this thread, over whatever window is in front.
         Pgp.Shared.AskPassphrase = (key, wrong) => Dispatcher.InvokeAsync(() =>
@@ -308,7 +309,7 @@ public partial class App : Application
             return Dialogs.ShowText(window, Strings.T("An AI client wants to send this message"), text, Strings.T("Send"));
         }).Task;
         Automation.Serve();
-        if (mailto is not null) window.OpenMailto(mailto);
+        if (mailto is not null) window.OpenLinkArg(mailto);
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool AttachConsole(int processId);

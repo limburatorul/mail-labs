@@ -451,7 +451,7 @@ public partial class MainWindow : Window
         if (current is not null && Store.Folder(current.Folder)?.Role == "spam") return;   // links in spam stay dead
         if (linksOff) return;   // and in a message that looks like phishing, until "Show anyway"
         if (uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { OpenMailto(uri); return; }
-        if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") Desktop.Open(u.AbsoluteUri);
+        if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") Desktop.Open(Html.CleanLink(u.AbsoluteUri));
     }
 
     async void Show(Msg m)

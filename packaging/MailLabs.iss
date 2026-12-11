@@ -81,10 +81,17 @@ Root: HKCU; Subkey: "Software\Classes\MailLabs.mailto"; ValueType: string; Value
 Root: HKCU; Subkey: "Software\Classes\MailLabs.mailto"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\MailLabs.mailto\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"
 Root: HKCU; Subkey: "Software\Classes\MailLabs.mailto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+; And for webcal: links (calendar subscriptions), the same way.
+Root: HKCU; Subkey: "Software\Classes\MailLabs.webcal"; ValueType: string; ValueName: ""; ValueData: "Mail Labs calendar subscription"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\MailLabs.webcal"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\MailLabs.webcal\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"
+Root: HKCU; Subkey: "Software\Classes\MailLabs.webcal\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "{#AppName}"
 Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Mail, contacts and calendar"
 Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities\URLAssociations"; ValueType: string; ValueName: "mailto"; ValueData: "MailLabs.mailto"
+Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities\URLAssociations"; ValueType: string; ValueName: "webcal"; ValueData: "MailLabs.webcal"
+Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities\URLAssociations"; ValueType: string; ValueName: "webcals"; ValueData: "MailLabs.webcal"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\Clients\Mail\Mail Labs\Capabilities"; Flags: uninsdeletevalue
 
 [Run]

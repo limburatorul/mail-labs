@@ -8,3 +8,5 @@ graft/
 
 # Google OAuth client (GoogleAuth.cs says why)
 src/MailLabs.Core/GoogleAuth.Keys.cs
+/signatures/
+src/MailLabs.Core/MicrosoftAuth.Keys.cs

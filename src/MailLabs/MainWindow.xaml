@@ -7,7 +7,7 @@
         Title="Mail Labs" Icon="maillabs.ico" Width="1440" Height="900" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
-        Background="{DynamicResource Ground}" UseLayoutRounding="True"
+        Background="{DynamicResource GroundGlass}" UseLayoutRounding="True" SourceInitialized="Window_SourceInitialized"
         PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" AllowDrop="True" Drop="Window_Drop">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis" />
@@ -23,13 +23,13 @@
         <!-- A message row's quick actions, shown while the pointer is over it. -->
         <DataTemplate x:Key="QuickActionsTemplate">
             <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Click="QuickArchive_Click" Loaded="QuickArchive_Loaded" DataContextChanged="QuickArchive_Context" />
-                    <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Click="QuickSnooze_Click" />
-                    <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Click="QuickRemind_Click" />
-                    <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Click="QuickRead_Click" />
-                    <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Click="QuickPin_Click" />
-                    <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Click="QuickDelete_Click" />
+                <StackPanel Orientation="Horizontal" Loaded="QuickActions_Loaded">
+                    <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Tag="archive" Click="QuickArchive_Click" Loaded="QuickArchive_Loaded" DataContextChanged="QuickArchive_Context" />
+                    <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Tag="snooze" Click="QuickSnooze_Click" />
+                    <Button Content="&#xEA8F;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Remind me…'}" Tag="remind" Click="QuickRemind_Click" />
+                    <Button Content="&#xE8C3;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{Binding ReadLabel}" Tag="read" Click="QuickRead_Click" />
+                    <Button Content="&#xE840;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Pin to top'}" Tag="pin" Click="QuickPin_Click" />
+                    <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Tag="delete" Click="QuickDelete_Click" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -380,7 +380,7 @@
                 <ColumnDefinition Width="*" MinWidth="360" />
             </Grid.ColumnDefinitions>
 
-            <ContentControl Style="{StaticResource Card}" Padding="10">
+            <Border Padding="10">
                 <DockPanel>
                     <Button DockPanel.Dock="Top" Style="{StaticResource PrimaryPill}" Margin="2,2,2,10" Padding="14,8" Click="New_Click" ToolTip="{local:T 'New message (Ctrl+N)'}">
                         <StackPanel Orientation="Horizontal">
@@ -481,7 +481,7 @@
                         </TreeView.ItemTemplate>
                     </TreeView>
                 </DockPanel>
-            </ContentControl>
+            </Border>
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Template="{StaticResource SplitterTemplate}" DragCompleted="Splitter_DragCompleted" />
 
             <!-- Message list -->
@@ -1110,10 +1110,13 @@
             <ContentControl Style="{StaticResource Card}" Padding="14">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="4,0,4,12">
-                        <Button Content="&#xE76B;" Style="{StaticResource ToolButton}" Click="MonthPrev_Click" ToolTip="{local:T 'Previous month'}" />
-                        <Button Content="&#xE76C;" Style="{StaticResource ToolButton}" Click="MonthNext_Click" ToolTip="{local:T 'Next month'}" />
+                        <Button Content="&#xE76B;" Style="{StaticResource ToolButton}" Click="MonthPrev_Click" ToolTip="{local:T 'Previous'}" />
+                        <Button Content="&#xE76C;" Style="{StaticResource ToolButton}" Click="MonthNext_Click" ToolTip="{local:T 'Next'}" />
                         <TextBlock x:Name="MonthTitle" Style="{StaticResource LargeTitle}" VerticalAlignment="Center" Margin="10,0,0,0" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="CalDayButton" Tag="day" Content="{local:T 'Day'}" Style="{StaticResource Pill}" Click="CalView_Click" />
+                            <Button x:Name="CalWeekButton" Tag="week" Content="{local:T 'Week'}" Style="{StaticResource Pill}" Margin="4,0,0,0" Click="CalView_Click" />
+                            <Button x:Name="CalMonthButton" Tag="month" Content="{local:T 'Month'}" Style="{StaticResource Pill}" Margin="4,0,12,0" Click="CalView_Click" />
                             <Button Content="{local:T 'Today'}" Style="{StaticResource Pill}" Click="Today_Click" />
                             <Button Content="&#xE896;" Style="{StaticResource ToolButton}" Margin="6,0,0,0" ToolTip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
                             <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
@@ -1121,7 +1124,10 @@
                         </StackPanel>
                     </DockPanel>
                     <UniformGrid x:Name="WeekDays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4" />
-                    <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />
+                    <Grid>
+                        <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />
+                        <DockPanel x:Name="TimeView" Visibility="Collapsed" />
+                    </Grid>
                 </DockPanel>
             </ContentControl>
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="14">
@@ -1160,6 +1166,16 @@
                     </ItemsControl>
                 </DockPanel>
             </ContentControl>
+        </Grid>
+        <!-- App lock: over everything until the PIN is given. -->
+        <Grid x:Name="LockScreen" Grid.ColumnSpan="2" Background="{DynamicResource Ground}" Visibility="Collapsed">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="280">
+                <TextBlock Text="&#xE72E;" Style="{StaticResource Icon}" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                <TextBlock Text="{local:T 'Mail Labs is locked'}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                <PasswordBox x:Name="LockBox" KeyDown="LockBox_KeyDown" AutomationProperties.Name="{local:T 'PIN'}" />
+                <TextBlock x:Name="LockWrong" Text="{local:T 'Wrong PIN.'}" Foreground="{DynamicResource Danger}" Margin="0,6,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+                <Button Content="{local:T 'Unlock'}" Style="{StaticResource PrimaryPill}" Margin="0,12,0,0" Padding="14,8" Click="Unlock_Click" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>

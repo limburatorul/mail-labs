@@ -34,7 +34,7 @@ public sealed partial class Account
     /// <summary>Where the password is: on Windows the password itself, encrypted for this Windows user (DPAPI); on Linux a
     /// reference to it in the desktop's keyring. <see cref="Secrets"/> knows which.</summary>
     public string? Secret { get; set; }
-    /// <summary>"google": signed in with Google, and the secret is a refresh token (<see cref="GoogleAuth"/>). Empty: a password.</summary>
+    /// <summary>"google": signed in with Google, and the secret is a refresh token (<see cref="GoogleAuth"/>). "microsoft": the same with Microsoft. Empty: a password.</summary>
     public string Auth { get; set; } = "";
 
     [JsonIgnore]
@@ -99,6 +99,29 @@ public sealed partial class Settings
     public bool ShowAvatars { get; set; }
     /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "senders", "attachments".</summary>
     public List<string> HiddenViews { get; set; } = [];
+    public string CalendarView { get; set; } = "month";   // day, week, month
+    /// <summary>Accounts gathered under one name in the sidebar (Work, Personal): their inboxes shown together.</summary>
+    /// <summary>The user's own theme (Settings > Appearance), shown after the built-in ones as "custom"; null until made.</summary>
+    public Palette? CustomTheme { get; set; }
+    public List<AccountGroup> AccountGroups { get; set; } = [];
+    public List<string> HiddenQuickActions { get; set; } = [];   // a message row's hover buttons left out: archive, snooze, remind, read, pin, delete
+    public string LockPin { get; set; } = "";
+    public static string HashPin(string pin, byte[]? salt = null)
+    {
+        salt ??= System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+        var hash = System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(pin, salt, 200_000, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
+        return Convert.ToBase64String(salt) + ":" + Convert.ToBase64String(hash);
+    }
+    public bool PinMatches(string pin)
+    {
+        var parts = LockPin.Split(':');
+        if (parts.Length != 2) return false;
+        var again = HashPin(pin, Convert.FromBase64String(parts[0])).Split(':')[1];
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Convert.FromBase64String(again), Convert.FromBase64String(parts[1]));
+    }        // "salt:hash" (PBKDF2); empty = Mail Labs opens without asking
+    public int Backdrop { get; set; } = 3;            // behind the main window on Windows 11: 1 solid, 2 tint (Mica), 3 blur (acrylic)
+    public int Transparency { get; set; } = 75;       // 0–90 % of the theme's ground left out over the backdrop
+    public int GlassBrightness { get; set; }          // −100 darker … +100 lighter
     /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
     public bool BimiLogos { get; set; }
     /// <summary>Views, folders, messages and pages come in with a short fade and slide; off: they change at once. The desktop's own "animations off" turns them off too.</summary>
@@ -248,6 +271,12 @@ public sealed partial class Msg : Notify
 }
 
 /// <summary>A folder in the sidebar. Account roots and the unified views use the same class.</summary>
+public sealed class AccountGroup
+{
+    public string Name { get; set; } = "";
+    public List<string> Accounts { get; set; } = [];
+}
+
 public sealed class FolderNode : Notify
 {
     public long Id { get; init; }           // 0 for an account root, negative for unified views
@@ -270,6 +299,7 @@ public sealed class FolderNode : Notify
     {
         "inbox" => "", "sent" => "", "drafts" => "", "trash" => "",
         "spam" => "", "archive" => "", "account" => "", "all" => "", "flagged" => "", "scheduled" => "", "snoozed" => "", "waiting" => "", "reminders" => "",
+        "group" => "\uE716",
         _ => "",
     };
     public bool IsAccount => Role == "account";

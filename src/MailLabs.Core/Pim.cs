@@ -323,6 +323,59 @@ public static class Pim
     /// from a server (<see cref="CalEvent.Raw"/>) keeps everything Mail Labs doesn't edit (alarms, attendees, its time
     /// zone), and only the fields that changed are rewritten.
     /// </summary>
+    /// <summary>The tasks (VTODO) in an .ics: title, notes, due, done.</summary>
+    public static List<TaskItem> ReadTodo(string text)
+    {
+        var list = new List<TaskItem>();
+        TaskItem? cur = null;
+        int depth = 0;
+        foreach (var (name, ps, value) in Lines(text))
+        {
+            try
+            {
+                switch (name)
+                {
+                    case "BEGIN" when value.Equals("VTODO", StringComparison.OrdinalIgnoreCase): cur = new() { Uid = "" }; depth = 0; break;
+                    case "BEGIN" when cur is not null: depth++; break;
+                    case "END" when cur is not null && depth > 0: depth--; break;
+                    case "END" when cur is not null && value.Equals("VTODO", StringComparison.OrdinalIgnoreCase):
+                        if (cur.Uid.Length == 0) cur.Uid = Guid.NewGuid().ToString();
+                        list.Add(cur);
+                        cur = null;
+                        break;
+                    case "UID" when cur is not null && depth == 0: cur.Uid = value.Trim(); break;
+                    case "SUMMARY" when cur is not null && depth == 0: cur.Title = Unescape(value); break;
+                    case "DESCRIPTION" when cur is not null && depth == 0: cur.Notes = Unescape(value); break;
+                    case "DUE" when cur is not null && depth == 0: cur.Due = ParseTime(value, ps).When; break;
+                    case "STATUS" when cur is not null && depth == 0: cur.Done = value.Trim().Equals("COMPLETED", StringComparison.OrdinalIgnoreCase); break;
+                    case "COMPLETED" when cur is not null && depth == 0: cur.Done = true; break;
+                }
+            }
+            catch (FormatException) { }   // a date that can't be read: the task without it
+        }
+        return list;
+    }
+
+    /// <summary>One task as an .ics with a VTODO. ponytail: written fresh, so properties Mail Labs doesn't show (priority, alarms) aren't kept.</summary>
+    public static string WriteTodo(TaskItem t)
+    {
+        var sb = new StringBuilder();
+        var todo = new Comp("VTODO");
+        todo.Props.Add("UID:" + t.Uid);
+        todo.Props.Add("DTSTAMP:" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", Inv));
+        todo.Props.Add("SUMMARY:" + Escape(t.Title));
+        if (t.Notes.Length > 0) todo.Props.Add("DESCRIPTION:" + Escape(t.Notes));
+        if (t.Due is { } due) todo.Props.Add("DUE:" + due.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", Inv));
+        todo.Props.Add("STATUS:" + (t.Done ? "COMPLETED" : "NEEDS-ACTION"));
+        if (t.Done) todo.Props.Add("PERCENT-COMPLETE:100");
+        var cal = new Comp("VCALENDAR");
+        cal.Props.Add("VERSION:2.0");
+        cal.Props.Add("PRODID:-//Protagonist Labs//Mail Labs//EN");
+        cal.Children.Add(todo);
+        Write(cal, sb);
+        return sb.ToString();
+    }
+
     public static string WriteIcs(IEnumerable<CalEvent> events)
     {
         var cal = new Comp("VCALENDAR");

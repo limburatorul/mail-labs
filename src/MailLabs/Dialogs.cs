@@ -316,6 +316,39 @@ public static class Dialogs
         return result;
     }
 
+    /// <summary>An account group: its name and which accounts are in it. True: saved; false: cancelled; null: Delete pressed.</summary>
+    public static bool? EditGroup(Window owner, AccountGroup g, IReadOnlyList<Account> accounts)
+    {
+        var p = new StackPanel();
+        var name = new TextBox { Text = g.Name };
+        System.Windows.Automation.AutomationProperties.SetName(name, T("Name"));
+        p.Children.Add(Label(T("Name"))); p.Children.Add(name);
+        var al = Label(T("Accounts")); al.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(al);
+        var boxes = accounts.Select(a => new CheckBox { Content = a.Title, Tag = a.Id, IsChecked = g.Accounts.Contains(a.Id), Margin = new Thickness(0, 4, 0, 0) }).ToList();
+        foreach (var b in boxes) p.Children.Add(b);
+        var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(error);
+        var ok = Pill(T("Save"), true); ok.IsDefault = true;
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        var del = new Button { Content = T("Delete"), Style = (Style)Application.Current.FindResource("DangerPill"), Visibility = g.Name.Length > 0 ? Visibility.Visible : Visibility.Collapsed };
+        p.Children.Add(Buttons(del, cancel, ok));
+        var w = Frame(owner, T("Account group"), 400, p);
+        bool? result = false;
+        del.Click += (_, _) => { result = null; w.Close(); };
+        ok.Click += (_, _) =>
+        {
+            if (name.Text.Trim().Length == 0) { error.Text = T("Give it a name."); return; }
+            var picked = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag).ToList();
+            if (picked.Count == 0) { error.Text = T("Pick at least one account."); return; }
+            g.Name = name.Text.Trim(); g.Accounts = picked;
+            result = true;
+            w.Close();
+        };
+        w.Loaded += (_, _) => name.Focus();
+        w.ShowDialog();
+        return result;
+    }
+
     /// <summary>A day and a time (send later, snooze until). Null when cancelled.</summary>
     public static DateTime? PickTime(Window owner, string title, DateTime initial)
     {
@@ -360,6 +393,13 @@ public static class Dialogs
         var notes = new TextBox { Text = t.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80 };
         var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
         p.Children.Add(Label(T("Task"))); p.Children.Add(title); p.Children.Add(hasDue); p.Children.Add(row);
+        // Which list, when a server has task lists too.
+        var lists = DavSync.TaskLists();
+        var list = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 220 };
+        System.Windows.Automation.AutomationProperties.SetName(list, T("List"));
+        foreach (var c in lists) list.Items.Add(CalendarItem(c));
+        list.SelectedItem = list.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == t.List) ?? list.Items[0];
+        if (lists.Count > 1) { var ll = Label(T("List")); ll.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(ll); p.Children.Add(list); }
         var nl = Label(T("Notes")); nl.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(nl); p.Children.Add(notes); p.Children.Add(error);
         var ok = Pill(T("Save"), true); ok.IsDefault = true;
         var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
@@ -378,6 +418,7 @@ public static class Dialogs
             }
             else t.Due = null;
             t.Title = title.Text.Trim(); t.Notes = notes.Text;
+            t.List = (string)((ComboBoxItem)list.SelectedItem).Tag;
             result = true;
             w.Close();
         };

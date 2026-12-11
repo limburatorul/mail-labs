@@ -342,9 +342,9 @@ static class DavCheck
         var cols = Dav.Collections(ListXml, home2!, card: false);
         var work = cols.FirstOrDefault(c => c.Name == "Work");
         var holidays = cols.FirstOrDefault(c => c.Url.EndsWith("holidays%20ro/"));
-        check(cols.Count == 2 && work is { Color: "#FF2968", ReadOnly: false, CTag: "ctag-1", Token: "https://example.com/ns/sync/7", Components: "VEVENT,VTODO" }
+        check(cols.Count == 3 && cols.Any(c => c.Components == "VTODO") && work is { Color: "#FF2968", ReadOnly: false, CTag: "ctag-1", Token: "https://example.com/ns/sync/7", Components: "VEVENT,VTODO" }
            && work.Url == "https://p07-caldav.example.com/123/calendars/work/",
-            "dav: calendars listed with name, colour (#RRGGBBAA → #RRGGBB), components, ctag and sync-token; a tasks-only list, the home and the inbox left out");
+            "dav: calendars listed with name, colour (#RRGGBBAA → #RRGGBB), components, ctag and sync-token; a tasks-only list kept (its tasks sync), the home and the inbox left out");
         check(holidays is { ReadOnly: true, Name: "holidays ro" }, "dav: a calendar without write privilege is read-only; without a name it takes its path's");
         check(Dav.Collections(ListXml, home2!, card: true).Count == 0, "dav: no address books in a calendar home");
 
@@ -407,12 +407,12 @@ static class DavCheck
             // a calendar on a server
             var ev = new CalEvent { Title = "On the server", Start = D(2026, 6, 2, 10), End = D(2026, 6, 2, 11), Calendar = "cal-check" };
             Store.SaveEvent(ev);
-            var row = Store.DavRows(true, "cal-check").Single();
+            var row = Store.DavRows(Store.DavKind.Events, "cal-check").Single();
             check(pings == 1 && row.Dirty == 1 && row.Href == "" && Store.Event(ev.Id)!.Dirty, "sync: a new event in a server calendar waits for upload, and sync is told");
             Store.SaveEvent(ev);   // changed again while the first upload is on its way
-            Store.DavUploaded(true, ev.Id, row.Dirty, "/cal/check.ics", "\"v1\"", Pim.WriteIcs([ev]));
+            Store.DavUploaded(Store.DavKind.Events, ev.Id, row.Dirty, "/cal/check.ics", "\"v1\"", Pim.WriteIcs([ev]));
             check(Store.Event(ev.Id) is { Dirty: true, Href: "/cal/check.ics", ETag: "\"v1\"" }, "sync: an edit made during the upload still waits after it");
-            Store.DavUploaded(true, ev.Id, Store.DavRows(true, "cal-check").Single().Dirty, "/cal/check.ics", "\"v2\"", Pim.WriteIcs([ev]));
+            Store.DavUploaded(Store.DavKind.Events, ev.Id, Store.DavRows(Store.DavKind.Events, "cal-check").Single().Dirty, "/cal/check.ics", "\"v2\"", Pim.WriteIcs([ev]));
             check(Store.Event(ev.Id) is { Dirty: false, ETag: "\"v2\"" }, "sync: uploaded: nothing waits");
 
             var server = Pim.ReadIcs(Pim.WriteIcs([ev])).Single();
@@ -426,7 +426,7 @@ static class DavCheck
             Store.PutServerEvent("cal-check", "/cal/check.ics", "\"v4\"", "", server);
             check(Store.Event(ev.Id) is { Title: "Renamed here", Dirty: true, ETag: "\"v3\"" }, "sync: a download doesn't overwrite a change waiting to go up (its upload finds the clash)");
             Store.KeepOnThisComputer(Store.Event(ev.Id)!);
-            Store.DavDiscard(true, ev.Id);
+            Store.DavDiscard(Store.DavKind.Events, ev.Id);
             check(Store.Events(D(2026, 6, 2), D(2026, 6, 3)).Any(e => e is { Calendar: "local", Title: "Renamed here" }) && Store.Event(ev.Id) is { Dirty: false, ETag: "" },
                 "sync: on a clash the server wins and the local version is kept on this computer");
 
@@ -436,7 +436,7 @@ static class DavCheck
 
             var moving = new CalEvent { Title = "Moving", Start = D(2026, 6, 3, 10), End = D(2026, 6, 3, 11), Calendar = "cal-check" };
             Store.SaveEvent(moving);
-            Store.DavUploaded(true, moving.Id, 1, "/cal/moving.ics", "\"m1\"", "");
+            Store.DavUploaded(Store.DavKind.Events, moving.Id, 1, "/cal/moving.ics", "\"m1\"", "");
             moving = Store.Event(moving.Id)!;
             moving.Calendar = "local";
             Store.SaveEvent(moving);
@@ -445,9 +445,9 @@ static class DavCheck
 
             var edited = new CalEvent { Title = "Edited, gone there", Start = D(2026, 6, 4, 10), End = D(2026, 6, 4, 11), Calendar = "cal-check" };
             Store.SaveEvent(edited);
-            Store.DavUploaded(true, edited.Id, 1, "/cal/edited.ics", "\"x1\"", "");
+            Store.DavUploaded(Store.DavKind.Events, edited.Id, 1, "/cal/edited.ics", "\"x1\"", "");
             Store.SaveEvent(Store.Event(edited.Id)!);
-            Store.DavRemove(true, "cal-check", "/cal/edited.ics");
+            Store.DavRemove(Store.DavKind.Events, "cal-check", "/cal/edited.ics");
             check(Store.Event(edited.Id) is { Calendar: "local" }, "sync: deleted on the server but changed here: kept on this computer");
 
             // an address book on a server
@@ -457,7 +457,7 @@ static class DavCheck
             check(pings > before && bob.Uid.Length > 0 && Store.Contacts("bob.check", "book-check").Single().Dirty, "sync: a new contact in a server address book waits for upload, with a UID");
             Store.Collect([new MimeKit.MailboxAddress("Bob", "bob.check@example.com")]);
             check(Store.Contacts("bob.check").Count == 1 && Store.Contacts("bob.check").Single().Uses == 1, "contacts: writing to someone in a synced address book counts there, no second copy");
-            Store.DavUploaded(false, bob.Id, 1, "/book/bob.vcf", "\"b1\"", Pim.WriteVcf([bob]));
+            Store.DavUploaded(Store.DavKind.Contacts, bob.Id, 1, "/book/bob.vcf", "\"b1\"", Pim.WriteVcf([bob]));
             Store.PutServerContact("book-check", "/book/bob.vcf", "\"b2\"", AnaCard, Pim.ReadVcf(AnaCard).Single());
             check(Store.Contacts("", "book-check").Single(c => c.Id == bob.Id) is { Name: "Ana Popescu", Dirty: false, Uses: 1 } k && k.Raw == AnaCard,
                 "sync: a contact from the server keeps its card as sent (for the fields Mail Labs doesn't show)");

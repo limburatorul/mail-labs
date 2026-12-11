@@ -61,7 +61,7 @@ public static class Transfer
                 o.Remove(nameof(Account.Secret));
                 var a = o.Deserialize<Account>(Json) ?? throw new FormatException("an empty account");
                 bool ok = a.Kind is "imap" or "pop3" && a.Email.Trim().Length > 0 && a.InHost.Trim().Length > 0
-                    && a.InPort is > 0 and < 65536 && a.OutPort is > 0 and < 65536 && a.Auth is "" or "google";
+                    && a.InPort is > 0 and < 65536 && a.OutPort is > 0 and < 65536 && a.Auth is "" or "google" or "microsoft";
                 if (!ok) throw new FormatException("an account is missing its address or server");
                 if (a.Id.Length != 32 || !a.Id.All(char.IsAsciiHexDigit) || found.Any(x => x.Id == a.Id)) a.Id = Guid.NewGuid().ToString("N");   // the id names files and rows
                 a.Password = password;

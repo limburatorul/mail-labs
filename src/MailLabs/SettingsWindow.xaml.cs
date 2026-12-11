@@ -71,6 +71,8 @@ public partial class SettingsWindow : Window
         DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
         BuildThemePicker();
+        var start = s.CustomTheme ?? Theme.Current;
+        CustomAccent.Text = start.Accent; CustomGround.Text = start.Ground; CustomCard.Text = start.Card; CustomDark.IsChecked = start.Dark;
         InboxCategories.IsChecked = s.InboxCategories;
         McpEnabled.IsChecked = s.McpEnabled;
         McpSendUnasked.IsChecked = s.McpSendUnasked;
@@ -84,6 +86,16 @@ public partial class SettingsWindow : Window
         DensityBox.SelectedValue = s.ListDensity;
         AvatarsBox.IsChecked = s.ShowAvatars;
         foreach (var c in ViewsPanel.Children.OfType<CheckBox>()) c.IsChecked = !s.HiddenViews.Contains((string)c.Tag);
+        ShowGroups();
+        foreach (var c in QuickActionsPanel.Children.OfType<CheckBox>()) c.IsChecked = !s.HiddenQuickActions.Contains((string)c.Tag);
+        ShowPin();
+        GlassPanel.Visibility = Theme.Mica ? Visibility.Visible : Visibility.Collapsed;   // Windows 10 has no backdrop
+        BackdropBox.ItemsSource = new[] { new Choice(T("Blur"), 3), new Choice(T("Tint"), 2), new Choice(T("Solid"), 1) };
+        BackdropBox.SelectedValue = Math.Clamp(s.Backdrop, 1, 3);
+        TransparencySlider.Value = s.Transparency;
+        BrightnessSlider.Value = s.GlassBrightness;
+        glassReady = true;
+        ShowGlass();
         BimiBox.IsChecked = s.BimiLogos;
         AnimationsBox.IsChecked = s.Animations;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
@@ -119,6 +131,7 @@ public partial class SettingsWindow : Window
         AccountForm.IsEnabled = true;
         AEmail.Text = a.Email; ADisplay.Text = a.DisplayName; AName.Text = a.Name; APassword.Password = a.Password ?? "";
         googleToken = a.Auth == "google" ? a.Password : null;
+        microsoftToken = a.Auth == "microsoft" ? a.Password : null;
         AKind.SelectedIndex = a.Kind switch { "pop3" => 1, "local" => 2, _ => 0 };
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); AInSec.SelectedValue = a.InSec; AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); AOutSec.SelectedValue = a.OutSec; AOutUser.Text = a.OutUser;
@@ -199,7 +212,38 @@ public partial class SettingsWindow : Window
     // After Sign in with Google the password box holds Google's refresh token; the account is a Google one while it is still there.
     string? googleToken;
 
-    void GoogleOffer(object sender, TextChangedEventArgs e) => AGoogle.Visibility = GoogleAuth.Offered(AEmail.Text, AInHost.Text) ? Visibility.Visible : Visibility.Collapsed;
+    void GoogleOffer(object sender, TextChangedEventArgs e)
+    {
+        AGoogle.Visibility = GoogleAuth.Offered(AEmail.Text, AInHost.Text) ? Visibility.Visible : Visibility.Collapsed;
+        AMicrosoft.Visibility = GoogleAuth.MicrosoftOffered(AEmail.Text, AInHost.Text) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    string? microsoftToken;
+
+    async void AMicrosoft_Click(object sender, RoutedEventArgs e)
+    {
+        var email = AEmail.Text.Trim();
+        if (!email.Contains('@')) { DetectStatus.Text = T("Write the email address first."); return; }
+        AMicrosoft.IsEnabled = false;
+        DetectStatus.Text = T("Your browser has opened: sign in to Microsoft there.");
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            APassword.Password = microsoftToken = await GoogleAuth.SignIn(email, url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }), cts.Token, GoogleAuth.MicrosoftScope, microsoft: true);
+            if (AInHost.Text.Trim().Length == 0)
+            {
+                AKind.SelectedIndex = 0;
+                AInHost.Text = "outlook.office365.com"; AInPort.Text = "993"; AInSec.SelectedValue = Sec.Ssl; AUser.Text = email;
+                AOutHost.Text = "smtp.office365.com"; AOutPort.Text = "587"; AOutSec.SelectedValue = Sec.StartTls;
+            }
+            if (AName.Text.Length == 0) AName.Text = email;
+            DetectStatus.Text = T("Signed in with Microsoft.");
+            Activate();
+        }
+        catch (MailKit.Security.AuthenticationException ex) { DetectStatus.Text = ex.Message; }
+        catch (Exception ex) when (ex is System.IO.IOException or OperationCanceledException or System.ComponentModel.Win32Exception) { DetectStatus.Text = T("Microsoft didn't sign you in: {0}", ex.Message); }
+        AMicrosoft.IsEnabled = true;
+    }
 
     async void AGoogle_Click(object sender, RoutedEventArgs e)
     {
@@ -256,6 +300,7 @@ public partial class SettingsWindow : Window
         };
         a.Password = APassword.Password;
         if (googleToken is not null && APassword.Password == googleToken) a.Auth = "google";
+        if (microsoftToken is not null && APassword.Password == microsoftToken) a.Auth = "microsoft";
         return a;
     }
 
@@ -651,6 +696,31 @@ public partial class SettingsWindow : Window
         }
     }
 
+    static bool IsHex(string c) => System.Text.RegularExpressions.Regex.IsMatch(c.Trim(), "^#[0-9A-Fa-f]{6}$");
+
+    Palette? CustomFromForm() =>
+        IsHex(CustomAccent.Text) && IsHex(CustomGround.Text) && IsHex(CustomCard.Text)
+            ? new Palette("custom", T("My theme"), CustomDark.IsChecked == true, CustomAccent.Text.Trim(), CustomGround.Text.Trim(), CustomCard.Text.Trim())
+            : null;
+
+    void CustomColor_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        var p = CustomFromForm();
+        CustomPreview.Child = p is null ? null : Theme.Swatch(p);
+        CustomError.Text = p is null ? T("Colours as #RRGGBB, for example #0068D9.") : "";
+    }
+
+    void CustomTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (CustomFromForm() is not { } p) { CustomError.Text = T("Colours as #RRGGBB, for example #0068D9."); return; }
+        s.CustomTheme = p;
+        s.Theme = "custom";
+        s.Save();
+        Theme.Apply("custom");
+        BuildThemePicker();
+    }
+
     // Seen at once in the list behind, like the theme.
     void ListLook_Changed(object sender, RoutedEventArgs e)
     {
@@ -665,6 +735,87 @@ public partial class SettingsWindow : Window
         if (ReaderZoomBox.SelectedValue is int r) s.ReaderZoom = r;
         s.Save();
         (Application.Current.MainWindow as MainWindow)?.ApplyListLook();
+    }
+
+    void ShowPin()
+    {
+        SetPinButton.Content = s.LockPin.Length == 0 ? T("Set a PIN…") : T("Change PIN…");
+        RemovePinButton.Visibility = s.LockPin.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+    void SetPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (s.LockPin.Length > 0)
+        {
+            if (Dialogs.Input(this, T("App lock"), T("Current PIN"), password: true) is not { } old) return;
+            if (!s.PinMatches(old)) { Dialogs.Tell(this, T("Wrong PIN.")); return; }
+        }
+        if (Dialogs.Input(this, T("App lock"), T("New PIN (at least 4 characters)"), password: true) is not { } pin) return;
+        if (pin.Length < 4) { Dialogs.Tell(this, T("The PIN needs at least 4 characters.")); return; }
+        if (Dialogs.Input(this, T("App lock"), T("The same PIN again"), password: true) != pin) { Dialogs.Tell(this, T("The two PINs aren't the same.")); return; }
+        s.LockPin = Settings.HashPin(pin);
+        s.Save();
+        ShowPin();
+    }
+    void RemovePin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Dialogs.Input(this, T("App lock"), T("Current PIN"), password: true) is not { } old) return;
+        if (!s.PinMatches(old)) { Dialogs.Tell(this, T("Wrong PIN.")); return; }
+        s.LockPin = "";
+        s.Save();
+        ShowPin();
+    }
+
+    bool glassReady;
+    void ShowGlass()
+    {
+        TransparencyText.Text = $"{TransparencySlider.Value:0}%";
+        BrightnessText.Text = $"{BrightnessSlider.Value:+0;−0;0}";
+        TransparencySlider.IsEnabled = BrightnessSlider.IsEnabled = s.Backdrop != 1;
+    }
+
+    void Glass_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!glassReady) return;
+        s.Backdrop = BackdropBox.SelectedValue is int b ? b : 3;
+        s.Transparency = (int)TransparencySlider.Value;
+        s.GlassBrightness = (int)BrightnessSlider.Value;
+        ShowGlass();
+        s.Save();
+        if (sender == BackdropBox) Theme.Apply(s.Theme);   // the backdrop type goes to the window with the theme
+        else Theme.ApplyGlass();                            // a slider: only the ground, so the slider keeps the mouse
+    }
+
+    void ShowGroups()
+    {
+        GroupsPanel.Children.Clear();
+        foreach (var g in s.AccountGroups)
+        {
+            var b = new Button { Content = g.Name, Style = (Style)FindResource("Pill"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 6), ToolTip = T("Edit") };
+            b.Click += (_, _) => EditGroup(g);
+            GroupsPanel.Children.Add(b);
+        }
+        var add = new Button { Content = T("New group…"), Style = (Style)FindResource("Pill"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 6), IsEnabled = s.Accounts.Count > 1 };
+        add.Click += (_, _) => EditGroup(null);
+        GroupsPanel.Children.Add(add);
+    }
+
+    void EditGroup(AccountGroup? g)
+    {
+        var edit = new AccountGroup { Name = g?.Name ?? "", Accounts = [.. g?.Accounts ?? []] };
+        var r = Dialogs.EditGroup(this, edit, s.Accounts.Where(a => a.Id != "local").ToList());
+        if (r is false) return;
+        if (r is null) s.AccountGroups.Remove(g!);
+        else if (g is null) s.AccountGroups.Add(edit);
+        else { g.Name = edit.Name; g.Accounts = edit.Accounts; }
+        s.Save();
+        ShowGroups();
+        (Application.Current.MainWindow as MainWindow)?.BuildFolders();
+    }
+
+    void QuickActions_Changed(object sender, RoutedEventArgs e)
+    {
+        s.HiddenQuickActions = [.. QuickActionsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked != true).Select(c => (string)c.Tag)];
+        s.Save();   // the rows take it when next shown
     }
 
     void Views_Changed(object sender, RoutedEventArgs e)

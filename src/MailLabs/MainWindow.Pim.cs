@@ -36,6 +36,7 @@ public partial class MainWindow
         {
             if (CalendarView.IsVisible) RefreshCalendar();
             if (ContactsView.IsVisible) RefreshContacts();
+            if (TasksView.IsVisible) RefreshTasks();
         });
     }
 
@@ -162,6 +163,23 @@ public partial class MainWindow
     async void RefreshCalendar()
     {
         var culture = CultureInfo.CurrentCulture;
+        string view = s.CalendarView;
+        foreach (var b in new[] { CalDayButton, CalWeekButton, CalMonthButton })
+            b.Style = (Style)FindResource((string)b.Tag == view ? "PrimaryPill" : "Pill");
+        bool timeGrid = view is "day" or "week";
+        MonthGrid.Visibility = WeekDays.Visibility = timeGrid ? Visibility.Collapsed : Visibility.Visible;
+        TimeView.Visibility = timeGrid ? Visibility.Visible : Visibility.Collapsed;
+        if (timeGrid)
+        {
+            int days = view == "week" ? 7 : 1;
+            var first = view == "week" ? day.AddDays(-(((int)day.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7)) : day;
+            MonthTitle.Text = days == 1 ? culture.TextInfo.ToTitleCase(day.ToString("D", culture))
+                : culture.TextInfo.ToTitleCase(first.ToString("d MMM", culture) + " – " + first.AddDays(6).ToString("d MMM yyyy", culture));
+            var inRange = await Task.Run(() => Store.Occurrences(first, first.AddDays(days)));
+            DrawTimeGrid(inRange, first, days, culture);
+            ShowDay(inRange.Count > 0 && day >= first && day < first.AddDays(days) ? inRange : await Task.Run(() => Store.Occurrences(day, day.AddDays(1))), culture);
+            return;
+        }
         MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
         int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
         var start = month.AddDays(-offset);
@@ -219,14 +237,148 @@ public partial class MainWindow
             };
             MonthGrid.Children.Add(border);
         }
+        ShowDay(events, culture);
+    }
+
+    /// <summary>The panel on the right: the selected day's events.</summary>
+    void ShowDay(List<CalEvent> events, CultureInfo culture)
+    {
         DayTitle.Text = culture.TextInfo.ToTitleCase(day.ToString("D", culture));
         var dayEvents = events.Where(ev => ev.Start.Date <= day && (ev.End > day || ev.Start.Date == day)).ToList();
         DayEvents.ItemsSource = dayEvents;
         NoEvents.Visibility = dayEvents.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void MonthPrev_Click(object sender, RoutedEventArgs e) { month = month.AddMonths(-1); RefreshCalendar(); }
-    void MonthNext_Click(object sender, RoutedEventArgs e) { month = month.AddMonths(1); RefreshCalendar(); }
+    void MonthPrev_Click(object sender, RoutedEventArgs e) => Step(-1);
+    void MonthNext_Click(object sender, RoutedEventArgs e) => Step(1);
+    void Step(int by)
+    {
+        if (s.CalendarView == "month") month = month.AddMonths(by);
+        else { day = day.AddDays(by * (s.CalendarView == "week" ? 7 : 1)); month = new(day.Year, day.Month, 1); }
+        RefreshCalendar();
+    }
+
+    void CalView_Click(object sender, RoutedEventArgs e)
+    {
+        s.CalendarView = (string)((FrameworkElement)sender).Tag;
+        s.Save();
+        scrolledToMorning = false;
+        RefreshCalendar();
+    }
+
+    const double HourHeight = 48;
+    bool scrolledToMorning;
+
+    /// <summary>
+    /// The day and week views: hours down the side, a column a day, each event a block as long as it lasts (overlapping
+    /// ones side by side), all-day events above the hours, a line at the time it is now.
+    /// </summary>
+    void DrawTimeGrid(List<CalEvent> events, DateTime start, int days, CultureInfo culture)
+    {
+        TimeView.Children.Clear();
+        var columns = () =>
+        {
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+            for (int i = 0; i < days; i++) g.ColumnDefinitions.Add(new ColumnDefinition());
+            return g;
+        };
+        Brush hair = (Brush)FindResource("Hairline"), accent = (Brush)FindResource("Accent");
+        bool On(CalEvent ev, DateTime d) => ev.Start.Date <= d && (ev.End > d || ev.Start.Date == d);
+        Border Block(CalEvent ev, string text)
+        {
+            var b = new Border
+            {
+                CornerRadius = new CornerRadius(5), Background = (Brush)FindResource("AccentTint"), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(1, 0, 1, 2),
+                BorderBrush = ColorBrush.Of(ev.Color) ?? accent, BorderThickness = new Thickness(3, 0, 0, 0), Cursor = Cursors.Hand, Tag = ev, ClipToBounds = true,
+                Child = new TextBlock { Text = text, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("AccentText") },
+                ToolTip = text,
+            };
+            System.Windows.Automation.AutomationProperties.SetName(b, text);
+            b.MouseLeftButtonUp += (_, e) => { e.Handled = true; EventOpen_Click(b, e); };
+            return b;
+        }
+
+        // Header: the days, and under them the all-day events.
+        var head = columns();
+        head.RowDefinitions.Add(new RowDefinition());
+        head.RowDefinitions.Add(new RowDefinition());
+        for (int i = 0; i < days; i++)
+        {
+            var d = start.AddDays(i);
+            bool today = d == DateTime.Today;
+            var label = new TextBlock
+            {
+                Text = culture.DateTimeFormat.GetAbbreviatedDayName(d.DayOfWeek) + " " + d.Day.ToString(culture), Margin = new Thickness(6, 0, 0, 6),
+                FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal, Foreground = today ? accent : (Brush)FindResource("Text1"), Cursor = Cursors.Hand,
+            };
+            var at = d;
+            label.MouseLeftButtonUp += (_, _) => { day = at; s.CalendarView = "day"; RefreshCalendar(); };
+            Grid.SetColumn(label, i + 1);
+            head.Children.Add(label);
+            var allDay = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+            foreach (var ev in events.Where(ev => ev.AllDay && On(ev, d))) allDay.Children.Add(Block(ev, ev.Title));
+            Grid.SetColumn(allDay, i + 1); Grid.SetRow(allDay, 1);
+            head.Children.Add(allDay);
+        }
+        DockPanel.SetDock(head, Dock.Top);
+        TimeView.Children.Add(head);
+
+        // The hours.
+        var body = columns();
+        body.Height = 24 * HourHeight;
+        for (int h = 0; h < 24; h++)
+        {
+            var label = new TextBlock { Text = DateTime.Today.AddHours(h).ToString("t", culture), Style = (Style)FindResource("Hint"), FontSize = 11, TextWrapping = TextWrapping.NoWrap, Margin = new Thickness(0, h * HourHeight - 7, 8, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
+            if (h > 0) body.Children.Add(label);
+            var line = new Border { BorderBrush = hair, BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, h * HourHeight, 0, 0), VerticalAlignment = VerticalAlignment.Top, Height = 1 };
+            Grid.SetColumn(line, 1); Grid.SetColumnSpan(line, days);
+            body.Children.Add(line);
+        }
+        for (int i = 0; i < days; i++)
+        {
+            var d = start.AddDays(i);
+            var timed = events.Where(ev => !ev.AllDay && On(ev, d)).OrderBy(ev => ev.Start).ToList();
+            // Side by side: each event in the first lane free when it starts. ponytail: lanes per day, not per overlapping group.
+            var lanesEnd = new List<DateTime>();
+            var lane = new Dictionary<CalEvent, int>();
+            foreach (var ev in timed)
+            {
+                int l = lanesEnd.FindIndex(end => end <= ev.Start);
+                if (l < 0) { l = lanesEnd.Count; lanesEnd.Add(ev.End); } else lanesEnd[l] = ev.End;
+                lane[ev] = l;
+            }
+            var col = new Grid { Background = Brushes.Transparent, Tag = d };
+            col.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) NewEventOn((DateTime)col.Tag); };
+            for (int l = 0; l < Math.Max(1, lanesEnd.Count); l++) col.ColumnDefinitions.Add(new ColumnDefinition());
+            foreach (var ev in timed)
+            {
+                var from = ev.Start < d ? d : ev.Start;
+                var to = ev.End > d.AddDays(1) ? d.AddDays(1) : ev.End;
+                var block = Block(ev, ev.Start.ToString("t", culture) + " " + ev.Title);
+                block.VerticalAlignment = VerticalAlignment.Top;
+                block.Margin = new Thickness(1, (from - d).TotalHours * HourHeight + 1, 1, 0);
+                block.Height = Math.Max(20, (to - from).TotalHours * HourHeight - 2);
+                Grid.SetColumn(block, lane[ev]);
+                col.Children.Add(block);
+            }
+            if (d == DateTime.Today)
+            {
+                var now = new Border { Height = 2, Background = (Brush)FindResource("Danger"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, (DateTime.Now - d).TotalHours * HourHeight, 0, 0), IsHitTestVisible = false };
+                Grid.SetColumnSpan(now, col.ColumnDefinitions.Count);
+                col.Children.Add(now);
+            }
+            var frame = new Border { BorderBrush = hair, BorderThickness = new Thickness(1, 0, 0, 0), Child = col };
+            Grid.SetColumn(frame, i + 1);
+            body.Children.Add(frame);
+        }
+        var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        TimeView.Children.Add(scroll);
+        if (!scrolledToMorning) { scrolledToMorning = true; lastTimeOffset = 7 * HourHeight; }   // a new view opens at 7 in the morning; paging keeps the place
+        scroll.Loaded += (_, _) => scroll.ScrollToVerticalOffset(lastTimeOffset);
+        scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0 && scroll.IsLoaded) lastTimeOffset = scroll.VerticalOffset; };
+    }
+    double lastTimeOffset = 7 * HourHeight;
     void Today_Click(object sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
     void EventNew_Click(object sender, RoutedEventArgs e) => NewEventOn(day);
 

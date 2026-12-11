@@ -21,6 +21,10 @@ public sealed class DavAccount
     /// <summary>The contacts server when it isn't the same one (iCloud: https://contacts.icloud.com); "" = <see cref="Url"/>.</summary>
     public string CardUrl { get; set; } = "";
     public string User { get; set; } = "";
+    /// <summary>A calendar subscription: <see cref="Url"/> is an .ics feed (webcal:// or https://), read-only, no sign-in.</summary>
+    public bool Feed { get; set; }
+    /// <summary>Signed in with Google: <see cref="Password"/> holds Google's refresh token, sent as a bearer token.</summary>
+    public bool Google { get; set; }
     /// <summary>As <see cref="Account.Secret"/>: what <see cref="Secrets"/> keeps for the password.</summary>
     public string? Secret { get; set; }
 
@@ -51,10 +55,10 @@ public sealed class DavPreset(string name, string calDav, string cardDav, string
     public string CalDav { get; } = calDav;
     public string CardDav { get; } = cardDav;
     /// <summary>What to tell the user (app passwords), in the app's language.</summary>
-    public string Note => T(note);
     public string[] Domains { get; } = domains;
     /// <summary>False: Mail Labs can't sign in there yet (Google needs OAuth).</summary>
-    public bool Supported { get; } = supported;
+    public bool Supported => supported || Name == "Google" && GoogleAuth.ClientId.Length > 0;
+    public string Note => Name == "Google" && Supported ? T("Sign in with Google: Mail Labs never sees your password.") : T(note);
 
     public string CalDavFor(string address) => Fill(CalDav, address);
     public string CardDavFor(string address) => Fill(CardDav, address);
@@ -117,7 +121,7 @@ public static class DavPresets
     /// <summary>A Google server (or a Gmail address): it only takes OAuth.</summary>
     public static bool IsGoogle(string urlOrAddress)
     {
-        if (ForAddress(urlOrAddress) is { Supported: false }) return true;
+        if (ForAddress(urlOrAddress) is { Name: "Google" }) return true;
         var host = Uri.TryCreate(urlOrAddress.Contains("://") ? urlOrAddress : "https://" + urlOrAddress, UriKind.Absolute, out var u) ? u.Host : "";
         return host is "google.com" or "googleapis.com" or "googleusercontent.com" || host.EndsWith(".google.com") || host.EndsWith(".googleapis.com") || host.EndsWith(".googleusercontent.com");
     }
@@ -150,7 +154,7 @@ public static class Dav
     /// <summary>What is in a collection and its versions: calendar-query for events (RFC 4791 7.8), PROPFIND Depth 1 for an address book.</summary>
     public static string ETagsBody(bool card) => card
         ? Head + $"<d:propfind {Ns}><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>"
-        : Head + $"<c:calendar-query {Ns}><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VEVENT\"/></c:comp-filter></c:filter></c:calendar-query>";
+        : Head + $"<c:calendar-query {Ns}><d:prop><d:getetag/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>";
 
     /// <summary>RFC 6578 sync-collection: what changed since the token ("" the first time: everything).</summary>
     public static string SyncBody(string token) =>
@@ -205,7 +209,7 @@ public static class Dav
     /// <summary>A calendar or address book found in a home.</summary>
     public sealed record Found(string Url, string Name, string Color, bool ReadOnly, string Components, string CTag, string Token);
 
-    /// <summary>The calendars (with events: a tasks-only list is left out) or address books in a home listing.</summary>
+    /// <summary>The calendars (with events, tasks or both) or address books in a home listing.</summary>
     public static List<Found> Collections(string xml, Uri baseUrl, bool card)
     {
         var found = new List<Found>();
@@ -214,7 +218,7 @@ public static class Dav
             if (!IsKind(r, card)) continue;
             var comps = r.Props.TryGetValue(C + "supported-calendar-component-set", out var set)
                 ? string.Join(",", set.Elements(C + "comp").Select(e => (string?)e.Attribute("name") ?? "").Where(n => n.Length > 0)) : "";
-            if (!card && comps.Length > 0 && !comps.Split(',').Contains("VEVENT")) continue;
+            if (!card && comps.Length > 0 && !comps.Split(',').Intersect(["VEVENT", "VTODO"]).Any()) continue;   // events or tasks
             // no privilege list: assume it can be written, the server says no at the first upload if not
             bool readOnly = r.Props.TryGetValue(D + "current-user-privilege-set", out var privs)
                 && !privs.Descendants(D + "privilege").Elements().Any(p => p.Name == D + "write" || p.Name == D + "write-content" || p.Name == D + "all");
@@ -296,11 +300,15 @@ sealed class DavHttp : IDisposable
 {
     readonly HttpClient http;
 
-    public DavHttp(string user, string password)
+    readonly Func<CancellationToken, Task<string>>? bearer;
+
+    /// <summary>With <paramref name="bearer"/>: OAuth (Google), a fresh access token on every request; else the user name and password.</summary>
+    public DavHttp(string user, string password, Func<CancellationToken, Task<string>>? bearer = null)
     {
+        this.bearer = bearer;
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = false, Credentials = new NetworkCredential(user, password), PreAuthenticate = true,
+            AllowAutoRedirect = false, Credentials = bearer is null ? new NetworkCredential(user, password) : null, PreAuthenticate = bearer is null,
             AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
         http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 100 * 1024 * 1024 };
@@ -315,6 +323,7 @@ sealed class DavHttp : IDisposable
             using var req = new HttpRequestMessage(new HttpMethod(method), url);
             if (body is not null) req.Content = new StringContent(body, Encoding.UTF8) { Headers = { ContentType = MediaTypeHeaderValue.Parse(contentType) } };
             if (depth is not null) req.Headers.TryAddWithoutValidation("Depth", depth);
+            if (bearer is not null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await bearer(ct));
             if (ifMatch is { Length: > 0 } && !ifMatch.StartsWith("W/")) req.Headers.TryAddWithoutValidation("If-Match", ifMatch);   // a weak tag can never match: send none
             if (ifNoneMatch) req.Headers.TryAddWithoutValidation("If-None-Match", "*");
             using var res = await http.SendAsync(req, ct);

@@ -1,0 +1,10 @@
+namespace MailLabs;
+
+// Copy to MicrosoftAuth.Keys.cs (kept out of the repository, like GoogleAuth.Keys.cs) with the Application (client) ID
+// of a Microsoft Entra app registration: "Accounts in any organizational directory and personal Microsoft accounts",
+// platform "Mobile and desktop applications" with redirect URI http://localhost, API permissions
+// IMAP.AccessAsUser.All, SMTP.Send and offline_access (Office 365 Exchange Online / Microsoft Graph delegated).
+public static partial class GoogleAuth
+{
+    static partial void MicrosoftKeys(ref string id) => id = "00000000-0000-0000-0000-000000000000";
+}

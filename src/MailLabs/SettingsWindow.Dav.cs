@@ -65,6 +65,33 @@ public partial class SettingsWindow
         DavUser.Focus();
     }
 
+    string? davGoogleToken;   // Google's refresh token after Sign in with Google, for the account being edited
+
+    async void DavGoogle_Click(object sender, RoutedEventArgs e)
+    {
+        var email = DavUser.Text.Trim();
+        if (!email.Contains('@')) { DavSay(T("Write the email address first."), true); DavUser.Focus(); return; }
+        DavGoogle.IsEnabled = false;
+        DavSay(T("Your browser has opened: sign in to Google there."));
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+            davGoogleToken = await GoogleAuth.SignIn(email, url => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }), cts.Token, GoogleAuth.DavScope);
+            DavSay(T("Signed in with Google."));
+            Activate();
+        }
+        catch (MailKit.Security.AuthenticationException ex) { DavSay(ex.Message, true); }
+        catch (Exception ex) when (ex is System.IO.IOException or OperationCanceledException or System.Net.Sockets.SocketException or System.ComponentModel.Win32Exception) { DavSay(T("Google didn't sign you in: {0}", ex.Message), true); }
+        DavGoogle.IsEnabled = true;
+    }
+
+    void AddFeed_Click(object sender, RoutedEventArgs e)
+    {
+        DavList.SelectedItem = null;
+        EditDav(new DavAccount { Feed = true }, true);
+        DavUrl.Focus();
+    }
+
     void EditDav(DavAccount a, bool fresh)
     {
         ForgetTested();
@@ -73,6 +100,7 @@ public partial class SettingsWindow
         DavEmpty.Visibility = Visibility.Collapsed;
         DavForm.Visibility = Visibility.Visible;
         loadingDav = true;
+        davGoogleToken = a.Google ? a.Password : null;
         DavUser.Text = a.User; DavName.Text = a.Name; DavPassword.Password = a.Password ?? ""; DavUrl.Text = a.Url; DavCardUrl.Text = a.CardUrl;
         var preset = DavPresets.All.FirstOrDefault(p => p.CalDav.Length > 0 && a.Url == p.CalDavFor(a.User));
         DavProvider.SelectedIndex = preset is null ? DavProvider.Items.Count - 1 : DavPresets.All.ToList().IndexOf(preset);
@@ -98,6 +126,13 @@ public partial class SettingsWindow
     void ShowProvider()
     {
         var p = Preset;
+        bool feed = dav?.Feed == true;   // a subscription: only its address
+        DavAccountFields.Visibility = DavBooksBox.Visibility = feed ? Visibility.Collapsed : Visibility.Visible;
+        DavUrlLabel.Text = feed ? T("Calendar address (webcal:// or .ics)") : T("Server");
+        bool google = p?.Name == "Google";
+        DavPasswordFields.Visibility = google ? Visibility.Collapsed : Visibility.Visible;
+        DavGoogle.Visibility = google ? Visibility.Visible : Visibility.Collapsed;
+        if (feed) { DavServerFields.Visibility = Visibility.Visible; DavCardFields.Visibility = Visibility.Collapsed; DavSave.IsEnabled = DavTest.IsEnabled = true; return; }
         bool other = DavProvider.SelectedItem is Choice { Value: "other" };
         DavNote.Text = p?.Note ?? T("Enter the server's address. With only an email address, Mail Labs looks for the server at its domain.");
         DavNote.SetResourceReference(ForegroundProperty, p is { Supported: false } ? "Amber" : "Text2");
@@ -116,10 +151,17 @@ public partial class SettingsWindow
     DavAccount? ReadDav()
     {
         if (dav is null) return null;
+        if (dav.Feed)
+        {
+            if (DavSync.FeedUrl(DavUrl.Text) is not { } feed) { DavSay(T("That doesn't look like a calendar address."), true); DavUrl.Focus(); return null; }
+            return new DavAccount { Id = dav.Id, Feed = true, Url = DavUrl.Text.Trim(), Name = dav.Name.Length > 0 ? dav.Name : feed.Host };
+        }
         var user = DavUser.Text.Trim();
         if (user.Length == 0) { DavSay(T("Write your email or user name."), true); DavUser.Focus(); return null; }
-        if (DavPassword.Password.Length == 0) { DavSay(T("Password needed"), true); DavPassword.Focus(); return null; }
         var p = Preset;
+        bool google = p?.Name == "Google";
+        if (google && davGoogleToken is null) { DavSay(T("Sign in with Google first."), true); return null; }
+        if (!google && DavPassword.Password.Length == 0) { DavSay(T("Password needed"), true); DavPassword.Focus(); return null; }
         string url, card = "";
         if (p is { CalDav.Length: > 0 }) { url = p.CalDavFor(user); card = p.CardDavFor(user); }
         else
@@ -129,8 +171,8 @@ public partial class SettingsWindow
             if (url.Length == 0) { DavSay(T("Write the server's address."), true); DavUrl.Focus(); return null; }
             if (p is null) card = DavCardUrl.Text.Trim();
         }
-        var a = new DavAccount { Id = dav.Id, Name = DavName.Text.Trim(), User = user, Url = url, CardUrl = card };
-        a.Password = DavPassword.Password;   // after User: the secret is kept under it
+        var a = new DavAccount { Id = dav.Id, Name = DavName.Text.Trim(), User = user, Url = url, CardUrl = card, Google = google };
+        a.Password = google ? davGoogleToken : DavPassword.Password;   // after User: the secret is kept under it
         return a;
     }
 

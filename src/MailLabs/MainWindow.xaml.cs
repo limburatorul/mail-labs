@@ -41,6 +41,9 @@ public partial class MainWindow : Window
     Point dragStart;
 
     const long AllInboxes = -1, AllUnread = -2, AllStarred = -3;
+    const long FirstGroup = -20, LastGroup = -98;   // account groups: -20, -21… (searches start at -100)
+    static bool IsGroup(long id) => id is <= FirstGroup and >= LastGroup;
+    AccountGroup? GroupOf(long id) => IsGroup(id) && FirstGroup - id < s.AccountGroups.Count ? s.AccountGroups[(int)(FirstGroup - id)] : null;
 
     public MainWindow(Settings settings)
     {
@@ -88,6 +91,7 @@ public partial class MainWindow : Window
         InitTools();
         // The first list is read while the window is being drawn, not after it shows: the tree's selection then finds it here.
         if ((folder = All(roots).FirstOrDefault(n => n.Role == "inbox")) is not null) { early = true; Reload(); }
+        Loaded += (_, _) => Lock();
         if (s.Accounts.Count == 0) Loaded += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, FirstRun);   // at its first showing: started with --tray there is no window yet
     }
 
@@ -120,6 +124,8 @@ public partial class MainWindow : Window
             roots.Add(new FolderNode { Id = AllUnread, Name = T("Unread"), Role = "all" });
             roots.Add(new FolderNode { Id = AllStarred, Name = T("Starred"), Role = "flagged" });
         }
+        for (int g = 0; g < Math.Min(s.AccountGroups.Count, (int)(FirstGroup - LastGroup) + 1); g++)
+            roots.Add(new FolderNode { Id = FirstGroup - g, Name = s.AccountGroups[g].Name, Role = "group" });
         var (scheduled, snoozed, waiting, reminders) = VirtualPresence();
         if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
         if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
@@ -168,6 +174,7 @@ public partial class MainWindow : Window
         foreach (var r in roots)
         {
             if (r.Id == AllInboxes) r.Unread = counts.Where(kv => inboxes.Contains(kv.Key)).Sum(kv => kv.Value);
+            if (GroupOf(r.Id) is { } grp) r.Unread = counts.Where(kv => inboxes.Contains(kv.Key) && grp.Accounts.Contains(Store.Folder(kv.Key)?.Account ?? "")).Sum(kv => kv.Value);
             if (r.Id == AllUnread) r.Unread = counts.Where(kv => Store.Folder(kv.Key)?.Role is not ("spam" or "trash")).Sum(kv => kv.Value);
         }
     }
@@ -222,6 +229,7 @@ public partial class MainWindow : Window
         var total = roots.Where(r => r.IsAccount).Sum(r => r.Unread);
         if (tray is not null) tray.Text = total > 0 ? T("Mail Labs ({0} unread)", total) : "Mail Labs";
         Title = total > 0 ? $"Mail Labs ({total})" : "Mail Labs";
+        TaskbarBadge(total);
     }
 
     string Signature(List<Store.FolderRow> rows) =>
@@ -243,6 +251,7 @@ public partial class MainWindow : Window
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
             AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
+            var g when GroupOf(g) is { } grp => [.. rows.Where(r => r.Role == "inbox" && grp.Accounts.Contains(r.Account)).Select(r => r.Id)],
             ScreenerView or SendersView or AttachmentsView or Reminded => [],   // they span every folder: any change reloads them
             <= FirstSearch => SearchOf(folder)?.Folders() ?? [],
             _ => [folder.Id],
@@ -576,12 +585,73 @@ public partial class MainWindow : Window
         e.Response = env.CreateWebResourceResponse(null, 404, "Not found", "");
     }
 
+    bool Locked => LockScreen.Visibility == Visibility.Visible;
+    void Lock()
+    {
+        if (s.LockPin.Length == 0) return;
+        LockBox.Clear();
+        LockWrong.Visibility = Visibility.Collapsed;
+        LockScreen.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => LockBox.Focus());
+    }
+    void Unlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (s.PinMatches(LockBox.Password)) { LockScreen.Visibility = Visibility.Collapsed; LockBox.Clear(); return; }
+        LockBox.Clear();
+        LockWrong.Visibility = Visibility.Visible;
+    }
+    void LockBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) Unlock_Click(sender, e); }
+
+    /// <summary>A link Mail Labs was started with: mailto: writes, webcal: subscribes to that calendar.</summary>
+    public void OpenLinkArg(string link)
+    {
+        if (!link.StartsWith("webcal", StringComparison.OrdinalIgnoreCase)) { OpenMailto(link); return; }
+        if (DavSync.FeedUrl(link) is not { } url) return;
+        if (s.DavAccounts.Any(a => a.Feed && DavSync.FeedUrl(a.Url) == url)) { Dialogs.Tell(this, T("You're already subscribed to this calendar.")); return; }
+        if (!Dialogs.Confirm(this, T("Subscribe to the calendar at {0}? Its events are shown read-only and kept up to date.", url.Host), T("Subscribe"))) return;
+        s.DavAccounts.Add(new DavAccount { Feed = true, Url = link, Name = url.Host });
+        s.Save();
+        DavSync.Start(s);
+        DavSync.SyncNow();
+    }
+
+    void QuickActions_Loaded(object sender, RoutedEventArgs e)
+    {
+        foreach (var b in ((Panel)sender).Children.OfType<FrameworkElement>())
+            b.Visibility = s.HiddenQuickActions.Contains(b.Tag as string ?? "") ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    int badgeShown = -1;
+    /// <summary>The unread count as a small badge on the taskbar button, like Outlook's.</summary>
+    void TaskbarBadge(int total)
+    {
+        if (total == badgeShown) return;
+        badgeShown = total;
+        TaskbarItemInfo ??= new System.Windows.Shell.TaskbarItemInfo();
+        if (total == 0) { TaskbarItemInfo.Overlay = null; TaskbarItemInfo.Description = "Mail Labs"; return; }
+        string text = total > 99 ? "99+" : total.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        var dv = new System.Windows.Media.DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawEllipse((System.Windows.Media.Brush)FindResource("Accent"), null, new Point(16, 16), 16, 16);
+            var ft = new System.Windows.Media.FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new System.Windows.Media.Typeface(FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), text.Length > 2 ? 13 : text.Length > 1 ? 17 : 20,
+                System.Windows.Media.Brushes.White, 1);
+            dc.DrawText(ft, new Point(16 - ft.Width / 2, 16 - ft.Height / 2));
+        }
+        var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(32, 32, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bmp.Render(dv);
+        bmp.Freeze();
+        TaskbarItemInfo.Overlay = bmp;
+        TaskbarItemInfo.Description = T("Mail Labs ({0} unread)", total);   // what a screen reader says for the badge
+    }
+
     void OpenLink(string uri)
     {
         if (linksOff || current is not null && Store.Folder(current.Folder)?.Role == "spam") return;   // links in spam (and in a likely phish) stay dead
         if (uri.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) { OpenMailto(uri); return; }
         if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.Scheme is "http" or "https")
-            Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(Html.CleanLink(u.AbsoluteUri)) { UseShellExecute = true });
     }
 
     async void Show(Msg m)
@@ -1247,6 +1317,7 @@ public partial class MainWindow : Window
 
     void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Locked) return;   // no shortcuts behind the lock
         var mods = Keyboard.Modifiers;
         bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift);
         if (ctrl)
@@ -1396,6 +1467,7 @@ public partial class MainWindow : Window
 
     public void ShowFromTray()
     {
+        if (!IsVisible) Lock();   // back from the tray: the PIN again
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
