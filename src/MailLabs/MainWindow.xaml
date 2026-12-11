@@ -414,6 +414,7 @@
                                 <Separator x:Name="EmptySeparator" />
                                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
                                 <MenuItem x:Name="DeleteSearchMenu" Header="{local:T 'Delete'}" Click="DeleteSearch_Click" />
+                                <MenuItem x:Name="RenameFolderMenu" Header="{local:T 'Rename…'}" Click="RenameFolder_Click" />
                                 <MenuItem x:Name="DeleteFolderMenu" Header="{local:T 'Delete folder…'}" Click="DeleteFolder_Click" />
                             </ContextMenu>
                         </TreeView.ContextMenu>

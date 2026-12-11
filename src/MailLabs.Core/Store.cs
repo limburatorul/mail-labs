@@ -230,6 +230,11 @@ public static partial class Store
     public static void SetFolderState(long id, long uidValidity, long modSeq, bool synced) =>
         Run("UPDATE folders SET uidvalidity=$2, modseq=$3, synced=$4 WHERE id=$1", id, uidValidity, modSeq, synced ? 1 : 0);
 
+    /// <summary>A folder and the folders inside it take a new path; their mail stays with them.</summary>
+    public static void RenameFolder(string account, string from, string to, string name, string delim) =>
+        Run("UPDATE folders SET name = CASE WHEN path=$2 THEN $4 ELSE name END, path = $3 || substr(path, length($2) + 1) " +
+            "WHERE account=$1 AND (path=$2 OR substr(path, 1, length($2) + length($5)) = $2 || $5)", account, from, to, name, delim);
+
     public static void DeleteFolder(long id)
     {
         using var c = Open();

@@ -649,6 +649,12 @@
           <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="28,0,0,0"
                      Text="{local:T 'Only for mail that passed the sender check. Each company\'s logo is looked up in its DNS and downloaded from its server, then kept for a month.'}" />
           <CheckBox x:Name="AnimationsBox" Content="{local:T 'Animations: views, folders and messages fade in'}" Margin="0,12,0,0" IsCheckedChanged="ListLook_Changed" />
+          <TextBlock Text="{local:T 'In the sidebar'}" Classes="title" Margin="0,20,0,4" />
+          <WrapPanel x:Name="ViewsPanel">
+            <CheckBox Tag="inbox" Content="{local:T 'All inboxes'}" Margin="0,6,20,0" Click="Views_Changed" />
+            <CheckBox Tag="all" Content="{local:T 'Unread'}" Margin="0,6,20,0" Click="Views_Changed" />
+            <CheckBox Tag="flagged" Content="{local:T 'Starred'}" Margin="0,6,20,0" Click="Views_Changed" />
+          </WrapPanel>
           <TextBlock Text="{local:T 'Text size'}" Classes="title" Margin="0,20,0,4" />
           <WrapPanel>
             <StackPanel Margin="0,0,24,0">

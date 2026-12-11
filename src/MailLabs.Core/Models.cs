@@ -97,6 +97,8 @@ public sealed partial class Settings
     public Density ListDensity { get; set; } = Density.Normal;
     /// <summary>A coloured circle with the sender's initials beside each row, as Outlook shows.</summary>
     public bool ShowAvatars { get; set; }
+    /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "senders", "attachments".</summary>
+    public List<string> HiddenViews { get; set; } = [];
     /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
     public bool BimiLogos { get; set; }
     /// <summary>Views, folders, messages and pages come in with a short fade and slide; off: they change at once. The desktop's own "animations off" turns them off too.</summary>

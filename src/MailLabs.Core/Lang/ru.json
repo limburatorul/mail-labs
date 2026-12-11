@@ -926,5 +926,9 @@
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Затем добавьте mail-labs --mcp как команду в настройках MCP вашего ИИ-клиента. Mail Labs спросит вас, прежде чем что-либо отправить.",
   "An AI client wants to send this message": "ИИ-клиент хочет отправить это сообщение",
   "Send the messages AI clients write without asking me each time": "Отправлять сообщения, написанные ИИ-клиентами, не спрашивая меня каждый раз",
-  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "ИИ-клиенты будут отправлять почту от вашего имени, не показывая её вам заранее. Разрешайте это только доверенным ИИ-клиентам. Разрешить?"
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "ИИ-клиенты будут отправлять почту от вашего имени, не показывая её вам заранее. Разрешайте это только доверенным ИИ-клиентам. Разрешить?",
+  "In the sidebar": "На боковой панели",
+  "This folder can't be renamed.": "Эту папку нельзя переименовать.",
+  "There is already a folder with that name.": "Папка с таким именем уже существует.",
+  "Couldn't rename the folder: {0}": "Не удалось переименовать папку: {0}"
 }

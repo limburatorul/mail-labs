@@ -83,6 +83,7 @@ public partial class SettingsWindow : Window
         DensityBox.ItemsSource = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
         DensityBox.SelectedValue = s.ListDensity;
         AvatarsBox.IsChecked = s.ShowAvatars;
+        foreach (var c in ViewsPanel.Children.OfType<CheckBox>()) c.IsChecked = !s.HiddenViews.Contains((string)c.Tag);
         BimiBox.IsChecked = s.BimiLogos;
         AnimationsBox.IsChecked = s.Animations;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
@@ -664,6 +665,13 @@ public partial class SettingsWindow : Window
         if (ReaderZoomBox.SelectedValue is int r) s.ReaderZoom = r;
         s.Save();
         (Application.Current.MainWindow as MainWindow)?.ApplyListLook();
+    }
+
+    void Views_Changed(object sender, RoutedEventArgs e)
+    {
+        s.HiddenViews = [.. ViewsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked != true).Select(c => (string)c.Tag)];
+        s.Save();
+        (Application.Current.MainWindow as MainWindow)?.BuildFolders();
     }
 
     async void CheckUpdates_Click(object sender, RoutedEventArgs e)

@@ -926,5 +926,9 @@
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Następnie dodaj mail-labs --mcp jako polecenie w ustawieniach MCP klienta AI. Mail Labs zapyta Cię przed wysłaniem czegokolwiek.",
   "An AI client wants to send this message": "Klient AI chce wysłać tę wiadomość",
   "Send the messages AI clients write without asking me each time": "Wysyłaj wiadomości napisane przez klientów AI bez pytania mnie za każdym razem",
-  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Klienci AI będą wysyłać pocztę w Twoim imieniu bez wcześniejszego pokazania jej. Zezwalaj na to tylko zaufanym klientom AI. Zezwolić?"
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Klienci AI będą wysyłać pocztę w Twoim imieniu bez wcześniejszego pokazania jej. Zezwalaj na to tylko zaufanym klientom AI. Zezwolić?",
+  "In the sidebar": "Na pasku bocznym",
+  "This folder can't be renamed.": "Nie można zmienić nazwy tego folderu.",
+  "There is already a folder with that name.": "Folder o tej nazwie już istnieje.",
+  "Couldn't rename the folder: {0}": "Nie udało się zmienić nazwy folderu: {0}"
 }

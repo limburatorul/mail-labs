@@ -926,5 +926,9 @@
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "次に、AI クライアントの MCP 設定に mail-labs --mcp をコマンドとして追加します。送信する前に Mail Labs が確認します。",
   "An AI client wants to send this message": "AI クライアントがこのメッセージを送信しようとしています",
   "Send the messages AI clients write without asking me each time": "AI クライアントが書いたメッセージを毎回確認せずに送信する",
-  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "AI クライアントは、事前に表示せずにあなたの名前でメールを送信します。信頼できる AI クライアントにのみ許可してください。許可しますか?"
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "AI クライアントは、事前に表示せずにあなたの名前でメールを送信します。信頼できる AI クライアントにのみ許可してください。許可しますか?",
+  "In the sidebar": "サイドバーに表示",
+  "This folder can't be renamed.": "このフォルダーの名前は変更できません。",
+  "There is already a folder with that name.": "同じ名前のフォルダーが既にあります。",
+  "Couldn't rename the folder: {0}": "フォルダーの名前を変更できませんでした: {0}"
 }

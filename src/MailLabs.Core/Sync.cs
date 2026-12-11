@@ -185,6 +185,52 @@ public static class Mailer
         return null;
     }
 
+    /// <summary>
+    /// Renames a folder the user made (as <see cref="CanDeleteFolder"/>): on the server for an IMAP account, where the
+    /// folders inside go with it, here for the others. Filters, quick steps and saved searches that name it, and whether it
+    /// is open in the sidebar, follow it. Null when done, or a sentence saying why not.
+    /// </summary>
+    public static async Task<string?> RenameFolder(long folderId, string name)
+    {
+        if (Store.Folder(folderId) is not { } row || !CanDeleteFolder(row)) return T("This folder can't be renamed.");
+        name = name.Trim();
+        var delim = Store.Get("delim." + row.Account) is { Length: > 0 } d ? d : "/";
+        if (name.Length is 0 or > 100 || name.Contains(delim) || name.Any(char.IsControl)) return T("That isn't a name a folder can have.");
+        int cut = row.Path.LastIndexOf(delim, StringComparison.Ordinal);
+        var path = cut < 0 ? name : row.Path[..(cut + delim.Length)] + name;
+        if (path == row.Path) return null;
+        if (Store.FolderByPath(row.Account, path) is not null) return T("There is already a folder with that name.");
+        if (syncs.TryGetValue(row.Account, out var sync) && sync.Account.Kind == "imap")
+        {
+            var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            sync.Enqueue(async (c, ct) =>
+            {
+                try
+                {
+                    var f = await c.GetFolderAsync(row.Path, ct);
+                    if (f.IsOpen) await f.CloseAsync(false, ct);
+                    await f.RenameAsync(f.ParentFolder, name, ct);
+                    path = f.FullName;
+                    done.TrySetResult(null);
+                }
+                catch (Exception e) when (e is ImapCommandException or FolderNotFoundException or ArgumentException or InvalidOperationException) { done.TrySetResult(T("Couldn't rename the folder: {0}", e.Message)); }
+            });
+            if (await Task.WhenAny(done.Task, Task.Delay(TimeSpan.FromSeconds(20))) != done.Task) return T("Can't reach the server, trying again");
+            if (await done.Task is { } error) return error;
+        }
+        else if (S.Accounts.FirstOrDefault(a => a.Id == row.Account) is { Kind: "imap" }) return T("Can't reach the server, trying again");
+        Store.RenameFolder(row.Account, row.Path, path, name, delim);
+
+        var (from, to) = (row.Account + "|" + row.Path, row.Account + "|" + path);
+        string? Follow(string? v) => v is null ? null : v == from ? to : v.StartsWith(from + delim, StringComparison.Ordinal) ? to + v[from.Length..] : v;
+        foreach (var a in S.Rules.SelectMany(r => r.Actions).Concat(S.QuickSteps.SelectMany(q => q.Actions)).Where(a => a.Kind is Act.Move or Act.Copy)) a.Value = Follow(a.Value)!;
+        foreach (var ss in S.SavedSearches) ss.Folder = Follow(ss.Folder);
+        S.Expanded = S.Expanded.ToDictionary(kv => Follow(kv.Key)!, kv => kv.Value);
+        S.Save();
+        Store.Touch(0);
+        return null;
+    }
+
     // ---------- actions on messages ----------
 
     public static void SetFlag(IReadOnlyList<Msg> msgs, MF flag, bool on)

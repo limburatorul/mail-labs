@@ -83,7 +83,7 @@ public partial class MainWindow : Window
         string.Join(",", rows.Select(r => r.Id + r.Name + r.Role)) + "|" + string.Join(",", s.Accounts.Select(a => a.Id + a.Title)) + "|" + VirtualPresence()
         + "|" + s.ScreenerOn + "|" + string.Join("|", s.SavedSearches.Select(x => x.Name));
 
-    void BuildFolders()
+    internal void BuildFolders()
     {
         var rows = Store.Folders();
         var counts = Store.UnreadCounts();
@@ -108,6 +108,7 @@ public partial class MainWindow : Window
             for (int i = 0; i < s.SavedSearches.Count; i++) header.Children.Add(new FolderNode { Id = SearchBase - i, Name = s.SavedSearches[i].Name, Role = "search" });
             roots.Add(header);
         }
+        roots.RemoveAll(n => s.HiddenViews.Contains(n.Role));   // Settings > Appearance > In the sidebar
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
@@ -861,13 +862,15 @@ public partial class MainWindow : Window
         var sel = Selected();
         if (sel.Count == 0) { e.Cancel = true; return; }
         ReadMenu.Header = ReadMarker.Label(sel);
-        var acc = Store.Folder(sel[0].Folder)?.Account;
+        // Unread, Starred and All inboxes mix accounts: each account's folders are offered, and each takes that account's messages.
+        var accs = sel.Select(m => Store.Folder(m.Folder)?.Account).Distinct().ToList();
         var moves = new List<MenuItem>();
-        foreach (var n in All(roots).Where(n => n.Id > 0 && n.AccountId == acc && n.Id != sel[0].Folder))
+        foreach (var n in All(roots).Where(n => n.Id > 0 && accs.Contains(n.AccountId) && !(sel.Count == 1 && n.Id == sel[0].Folder)))
         {
-            var item = new MenuItem { Header = n.Path.Length > 0 ? n.Path : n.Name };
-            var id = n.Id;
-            item.Click += (_, _) => { var list = Selected(); Remove(list); Mailer.Move(list, id); };
+            var path = n.Path.Length > 0 ? n.Path : n.Name;
+            var item = new MenuItem { Header = accs.Count > 1 ? s.Accounts.FirstOrDefault(a => a.Id == n.AccountId)?.Title + " › " + path : path };
+            var (id, acc) = (n.Id, n.AccountId);
+            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != id).ToList(); Remove(list); Mailer.Move(list, id); };
             moves.Add(item);
         }
         MoveMenu.ItemsSource = moves;
@@ -941,7 +944,7 @@ public partial class MainWindow : Window
         NewFolderMenu.IsVisible = !search;
         SearchRenameMenu.IsVisible = SearchDeleteMenu.IsVisible = search;
         EmptyMenu.IsVisible = !search && !account && menuFolder.Role is "trash" or "spam";
-        DeleteFolderMenu.IsVisible = !search && !account && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
+        DeleteFolderMenu.IsVisible = RenameFolderMenu.IsVisible = !search && !account && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
     }
 
@@ -959,6 +962,13 @@ public partial class MainWindow : Window
         if (menuFolder is not { } gone) return;
         if (!await Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
         if (await Mailer.DeleteFolder(gone.Id) is { } error) await Dialogs.Tell(this, error);
+    }
+
+    async void RenameFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } f) return;
+        if (await Dialogs.Input(this, T("Rename…").TrimEnd('…'), T("Folder name"), f.Name) is not { } name) return;
+        if (await Mailer.RenameFolder(f.Id, name) is { } error) await Dialogs.Tell(this, error);
     }
 
     async void NewFolder_Click(object? sender, RoutedEventArgs e)

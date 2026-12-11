@@ -121,6 +121,7 @@ public partial class SettingsWindow : Window
         DensityBox.ItemsSource = density;
         DensityBox.SelectedItem = density.First(c => (Density)c.Value == s.ListDensity);
         AvatarsBox.IsChecked = s.ShowAvatars;
+        foreach (var c in ViewsPanel.Children.OfType<CheckBox>()) c.IsChecked = !s.HiddenViews.Contains((string)c.Tag!);
         BimiBox.IsChecked = s.BimiLogos;
         AnimationsBox.IsChecked = s.Animations;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
@@ -1569,6 +1570,14 @@ public partial class SettingsWindow : Window
         if (ReaderZoomBox.SelectedItem is Choice { Value: int r }) s.ReaderZoom = r;
         s.Save();
         (Owner as MainWindow)?.ApplyListLook();
+    }
+
+    void Views_Changed(object? sender, RoutedEventArgs e)
+    {
+        // Senders and Attachments aren't in this sidebar: a choice made for them on Windows stays.
+        s.HiddenViews = [.. s.HiddenViews.Where(r => r is "senders" or "attachments"), .. ViewsPanel.Children.OfType<CheckBox>().Where(c => c.IsChecked != true).Select(c => (string)c.Tag!)];
+        s.Save();
+        (Owner as MainWindow)?.BuildFolders();
     }
 
     void BuildThemePicker()

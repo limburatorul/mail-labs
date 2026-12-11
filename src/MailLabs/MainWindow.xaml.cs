@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         Motion.Fold(kids, item.IsExpanded);
     }
 
-    void BuildFolders()
+    internal void BuildFolders()
     {
         var rows = Store.Folders();
         var counts = Store.UnreadCounts();
@@ -126,6 +126,7 @@ public partial class MainWindow : Window
         if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
         if (reminders) roots.Add(new FolderNode { Id = Reminded, Name = T(Reminders.ViewName), Role = "reminders", Unread = Reminders.List().Count });
         AddToolNodes();
+        roots.RemoveAll(n => s.HiddenViews.Contains(n.Role));   // Settings > Appearance > In the sidebar
         foreach (var a in s.Accounts)
         {
             var root = new FolderNode { AccountId = a.Id, Name = a.Title, Role = "account" };
@@ -1000,12 +1001,15 @@ public partial class MainWindow : Window
         var sel = Selected();
         if (sel.Count == 0) { e.Handled = true; return; }
         ReadMenu.Header = ReadMarker.Label(sel);
-        var acc = Store.Folder(sel[0].Folder)?.Account;
+        // Unread, Starred and All inboxes mix accounts: each account's folders are offered, and each takes that account's messages.
+        var accs = sel.Select(m => Store.Folder(m.Folder)?.Account).Distinct().ToList();
         MoveMenu.Items.Clear();
-        foreach (var n in All(roots).Where(n => n.Id > 0 && n.AccountId == acc && n.Id != sel[0].Folder))
+        foreach (var n in All(roots).Where(n => n.Id > 0 && accs.Contains(n.AccountId) && !(sel.Count == 1 && n.Id == sel[0].Folder)))
         {
-            var item = new MenuItem { Header = n.Path.Length > 0 ? n.Path : n.Name, Tag = n.Id };
-            item.Click += (_, _) => { var list = Selected(); Remove(list); Mailer.Move(list, (long)item.Tag); };
+            var path = n.Path.Length > 0 ? n.Path : n.Name;
+            var item = new MenuItem { Header = accs.Count > 1 ? s.Accounts.FirstOrDefault(a => a.Id == n.AccountId)?.Title + " › " + path : path, Tag = n.Id };
+            var acc = n.AccountId;
+            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != (long)item.Tag).ToList(); Remove(list); Mailer.Move(list, (long)item.Tag); };
             MoveMenu.Items.Add(item);
         }
         TagMenu.Items.Clear();
@@ -1099,7 +1103,7 @@ public partial class MainWindow : Window
         RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RenameSearchMenu.Visibility = DeleteSearchMenu.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
         bool mine = !saved && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
-        DeleteFolderMenu.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;
+        DeleteFolderMenu.Visibility = RenameFolderMenu.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;
         EmptySeparator.Visibility = saved || mine || menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Visibility = menuFolder.Role is "trash" or "spam" ? Visibility.Visible : Visibility.Collapsed;
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
@@ -1128,6 +1132,13 @@ public partial class MainWindow : Window
         if (menuFolder is not { } gone) return;
         if (!Dialogs.Confirm(this, T("Delete the folder {0}, with the mail in it? It is deleted on the server too, and can't be undone.", gone.Name), T("Delete"), danger: true)) return;
         if (await Mailer.DeleteFolder(gone.Id) is { } error) Dialogs.Tell(this, error);
+    }
+
+    async void RenameFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is not { } f) return;
+        if (Dialogs.Input(this, T("Rename…").TrimEnd('…'), T("Folder name"), f.Name) is not { } name) return;
+        if (await Mailer.RenameFolder(f.Id, name) is { } error) Dialogs.Tell(this, error);
     }
 
     async void NewFolder_Click(object sender, RoutedEventArgs e)
@@ -1193,7 +1204,7 @@ public partial class MainWindow : Window
     void Folder_DragOver(object sender, DragEventArgs e)
     {
         var node = (sender as TreeViewItem)?.DataContext as FolderNode;
-        e.Effects = node is { Id: > 0 } && e.Data.GetData("MailLabs.Msgs") is List<Msg> ms && ms.All(m => Store.Folder(m.Folder)?.Account == node.AccountId)
+        e.Effects = node is { Id: > 0 } && e.Data.GetData("MailLabs.Msgs") is List<Msg> ms && ms.Any(m => Store.Folder(m.Folder)?.Account == node.AccountId)
             ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
@@ -1202,7 +1213,7 @@ public partial class MainWindow : Window
     {
         e.Handled = true;
         if ((sender as TreeViewItem)?.DataContext is not FolderNode { Id: > 0 } node || e.Data.GetData("MailLabs.Msgs") is not List<Msg> ms) return;
-        var list = ms.Where(m => m.Folder != node.Id).ToList();
+        var list = ms.Where(m => m.Folder != node.Id && Store.Folder(m.Folder)?.Account == node.AccountId).ToList();   // another account's messages stay
         Remove(list);
         Mailer.Move(list, node.Id);
     }

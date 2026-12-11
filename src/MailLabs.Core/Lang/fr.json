@@ -926,5 +926,9 @@
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "Ajoutez ensuite mail-labs --mcp comme commande dans les paramètres MCP de votre client d’IA. Mail Labs vous demande avant tout envoi.",
   "An AI client wants to send this message": "Un client d’IA veut envoyer ce message",
   "Send the messages AI clients write without asking me each time": "Envoyer les messages écrits par les clients d’IA sans me demander à chaque fois",
-  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Les clients d’IA enverront des e-mails en votre nom sans vous les montrer d’abord. N’autorisez cela que pour des clients d’IA de confiance. L’autoriser ?"
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "Les clients d’IA enverront des e-mails en votre nom sans vous les montrer d’abord. N’autorisez cela que pour des clients d’IA de confiance. L’autoriser ?",
+  "In the sidebar": "Dans la barre latérale",
+  "This folder can't be renamed.": "Ce dossier ne peut pas être renommé.",
+  "There is already a folder with that name.": "Un dossier porte déjà ce nom.",
+  "Couldn't rename the folder: {0}": "Impossible de renommer le dossier : {0}"
 }

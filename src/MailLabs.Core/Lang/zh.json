@@ -926,5 +926,9 @@
   "Then add mail-labs --mcp as a command in the MCP settings of your AI client. Mail Labs asks you before anything is sent.": "然后在 AI 客户端的 MCP 设置中将 mail-labs --mcp 添加为命令。发送任何内容之前，Mail Labs 都会询问你。",
   "An AI client wants to send this message": "AI 客户端想要发送此邮件",
   "Send the messages AI clients write without asking me each time": "发送 AI 客户端撰写的邮件，无需每次询问我",
-  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "AI 客户端将以你的名义发送邮件，而不会先给你看。只对你信任的 AI 客户端允许此操作。是否允许?"
+  "AI clients will send mail in your name without showing it to you first. Only allow this for AI clients you trust. Allow it?": "AI 客户端将以你的名义发送邮件，而不会先给你看。只对你信任的 AI 客户端允许此操作。是否允许?",
+  "In the sidebar": "在侧边栏中",
+  "This folder can't be renamed.": "无法重命名此文件夹。",
+  "There is already a folder with that name.": "已有同名文件夹。",
+  "Couldn't rename the folder: {0}": "无法重命名文件夹：{0}"
 }
