@@ -147,6 +147,10 @@ public partial class SettingsWindow : Window
         AllowedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddAllowed_Click(null, e); };
         BlockedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddBlocked_Click(null, e); };
         BuildThemePicker();
+        var start = s.CustomTheme ?? AppTheme.Current;
+        CustomAccent.Text = start.Accent; CustomGround.Text = start.Ground; CustomCard.Text = start.Card; CustomDark.IsChecked = start.Dark;
+        ShowGroups();
+        ShowPin();
         InitSignatures();
         Closing += (_, _) => SaveAll();
         DProvider.ItemsSource = DavPresets.All.Select(p => new Choice(p.Name, p)).Append(new Choice(T("Other (CalDAV / CardDAV server)"), "other")).ToList();
@@ -1580,10 +1584,87 @@ public partial class SettingsWindow : Window
         (Owner as MainWindow)?.BuildFolders();
     }
 
+    static bool IsHex(string? c) => System.Text.RegularExpressions.Regex.IsMatch((c ?? "").Trim(), "^#[0-9A-Fa-f]{6}$");
+
+    Palette? CustomFromForm() =>
+        IsHex(CustomAccent.Text) && IsHex(CustomGround.Text) && IsHex(CustomCard.Text)
+            ? new Palette("custom", T("My theme"), CustomDark.IsChecked == true, CustomAccent.Text!.Trim(), CustomGround.Text!.Trim(), CustomCard.Text!.Trim())
+            : null;
+
+    void CustomColor_Changed(object? sender, TextChangedEventArgs e) => CustomError.Text = CustomFromForm() is null ? T("Colours as #RRGGBB, for example #0068D9.") : "";
+
+    void CustomTheme_Click(object? sender, RoutedEventArgs e)
+    {
+        if (CustomFromForm() is not { } p) { CustomError.Text = T("Colours as #RRGGBB, for example #0068D9."); return; }
+        s.CustomTheme = p;
+        s.Theme = "custom";
+        s.Save();
+        AppTheme.Apply("custom");
+        BuildThemePicker();
+    }
+
+    void ShowGroups()
+    {
+        GroupsPanel.Children.Clear();
+        foreach (var g in s.AccountGroups)
+        {
+            var b = new Button { Content = g.Name, Classes = { "pill" }, Margin = new Thickness(0, 0, 8, 6) };
+            ToolTip.SetTip(b, T("Edit"));
+            b.Click += async (_, _) => await EditGroup(g);
+            GroupsPanel.Children.Add(b);
+        }
+        var add = new Button { Content = T("New group…"), Classes = { "pill" }, Margin = new Thickness(0, 0, 8, 6), IsEnabled = s.Accounts.Count > 1 };
+        add.Click += async (_, _) => await EditGroup(null);
+        GroupsPanel.Children.Add(add);
+    }
+
+    async Task EditGroup(AccountGroup? g)
+    {
+        var edit = new AccountGroup { Name = g?.Name ?? "", Accounts = [.. g?.Accounts ?? []] };
+        var r = await Dialogs.EditGroup(this, edit, s.Accounts.Where(a => a.Id != "local").ToList());
+        if (r is false) return;
+        if (r is null) s.AccountGroups.Remove(g!);
+        else if (g is null) s.AccountGroups.Add(edit);
+        else { g.Name = edit.Name; g.Accounts = edit.Accounts; }
+        s.Save();
+        ShowGroups();
+        (Owner as MainWindow)?.BuildFolders();
+    }
+
+    void ShowPin()
+    {
+        SetPinButton.Content = s.LockPin.Length == 0 ? T("Set a PIN…") : T("Change PIN…");
+        RemovePinButton.IsVisible = s.LockPin.Length > 0;
+    }
+
+    async void SetPin_Click(object? sender, RoutedEventArgs e)
+    {
+        if (s.LockPin.Length > 0)
+        {
+            if (await Dialogs.Input(this, T("App lock"), T("Current PIN"), password: true) is not { } old) return;
+            if (!s.PinMatches(old)) { await Dialogs.Tell(this, T("Wrong PIN.")); return; }
+        }
+        if (await Dialogs.Input(this, T("App lock"), T("New PIN (at least 4 characters)"), password: true) is not { } pin) return;
+        if (pin.Length < 4) { await Dialogs.Tell(this, T("The PIN needs at least 4 characters.")); return; }
+        if (await Dialogs.Input(this, T("App lock"), T("The same PIN again"), password: true) != pin) { await Dialogs.Tell(this, T("The two PINs aren't the same.")); return; }
+        s.LockPin = Settings.HashPin(pin);
+        s.Save();
+        ShowPin();
+    }
+
+    async void RemovePin_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await Dialogs.Input(this, T("App lock"), T("Current PIN"), password: true) is not { } old) return;
+        if (!s.PinMatches(old)) { await Dialogs.Tell(this, T("Wrong PIN.")); return; }
+        s.LockPin = "";
+        s.Save();
+        ShowPin();
+    }
+
     void BuildThemePicker()
     {
         ThemePicker.Children.Clear();
-        foreach (var p in Palette.All)
+        foreach (var p in Palette.With(s.CustomTheme))
         {
             var chosen = p.Key == s.Theme;
             var t = AppTheme.Resolve(p);

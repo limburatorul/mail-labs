@@ -316,13 +316,7 @@ static class Dialogs
         var calendar = new ComboBox
         {
             ItemsSource = calendars, SelectedItem = calendars.First(c => c.Id == ev.Calendar), HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<DavCollection>((c, _) =>
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                row.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 9, Height = 9, Fill = CalendarBrush(c?.Color ?? ""), VerticalAlignment = VerticalAlignment.Center });
-                row.Children.Add(new TextBlock { Text = c?.Name ?? "", VerticalAlignment = VerticalAlignment.Center });
-                return row;
-            }),
+            ItemTemplate = CollectionTemplate,
         };
         if (readOnly) fields.Children.Add(new TextBlock { Text = T("This calendar is read-only."), Classes = { "hint" }, Margin = new Thickness(2, 0, 0, 8) });
         fields.Children.Add(Label(T("Title"))); fields.Children.Add(title);
@@ -510,6 +504,11 @@ static class Dialogs
         var notes = new TextBox { Text = t.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80 };
         var error = new TextBlock { Foreground = (IBrush?)Application.Current!.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
         p.Children.Add(Label(T("Task"))); p.Children.Add(title); p.Children.Add(hasDue); p.Children.Add(row);
+        // Which list, when a server has task lists too.
+        var lists = DavSync.TaskLists();
+        var list = new ComboBox { ItemsSource = lists, SelectedItem = lists.FirstOrDefault(c => c.Id == t.List) ?? lists[0], HorizontalAlignment = HorizontalAlignment.Stretch, ItemTemplate = CollectionTemplate };
+        Avalonia.Automation.AutomationProperties.SetName(list, T("List"));
+        if (lists.Count > 1) { var ll = Label(T("List")); ll.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(ll); p.Children.Add(list); }
         var nl = Label(T("Notes")); nl.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(nl); p.Children.Add(notes); p.Children.Add(error);
         var ok = Pill(T("Save"), "primary"); ok.IsDefault = true;
         var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
@@ -529,10 +528,54 @@ static class Dialogs
             }
             else t.Due = null;
             t.Title = title.Text!.Trim(); t.Notes = notes.Text ?? "";
+            t.List = ((DavCollection)list.SelectedItem!).Id;
             result = true;
             w.Close();
         };
         w.Opened += (_, _) => title.Focus();
+        await w.ShowDialog(owner);
+        return result;
+    }
+
+    /// <summary>A calendar or task list in a picker: its colour dot and name.</summary>
+    static readonly Avalonia.Controls.Templates.FuncDataTemplate<DavCollection> CollectionTemplate = new((c, _) =>
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 9, Height = 9, Fill = CalendarBrush(c?.Color ?? ""), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = c?.Name ?? "", VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    });
+
+    /// <summary>An account group: its name and which accounts are in it. True: saved; false: cancelled; null: Delete pressed.</summary>
+    public static async Task<bool?> EditGroup(Window owner, AccountGroup g, IReadOnlyList<Account> accounts)
+    {
+        var p = new StackPanel();
+        var name = new TextBox { Text = g.Name };
+        Avalonia.Automation.AutomationProperties.SetName(name, T("Name"));
+        p.Children.Add(Label(T("Name"))); p.Children.Add(name);
+        var al = Label(T("Accounts")); al.Margin = new Thickness(2, 12, 0, 4); p.Children.Add(al);
+        var boxes = accounts.Select(a => new CheckBox { Content = a.Title, Tag = a.Id, IsChecked = g.Accounts.Contains(a.Id), Margin = new Thickness(0, 4, 0, 0) }).ToList();
+        foreach (var b in boxes) p.Children.Add(b);
+        var error = new TextBlock { Foreground = (IBrush?)Application.Current!.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(error);
+        var ok = Pill(T("Save"), "primary"); ok.IsDefault = true;
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        var del = Pill(T("Delete"), "danger"); del.IsVisible = g.Name.Length > 0;
+        p.Children.Add(Row(del, cancel, ok));
+        var w = Frame(T("Account group"), 400, p);
+        bool? result = false;
+        del.Click += (_, _) => { result = null; w.Close(); };
+        cancel.Click += (_, _) => w.Close();
+        ok.Click += (_, _) =>
+        {
+            if ((name.Text ?? "").Trim().Length == 0) { error.Text = T("Give it a name."); return; }
+            var picked = boxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag!).ToList();
+            if (picked.Count == 0) { error.Text = T("Pick at least one account."); return; }
+            g.Name = name.Text!.Trim(); g.Accounts = picked;
+            result = true;
+            w.Close();
+        };
+        w.Opened += (_, _) => name.Focus();
         await w.ShowDialog(owner);
         return result;
     }

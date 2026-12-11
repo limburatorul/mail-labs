@@ -40,6 +40,9 @@ public partial class MainWindow : Window
 
     const long AllInboxes = -1, AllUnread = -2, AllStarred = -3, Scheduled = -4, Snoozed = -5, Waiting = -6, Reminded = -10;
     // The mail tools (MainWindow.Tools.cs): saved search i is SearchBase - i.
+    const long FirstGroup = -20, LastGroup = -98;   // account groups: -20, -21… (searches start at -100)
+    static bool IsGroup(long id) => id is <= FirstGroup and >= LastGroup;
+    AccountGroup? GroupOf(long id) => IsGroup(id) && FirstGroup - id < s.AccountGroups.Count ? s.AccountGroups[(int)(FirstGroup - id)] : null;
     const long ScreenerView = -7, SendersView = -8, FilesView = -9, SearchesHeader = -99, SearchBase = -100;
 
     public MainWindow() : this(App.S) { }
@@ -70,6 +73,7 @@ public partial class MainWindow : Window
         Mailer.Status += (id, text, error, bar) => Dispatcher.UIThread.Post(() => ShowStatus(id, text, error, bar));
         Mailer.NewMail += (account, items) => Dispatcher.UIThread.Post(() => Notify(account, items));
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
+        Opened += (_, _) => Lock();
         Closing += Window_Closing;
         // Opened or closed by the user (nodes still being built aren't in the tree yet): kept for the next rebuild and start.
         FolderNode.Folded += n => { if (!All(roots).Contains(n)) return; s.Expanded[n.Key] = n.IsExpanded; s.Save(); };
@@ -96,6 +100,8 @@ public partial class MainWindow : Window
             roots.Add(new FolderNode { Id = AllUnread, Name = T("Unread"), Role = "all" });
             roots.Add(new FolderNode { Id = AllStarred, Name = T("Starred"), Role = "flagged" });
         }
+        for (int g = 0; g < Math.Min(s.AccountGroups.Count, (int)(FirstGroup - LastGroup) + 1); g++)
+            roots.Add(new FolderNode { Id = FirstGroup - g, Name = s.AccountGroups[g].Name, Role = "group" });
         var (scheduled, snoozed, waiting, reminders) = VirtualPresence();
         if (scheduled) roots.Add(new FolderNode { Id = Scheduled, Name = T("Scheduled"), Role = "scheduled" });
         if (snoozed) roots.Add(new FolderNode { Id = Snoozed, Name = T("Snoozed"), Role = "snoozed" });
@@ -153,6 +159,7 @@ public partial class MainWindow : Window
         foreach (var r in roots)
         {
             if (r.Id == AllInboxes) r.Unread = counts.Where(kv => inboxes.Contains(kv.Key)).Sum(kv => kv.Value);
+            if (GroupOf(r.Id) is { } grp) r.Unread = counts.Where(kv => inboxes.Contains(kv.Key) && grp.Accounts.Contains(Store.Folder(kv.Key)?.Account ?? "")).Sum(kv => kv.Value);
             if (r.Id == AllUnread) r.Unread = counts.Where(kv => Store.Folder(kv.Key)?.Role is not ("spam" or "trash")).Sum(kv => kv.Value);
         }
     }
@@ -199,6 +206,7 @@ public partial class MainWindow : Window
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
             AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             Scheduled or Snoozed or Waiting or ScreenerView or SendersView or FilesView or SearchesHeader or Reminded => [],
+            var g when GroupOf(g) is { } grp => [.. rows.Where(r => r.Role == "inbox" && grp.Accounts.Contains(r.Account)).Select(r => r.Id)],
             <= SearchBase => SavedSearchOf(folder.Id)?.Folders() ?? [],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
             _ => [folder.Id],
@@ -1037,6 +1045,7 @@ public partial class MainWindow : Window
 
     void Window_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (Locked) return;   // no shortcuts behind the lock
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control), shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (ctrl)
         {
@@ -1171,8 +1180,26 @@ public partial class MainWindow : Window
             }));
     }
 
+    bool Locked => LockScreen.IsVisible;
+    void Lock()
+    {
+        if (s.LockPin.Length == 0) return;
+        LockBox.Text = "";
+        LockWrong.IsVisible = false;
+        LockScreen.IsVisible = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => LockBox.Focus(), Avalonia.Threading.DispatcherPriority.Input);
+    }
+    void Unlock_Click(object? sender, RoutedEventArgs e)
+    {
+        if (s.PinMatches(LockBox.Text ?? "")) { LockScreen.IsVisible = false; LockBox.Text = ""; return; }
+        LockBox.Text = "";
+        LockWrong.IsVisible = true;
+    }
+    void LockBox_KeyDown(object? sender, KeyEventArgs e) { if (e.Key == Key.Enter) Unlock_Click(sender, e); }
+
     public void ShowFromTray()
     {
+        if (!IsVisible) Lock();
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();

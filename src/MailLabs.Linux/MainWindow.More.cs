@@ -323,7 +323,7 @@ public partial class MainWindow
 
     // ---------- inbox categories ----------
 
-    bool InboxLike => folder is not null && (folder.Role == "inbox" || folder.IsAccount || folder.Id == AllInboxes);
+    bool InboxLike => folder is not null && (folder.Role == "inbox" || folder.IsAccount || folder.Id == AllInboxes || folder.Role == "group");
 
     void UpdateKinds()
     {

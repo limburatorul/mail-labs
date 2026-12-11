@@ -361,6 +361,12 @@
 
         <!-- ============ Privacy ============ -->
         <StackPanel x:Name="PagePrivacy" Margin="4,8,0,0" MaxWidth="640" HorizontalAlignment="Left" IsVisible="False">
+          <TextBlock Text="{local:T 'App lock'}" Classes="title" Margin="0,0,0,4" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,0,0,8" Text="{local:T 'Mail Labs asks for a PIN when it opens and when it comes back from the tray.'}" />
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+            <Button x:Name="SetPinButton" Classes="pill" Click="SetPin_Click" />
+            <Button x:Name="RemovePinButton" Classes="pill" Content="{local:T 'Turn off'}" Margin="8,0,0,0" Click="RemovePin_Click" />
+          </StackPanel>
           <CheckBox x:Name="SpamOn" Content="{local:T 'Move spam to the Spam folder automatically'}" Margin="0,0,0,8" />
           <TextBlock Classes="hint" Margin="0,0,0,14" Text="{local:T 'Mark messages with Spam (J) or Not spam (Shift+J) and the filter learns from them.'}" />
           <TextBlock Text="{local:T 'Threshold'}" Classes="label" />
@@ -642,6 +648,21 @@
         <StackPanel Margin="4,8,0,12">
           <TextBlock Text="{local:T 'Theme'}" Classes="title" Margin="0,0,0,10" />
           <WrapPanel x:Name="ThemePicker" />
+          <Expander Header="{local:T 'Make your own theme'}" Margin="0,0,0,14" HorizontalAlignment="Left">
+            <StackPanel Margin="0,8,0,0">
+              <WrapPanel>
+                <StackPanel Margin="0,0,14,0"><TextBlock Text="{local:T 'Accent'}" Classes="label" /><TextBox x:Name="CustomAccent" Width="110" TextChanged="CustomColor_Changed" AutomationProperties.Name="{local:T 'Accent'}" /></StackPanel>
+                <StackPanel Margin="0,0,14,0"><TextBlock Text="{local:T 'Background'}" Classes="label" /><TextBox x:Name="CustomGround" Width="110" TextChanged="CustomColor_Changed" AutomationProperties.Name="{local:T 'Background'}" /></StackPanel>
+                <StackPanel Margin="0,0,14,0"><TextBlock Text="{local:T 'Cards'}" Classes="label" /><TextBox x:Name="CustomCard" Width="110" TextChanged="CustomColor_Changed" AutomationProperties.Name="{local:T 'Cards'}" /></StackPanel>
+              </WrapPanel>
+              <CheckBox x:Name="CustomDark" Content="{local:T 'Light text (for a dark background)'}" Margin="0,10,0,0" />
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Classes="pill primary" Content="{local:T 'Use this theme'}" Click="CustomTheme_Click" />
+                <TextBlock x:Name="CustomError" Foreground="{DynamicResource Danger}" VerticalAlignment="Center" Margin="10,0,0,0" />
+              </StackPanel>
+              <TextBlock Classes="hint" Margin="0,6,0,0" Text="{local:T 'Colours as #RRGGBB, for example #0068D9.'}" />
+            </StackPanel>
+          </Expander>
           <TextBlock Text="{local:T 'Message list'}" Classes="title" Margin="0,10,0,10" />
           <ComboBox x:Name="DensityBox" Width="240" HorizontalAlignment="Left" SelectionChanged="ListLook_Changed" AutomationProperties.Name="{local:T 'Message list'}" />
           <CheckBox x:Name="AvatarsBox" Content="{local:T 'Show sender pictures (initials)'}" Margin="0,12,0,0" IsCheckedChanged="ListLook_Changed" />
@@ -655,6 +676,9 @@
             <CheckBox Tag="all" Content="{local:T 'Unread'}" Margin="0,6,20,0" Click="Views_Changed" />
             <CheckBox Tag="flagged" Content="{local:T 'Starred'}" Margin="0,6,20,0" Click="Views_Changed" />
           </WrapPanel>
+          <TextBlock Text="{local:T 'Account groups'}" Classes="title" Margin="0,20,0,4" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Text="{local:T 'A group shows the inboxes of its accounts together in the sidebar, as Work or Personal.'}" />
+          <WrapPanel x:Name="GroupsPanel" Margin="0,6,0,0" />
           <TextBlock Text="{local:T 'Text size'}" Classes="title" Margin="0,20,0,4" />
           <WrapPanel>
             <StackPanel Margin="0,0,24,0">

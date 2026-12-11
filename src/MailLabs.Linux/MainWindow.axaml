@@ -828,5 +828,14 @@
         </DockPanel>
       </Border>
     </Grid>
+    <!-- App lock: over everything until the PIN is given. -->
+    <Grid x:Name="LockScreen" Grid.ColumnSpan="2" Background="{DynamicResource Ground}" IsVisible="False">
+      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="280">
+        <TextBlock Text="{local:T 'Mail Labs is locked'}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,14" />
+        <TextBox x:Name="LockBox" PasswordChar="•" KeyDown="LockBox_KeyDown" AutomationProperties.Name="{local:T 'PIN'}" />
+        <TextBlock x:Name="LockWrong" Text="{local:T 'Wrong PIN.'}" Foreground="{DynamicResource Danger}" Margin="0,6,0,0" IsVisible="False" />
+        <Button Classes="pill primary" Content="{local:T 'Unlock'}" Margin="0,12,0,0" HorizontalAlignment="Center" Click="Unlock_Click" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

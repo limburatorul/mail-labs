@@ -11,7 +11,7 @@ namespace MailLabs;
 /// </summary>
 public static class Theme
 {
-    public static Palette[] All => S.CustomTheme is { } own ? [.. Palette.All, own with { Key = "custom", Name = Strings.T("My theme") }] : Palette.All;
+    public static Palette[] All => Palette.With(S.CustomTheme);
 
     public static Palette Current { get; private set; } = Palette.All[1];
     public static event Action? Changed;

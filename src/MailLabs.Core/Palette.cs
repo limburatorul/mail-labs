@@ -32,4 +32,7 @@ public sealed record Palette(string Key, string Name, bool Dark, string Accent, 
         new("synthwave", T("Synthwave"), true, "#CC2299", "#140B24", "#1E1233", "#2E0F4A"),
         new("contrast", T("High contrast"), true, "#1F6FEB", "#000000", "#141414"),
     ];
+
+    /// <summary>The built-in themes, then the user's own (Settings > Appearance) when there is one.</summary>
+    public static Palette[] With(Palette? own) => own is null ? All : [.. All, own with { Key = "custom", Name = T("My theme") }];
 }

@@ -20,7 +20,7 @@ static class AppTheme
     public static void Apply(string key)
     {
         var app = Application.Current!;
-        var t = Palette.All.FirstOrDefault(x => x.Key == key) ?? Palette.All[0];
+        var t = Palette.With(App.S.CustomTheme).FirstOrDefault(x => x.Key == key) ?? Palette.All[0];
         if (t.Key == "system")
         {
             t = SystemIsDark() ? Palette.All[2] : Palette.All[1];

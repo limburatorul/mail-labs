@@ -22,7 +22,7 @@ static class Conv
     public static readonly IValueConverter FolderGlyph = new FuncValueConverter<string?, string>(role => role switch
     {
         "inbox" => Icons.Inbox, "sent" => Icons.Send, "drafts" => Icons.Drafts, "trash" => Icons.Delete, "spam" => Icons.Spam,
-        "archive" => Icons.Archive, "account" => Icons.Person, "all" => Icons.AllMail, "flagged" => Icons.Star,
+        "archive" => Icons.Archive, "account" => Icons.Person, "group" => Icons.People, "all" => Icons.AllMail, "flagged" => Icons.Star,
         "scheduled" => Icons.Scheduled, "snoozed" => Icons.Snooze, "waiting" => Icons.Waiting, "reminders" => Icons.Bell, "screener" => Icons.Screener,
         "senders" => Icons.People, "attachments" => Icons.Attach, "searches" => Icons.Search, "search" => Icons.SavedSearch, _ => Icons.Folder,
     });
