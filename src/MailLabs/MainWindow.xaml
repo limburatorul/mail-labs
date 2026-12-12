@@ -22,7 +22,11 @@
 
         <!-- A message row's quick actions, shown while the pointer is over it. -->
         <DataTemplate x:Key="QuickActionsTemplate">
-            <Border CornerRadius="10" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1" Padding="2">
+            <!-- Floats over the row: a shadow all around (seen on light themes), and on dark ones a lighter surface with a clear edge. -->
+            <Grid>
+            <Border CornerRadius="10" Background="{DynamicResource Raised}" Effect="{DynamicResource Ambient2}" />
+            <Border CornerRadius="10" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
+            <Border CornerRadius="10" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource HoverRing}" BorderThickness="1" Padding="2">
                 <StackPanel Orientation="Horizontal" Loaded="QuickActions_Loaded">
                     <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Tag="archive" Click="QuickArchive_Click" Loaded="QuickArchive_Loaded" DataContextChanged="QuickArchive_Context" />
                     <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Tag="snooze" Click="QuickSnooze_Click" />
@@ -32,6 +36,7 @@
                     <Button Content="&#xE74D;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Delete'}" Tag="delete" Click="QuickDelete_Click" />
                 </StackPanel>
             </Border>
+            </Grid>
         </DataTemplate>
 
         <Style x:Key="RailButton" TargetType="RadioButton">
