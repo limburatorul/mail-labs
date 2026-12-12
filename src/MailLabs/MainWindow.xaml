@@ -965,7 +965,7 @@
                              Nothing can be drawn over it either: it stays hidden until its first page is there, and while a slow
                              message loads the skeleton shows on the backing in its place. -->
                         <Grid>
-                            <Border CornerRadius="0,0,16,16" Background="White" />
+                            <Border CornerRadius="0,0,20,20" Background="White" />
                             <local:Skeleton x:Name="ReaderSkeleton" Kind="Page" Visibility="Collapsed" />
                             <Border><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" Visibility="Hidden" local:WebCorners.Radius="0,0,18,18" /></Border>
                         </Grid>
