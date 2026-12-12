@@ -28,6 +28,8 @@ public partial class MainWindow
         Outbox.Changed += () => Dispatcher.BeginInvoke(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
         Outbox.Failed += (subject, why) => Dispatcher.BeginInvoke(() =>
             tray?.ShowBalloonTip(6000, T("Not sent yet"), subject + "\n" + why + "\n" + T("Mail Labs tries again in two minutes."), System.Windows.Forms.ToolTipIcon.None));
+        Outbox.Sent += subject => Dispatcher.BeginInvoke(() =>
+            tray?.ShowBalloonTip(6000, T("Sent"), subject, System.Windows.Forms.ToolTipIcon.None));
         _ = Task.Run(Store.SortStoredBodies);
         Loaded += (_, _) => { WakeSnoozed(); CheckWatches(); FireReminders(); };   // what came due while Mail Labs was closed, at once
     }

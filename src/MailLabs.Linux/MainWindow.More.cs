@@ -39,6 +39,7 @@ public partial class MainWindow
         updateTimer.Start();
         Outbox.Changed += () => Dispatcher.UIThread.Post(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
         Outbox.Failed += (subject, why) => Dispatcher.UIThread.Post(() => Desktop.Notify(T("Not sent yet"), $"{subject}\n{why}\n" + T("Mail Labs tries again in two minutes.")));
+        Outbox.Sent += subject => Dispatcher.UIThread.Post(() => Desktop.Notify(T("Sent"), subject));
         AppTheme.Changed += RefreshCalendar;
         // CalDAV / CardDAV brought changes (raised on a background thread)
         DavSync.Changed += () => Dispatcher.UIThread.Post(() =>

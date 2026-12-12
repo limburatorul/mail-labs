@@ -18,6 +18,8 @@ public static class Outbox
     public static event Action? Changed;
     /// <summary>A message couldn't be sent: (subject, why). It stays queued and is tried again in two minutes.</summary>
     public static event Action<string, string>? Failed;
+    /// <summary>A scheduled message went out (subject): it left the Scheduled view, so the user is told where it went.</summary>
+    public static event Action<string>? Sent;
     static bool busy;
 
     public static long Queue(Account a, MimeMessage m, DateTime at, Msg? original, MF originalFlag, int watchDays)
@@ -53,6 +55,7 @@ public static class Outbox
                 try
                 {
                     await Mailer.Send(acc, mime);
+                    if (o.SendAt - mime.Date.LocalDateTime > TimeSpan.FromMinutes(1)) Sent?.Invoke(mime.Subject ?? "");   // not the Undo seconds
                     if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
                 }
                 catch (Exception e) when (SendFailure(e))
