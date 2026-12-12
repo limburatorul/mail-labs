@@ -1404,6 +1404,10 @@ public partial class MainWindow : Window
         var tip = s.ReaderDark ? T("Light background") : T("Dark background");
         ReaderDarkButton.Content = s.ReaderDark ? "" : "";
         ReaderDarkButton.ToolTip = tip;
+        // The backing shows in the sliver between its corners and the page's: it takes the page's colour, else a light rim on a dark page.
+        var bg = s.ReaderDark ? Color.FromRgb(0x13, 0x13, 0x13) : Colors.White;   // #ececec under Html's invert
+        ReaderBacking.Background = new SolidColorBrush(bg);
+        Web.DefaultBackgroundColor = System.Drawing.Color.FromArgb(bg.R, bg.G, bg.B);
         System.Windows.Automation.AutomationProperties.SetName(ReaderDarkButton, tip);
     }
 

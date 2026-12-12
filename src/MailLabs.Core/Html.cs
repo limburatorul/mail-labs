@@ -127,7 +127,7 @@ public static partial class Html
     // The reading surface (docs/design.md): the system font of either platform, comfortable margins, plain text kept to a
     // readable line length, quotes as a quiet tinted block (no side rule), links in the app's blue.
     const string Font = "'Segoe UI Variable Text','Segoe UI',system-ui,Cantarell,'Noto Sans',sans-serif";
-    const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.55 " + Font + ";color:#1d1d1f;margin:20px 28px 32px;word-wrap:break-word;-webkit-font-smoothing:antialiased}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0;max-width:46em}blockquote{margin:10px 0;padding:8px 14px;border:0;border-radius:10px;background:rgba(0,0,0,.04);color:#48484a}a{color:#0068d9}</style>";
+    const string Base = "<meta charset=\"utf-8\"><style>html{color-scheme:light}body{font:14px/1.55 " + Font + ";color:#1d1d1f;margin:20px 28px 32px;word-wrap:break-word;-webkit-font-smoothing:antialiased}img{max-width:100%;height:auto}pre.plain{white-space:pre-wrap;font:inherit;margin:0;max-width:46em}blockquote{margin:10px 0;padding:8px 14px;border:0;border-radius:10px;background:rgba(0,0,0,.04);color:#48484a}blockquote blockquote{padding:6px 8px}blockquote blockquote blockquote{padding:8px 0 0;margin:8px 0 0;background:none;border-radius:0;border-top:1px solid rgba(0,0,0,.12)}a{color:#0068d9}</style>";
 
     /// <summary>
     /// The page for the reader. Inline (cid:) images are served by the window from the message itself. Notices (Safety's
