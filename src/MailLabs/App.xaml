@@ -461,6 +461,10 @@
                 </Setter>
             </Style>
             <!-- A 14 px lane; the thumb 6 px wide, 10 px while the pointer is in the lane (eased, 120 ms), at least 32 px long. -->
+            <!-- Lists and trees: no ring round the whole card when keyboard focus lands on them (after Delete, say); the row in
+                 focus is what shows. -->
+            <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}"><Setter Property="FocusVisualStyle" Value="{x:Null}" /></Style>
+            <Style TargetType="TreeView" BasedOn="{StaticResource {x:Type TreeView}}"><Setter Property="FocusVisualStyle" Value="{x:Null}" /></Style>
             <Style TargetType="ScrollBar">
                 <Setter Property="Stylus.IsPressAndHoldEnabled" Value="False" />
                 <Setter Property="Stylus.IsFlicksEnabled" Value="False" />

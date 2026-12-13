@@ -988,5 +988,8 @@
   "My theme": "我的佈景主題",
   "New group…": "新增群組…",
   "Pick at least one account.": "請至少選擇一個帳戶。",
-  "Use this theme": "使用此佈景主題"
+  "Use this theme": "使用此佈景主題",
+  "All accounts": "所有帳戶",
+  "Search every account, not only this one": "搜尋所有帳戶，而不只是此帳戶",
+  "Clear": "清除"
 }

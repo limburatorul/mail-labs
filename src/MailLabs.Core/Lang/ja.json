@@ -988,5 +988,8 @@
   "My theme": "マイ テーマ",
   "New group…": "新しいグループ…",
   "Pick at least one account.": "アカウントを 1 つ以上選んでください。",
-  "Use this theme": "このテーマを使う"
+  "Use this theme": "このテーマを使う",
+  "All accounts": "すべてのアカウント",
+  "Search every account, not only this one": "このアカウントだけでなく、すべてのアカウントを検索",
+  "Clear": "クリア"
 }

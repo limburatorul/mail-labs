@@ -306,6 +306,10 @@ public static class Mailer
         }
     }
 
+    /// <summary>(folder, uid) of messages taken out of a folder here whose move or delete hasn't reached the server yet.
+    /// A sync of that folder in between still sees them there: without this it added them back, and they had to be deleted twice.</summary>
+    internal static readonly System.Collections.Concurrent.ConcurrentDictionary<(long Folder, long Uid), byte> Leaving = new();
+
     public static void Move(IReadOnlyList<Msg> msgs, long dest)
     {
         if (Store.Folder(dest) is not { } to) return;
@@ -325,6 +329,7 @@ public static class Mailer
             Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
             old = [.. old.Where(o => o.Uid > 0)];   // what waits to be uploaded (StoreUploads.cs) goes up into the folder it is in by then
             if (old.Count == 0) continue;
+            foreach (var o in old) Leaving[(g.Key, o.Uid)] = 0;
             sync.Enqueue(async (c, ct) =>
             {
                 try
@@ -340,6 +345,7 @@ public static class Mailer
                     foreach (var (id, uid) in old) Store.MoveRow(id, g.Key, uid);   // refused: put them back
                     Report(sync.Account, T("Couldn't move: {0}", e.Message), true);
                 }
+                finally { foreach (var o in old) Leaving.TryRemove((g.Key, o.Uid), out _); }
                 Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
             });
         }
@@ -361,11 +367,16 @@ public static class Mailer
             if (!IsImap(g.Key, out var sync, out _)) continue;
             var uids = list.Where(m => m.Uid > 0).Select(m => new UniqueId((uint)m.Uid)).ToList();
             if (uids.Count == 0) continue;
+            foreach (var u in uids) Leaving[(g.Key, u.Id)] = 0;
             sync.Enqueue(async (c, ct) =>
             {
-                var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
-                await f.StoreAsync(uids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted) { Silent = true }, ct);
-                await f.ExpungeAsync(uids, ct);
+                try
+                {
+                    var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+                    await f.StoreAsync(uids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted) { Silent = true }, ct);
+                    await f.ExpungeAsync(uids, ct);
+                }
+                finally { foreach (var u in uids) Leaving.TryRemove((g.Key, u.Id), out _); }
             });
         }
     }
@@ -1155,7 +1166,7 @@ public sealed class AccountSync(Account account)
         var placeholders = Store.Query("SELECT msgid, id FROM messages WHERE folder=$1 AND uid < 0 AND id NOT IN (SELECT msg FROM uploads)", r => (r.GetString(0), r.GetInt64(1)), row.Id)
             .GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.First().Item2);
 
-        var fresher = server.Where(u => !local.ContainsKey(u.Id)).OrderByDescending(u => u.Id).ToList();
+        var fresher = server.Where(u => !local.ContainsKey(u.Id) && !Mailer.Leaving.ContainsKey((row.Id, u.Id))).OrderByDescending(u => u.Id).ToList();
         if (listCounts is not null) listCounts[row.Path] = server.Count;   // exactly, now that the folder is open
         var arrived = new List<(Msg Msg, uint Uid)>();
         var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags | MessageSummaryItems.Size

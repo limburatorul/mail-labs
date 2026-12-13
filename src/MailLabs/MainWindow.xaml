@@ -493,10 +493,30 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,70,7" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
+                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,70,7" Foreground="{DynamicResource Text0}" CaretBrush="{DynamicResource Text0}" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}">
+                            <!-- Its own template: Fluent's draws a grey line along the bottom on hover and a 2 px one on focus. One even edge here;
+                                 the clear button is ours (ClearSearchButton). -->
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Hairline}" Background="{DynamicResource TextControlBackground}">
+                                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
+                                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextControlBackgroundPointerOver}" /></Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource TextControlBackgroundFocused}" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
                         <TextBlock x:Name="SearchHint" Text="{local:T 'Search mail'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False" />
-                        <!-- Left of the box's own clear button (Fluent shows one at the right while the box has text and focus): they used to sit on each other. -->
+                        <!-- Left of the clear button. -->
+                        <Button x:Name="ClearSearchButton" Content="&#xE711;" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,4,0" Focusable="False"
+                                ToolTip="{local:T 'Clear'}" AutomationProperties.Name="{local:T 'Clear'}" Click="ClearSearch_Click" Visibility="Collapsed" />
                         <Button x:Name="SaveSearchButton" Content="&#xE74E;" Style="{StaticResource IconButton}" HorizontalAlignment="Right" Margin="0,0,36,0" Visibility="Collapsed"
                                 ToolTip="{local:T 'Save search…'}" AutomationProperties.Name="{local:T 'Save search…'}" Click="SaveSearch_Click" />
                     </Grid>
@@ -507,6 +527,8 @@
                             <Button x:Name="SortButton" Content="&#xE8CB;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeButton}" Click="Sort_Click" />
                             <ToggleButton x:Name="GroupToggle" Content="&#xE8BD;" FontFamily="{StaticResource IconFont}" Style="{StaticResource ModeChip}" Click="Group_Click" IsChecked="True"
                                           ToolTip="{local:T 'Group by conversation in this folder'}" />
+                            <ToggleButton x:Name="SearchAllAccounts" Content="{local:T 'All accounts'}" Style="{StaticResource Chip}" Click="Quick_Click" Visibility="Collapsed"
+                                          ToolTip="{local:T 'Search every account, not only this one'}" />
                             <ToggleButton x:Name="QuickUnread" Content="{local:T 'Unread'}" Style="{StaticResource Chip}" Click="Quick_Click" />
                             <ToggleButton x:Name="QuickFlagged" Content="&#xE734;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Click="Quick_Click" ToolTip="{local:T 'Starred'}" />
                             <ToggleButton x:Name="QuickAttach" Content="&#xE723;" FontFamily="{StaticResource IconFont}" Style="{StaticResource Chip}" Margin="0" Click="Quick_Click" ToolTip="{local:T 'With attachments'}" />

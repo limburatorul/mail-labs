@@ -988,5 +988,8 @@
   "My theme": "Моя тема",
   "New group…": "Новая группа…",
   "Pick at least one account.": "Выберите хотя бы одну учётную запись.",
-  "Use this theme": "Использовать эту тему"
+  "Use this theme": "Использовать эту тему",
+  "All accounts": "Все учетные записи",
+  "Search every account, not only this one": "Искать во всех учетных записях, а не только в этой",
+  "Clear": "Очистить"
 }

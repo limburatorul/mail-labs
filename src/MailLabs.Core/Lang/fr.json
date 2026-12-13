@@ -988,5 +988,8 @@
   "My theme": "Mon thème",
   "New group…": "Nouveau groupe…",
   "Pick at least one account.": "Choisissez au moins un compte.",
-  "Use this theme": "Utiliser ce thème"
+  "Use this theme": "Utiliser ce thème",
+  "All accounts": "Tous les comptes",
+  "Search every account, not only this one": "Rechercher dans tous les comptes, pas seulement celui-ci",
+  "Clear": "Effacer"
 }

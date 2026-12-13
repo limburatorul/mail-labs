@@ -988,5 +988,8 @@
   "My theme": "Temam",
   "New group…": "Yeni grup…",
   "Pick at least one account.": "En az bir hesap seçin.",
-  "Use this theme": "Bu temayı kullan"
+  "Use this theme": "Bu temayı kullan",
+  "All accounts": "Tüm hesaplar",
+  "Search every account, not only this one": "Yalnızca bunda değil, tüm hesaplarda ara",
+  "Clear": "Temizle"
 }

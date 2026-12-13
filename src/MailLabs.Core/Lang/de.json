@@ -988,5 +988,8 @@
   "My theme": "Mein Design",
   "New group…": "Neue Gruppe…",
   "Pick at least one account.": "Wählen Sie mindestens ein Konto.",
-  "Use this theme": "Dieses Design verwenden"
+  "Use this theme": "Dieses Design verwenden",
+  "All accounts": "Alle Konten",
+  "Search every account, not only this one": "Alle Konten durchsuchen, nicht nur dieses",
+  "Clear": "Löschen"
 }

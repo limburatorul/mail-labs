@@ -988,5 +988,8 @@
   "My theme": "我的主题",
   "New group…": "新建组…",
   "Pick at least one account.": "请至少选择一个帐户。",
-  "Use this theme": "使用此主题"
+  "Use this theme": "使用此主题",
+  "All accounts": "所有帐户",
+  "Search every account, not only this one": "搜索所有帐户，而不仅是此帐户",
+  "Clear": "清除"
 }

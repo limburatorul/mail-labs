@@ -258,6 +258,23 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>A search looks in every folder of the account it was typed in (of the group's accounts); everywhere from a
+    /// view that spans accounts, or with All accounts on.
+    /// Trash and Spam only when the search starts there: a message just deleted from the results was found again in Trash,
+    /// back in the list, and had to be deleted a second time.</summary>
+    List<long> SearchFolders()
+    {
+        var accs = SearchAllAccounts.IsChecked == true ? null : SearchAccounts();
+        return [.. Store.Folders().Where(r => (accs is null || accs.Contains(r.Account)) && (r.Role is not ("trash" or "spam") || r.Id == folder?.Id)).Select(r => r.Id)];
+    }
+
+    /// <summary>The accounts a search here stays in; null: the view spans them all.</summary>
+    HashSet<string>? SearchAccounts() =>
+        folder is null ? null
+        : folder.AccountId.Length > 0 ? [folder.AccountId]
+        : GroupOf(folder.Id) is { } g ? [.. g.Accounts]
+        : null;
+
     void Folders_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (e.NewValue is not FolderNode n) return;
@@ -293,7 +310,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
+            var folders = search.Length > 0 ? SearchFolders() : ShownFolders();
             if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
             var k = kind;
             var saved = search.Length == 0 ? SearchOf(folder) : null;   // a saved search: its own text and quick filters, plus the chips
@@ -477,9 +494,14 @@ public partial class MainWindow : Window
         bool inTool = folder?.Id is SendersView or AttachmentsView;   // there the box looks among senders or file names
         ListTitle.Text = Search.Text.Length > 0 && !inTool ? T("Search") : folder?.Name ?? "";
         SaveSearchButton.Visibility = Search.Text.Trim().Length > 0 && !inTool ? Visibility.Visible : Visibility.Collapsed;
+        SearchAllAccounts.Visibility = Search.Text.Trim().Length > 0 && !inTool && s.Accounts.Count > 1 && SearchAccounts() is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (Search.Text.Length == 0) SearchAllAccounts.IsChecked = false;
+        ClearSearchButton.Visibility = Search.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;   // the next search starts in this account again
         searchTimer.Stop();
         searchTimer.Start();
     }
+
+    void ClearSearch_Click(object sender, RoutedEventArgs e) => Search.Clear();
 
     void Quick_Click(object sender, RoutedEventArgs e) => Reload();
 
