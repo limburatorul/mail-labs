@@ -150,6 +150,8 @@
                 </ToggleButton.Flyout>
               </ToggleButton>
               <ToggleButton x:Name="GroupToggle" Classes="chip mode" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Conversation}" IsChecked="True" Click="Group_Click" ToolTip.Tip="{local:T 'Group by conversation in this folder'}" />
+              <ToggleButton x:Name="SearchAllAccounts" Classes="chip" Content="{local:T 'All accounts'}" Click="Quick_Click" IsVisible="False"
+                            ToolTip.Tip="{local:T 'Search every account, not only this one'}" />
               <ToggleButton x:Name="QuickUnread" Classes="chip" Content="{local:T 'Unread'}" Click="Quick_Click" />
               <ToggleButton x:Name="QuickFlagged" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Content="{x:Static local:Icons.Star}" Click="Quick_Click" ToolTip.Tip="{local:T 'Starred'}" />
               <ToggleButton x:Name="QuickAttach" Classes="chip" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="0" Content="{x:Static local:Icons.Attach}" Click="Quick_Click" ToolTip.Tip="{local:T 'With attachments'}" />

@@ -197,6 +197,22 @@ public partial class MainWindow : Window
         SyncStatus.Text = roots.Where(r => r.IsAccount && r.Status.Length > 0 && !r.StatusError).Select(r => r.Status).FirstOrDefault() ?? "";
     }
 
+    /// <summary>A search looks in every folder of the account it was typed in (of the group's accounts); everywhere from a
+    /// view that spans accounts, or with All accounts on. Trash and Spam only when the search starts there: a message just
+    /// deleted from the results was found again in Trash, back in the list, and had to be deleted a second time.</summary>
+    List<long> SearchFolders()
+    {
+        var accs = SearchAllAccounts.IsChecked == true ? null : SearchAccounts();
+        return [.. Store.Folders().Where(r => (accs is null || accs.Contains(r.Account)) && (r.Role is not ("trash" or "spam") || r.Id == folder?.Id)).Select(r => r.Id)];
+    }
+
+    /// <summary>The accounts a search here stays in; null: the view spans them all.</summary>
+    HashSet<string>? SearchAccounts() =>
+        folder is null ? null
+        : folder.AccountId.Length > 0 ? [folder.AccountId]
+        : GroupOf(folder.Id) is { } g ? [.. g.Accounts]
+        : null;
+
     List<long> ShownFolders()
     {
         if (folder is null) return [];
@@ -267,7 +283,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            var folders = search.Length > 0 ? [] : ShownFolders();   // a search looks in every folder
+            var folders = search.Length > 0 ? SearchFolders() : ShownFolders();
             if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
             var quick = Quick;
             int k = kind;
@@ -425,6 +441,8 @@ public partial class MainWindow : Window
         ListTitle.Text = (Search.Text ?? "").Length > 0 ? T("Search") : folder?.Name ?? "";
         UpdateKinds();
         UpdateSaveSearch();
+        SearchAllAccounts.IsVisible = (Search.Text ?? "").Trim().Length > 0 && s.Accounts.Count > 1 && SearchAccounts() is not null;
+        if ((Search.Text ?? "").Length == 0) SearchAllAccounts.IsChecked = false;   // the next search starts in this account again
         searchTimer.Stop();
         if ((Search.Text ?? "").Trim() != searched) searchTimer.Start();   // not for the list already shown (a box cleared by code: its event comes later)
     }
