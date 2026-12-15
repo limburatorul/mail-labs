@@ -987,14 +987,15 @@
                             </ItemsControl>
                             <Border Height="1" Background="{DynamicResource Hairline}" Margin="-22,6,-16,0" />
                         </StackPanel>
-                        <!-- The page is a window of its own drawn over WPF, so the card cannot clip it: it is cut to a rounded shape
-                             (WebCorners) a little inside a white rounded backing, whose smooth edge is what shows at the corners.
+                        <!-- The page is a window of its own drawn over WPF, so the card cannot clip it. A cut to a rounded shape (WebCorners)
+                             has a jagged edge that showed as a light arc on a dark page: the page keeps square corners instead, 6 px
+                             inside a rounded backing of the page's own colour, far enough in that the backing's curve rounds them.
                              Nothing can be drawn over it either: it stays hidden until its first page is there, and while a slow
                              message loads the skeleton shows on the backing in its place. -->
                         <Grid>
                             <Border x:Name="ReaderBacking" CornerRadius="0,0,20,20" Background="White" />
                             <local:Skeleton x:Name="ReaderSkeleton" Kind="Page" Visibility="Collapsed" />
-                            <Border><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" Visibility="Hidden" local:WebCorners.Radius="0,0,18,18" /></Border>
+                            <Border Margin="6,0,6,6"><wv2:WebView2 x:Name="Web" DefaultBackgroundColor="White" Visibility="Hidden" /></Border>
                         </Grid>
                     </DockPanel>
                 </Grid>
