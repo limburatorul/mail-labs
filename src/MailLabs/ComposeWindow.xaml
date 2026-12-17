@@ -36,6 +36,9 @@
                             <MenuItem Header="{local:T 'In 1 day'}" IsCheckable="True" Click="Watch_Click" Tag="1" />
                             <MenuItem Header="{local:T 'In 3 days'}" IsCheckable="True" Click="Watch_Click" Tag="3" />
                             <MenuItem Header="{local:T 'In a week'}" IsCheckable="True" Click="Watch_Click" Tag="7" />
+                            <Separator />
+                            <MenuItem x:Name="ReadReceiptMenu" Header="{local:T 'Ask for a read receipt'}" IsCheckable="True" />
+                            <MenuItem x:Name="DeliveryMenu" Header="{local:T 'Ask for a delivery notice'}" IsCheckable="True" />
                             <Separator x:Name="AttachKeySeparator" Visibility="Collapsed" />
                             <MenuItem x:Name="AttachKeyMenu" Header="{local:T 'Attach my public key'}" IsCheckable="True" Visibility="Collapsed" />
                         </ContextMenu>

@@ -255,6 +255,9 @@
                                 <TextBlock Text="{local:T 'User name'}" Style="{StaticResource Label}" />
                                 <TextBox x:Name="AUser" />
                                 <CheckBox x:Name="ALeave" Content="{local:T 'Leave messages on the server'}" Margin="0,0,0,12" />
+                                <TextBlock Text="{local:T 'Check for mail every (minutes)'}" Style="{StaticResource Label}" />
+                                <TextBox x:Name="AEvery" Width="80" HorizontalAlignment="Left" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,12" Text="{local:T 'Empty: as in General.'}" />
 
                                 <TextBlock Text="{local:T 'Outgoing'}" Style="{StaticResource SectionTitle}" Margin="0,4,0,8" />
                                 <Grid>
@@ -801,8 +804,11 @@
                     <ComboBox x:Name="UndoSeconds" Width="160" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
                     <TextBlock Text="{local:T 'Mark messages as read'}" Style="{StaticResource Label}" />
                     <ComboBox x:Name="MarkReadBox" Width="220" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
-                    <TextBlock Text="{local:T 'Check other folders every (minutes)'}" Style="{StaticResource Label}" />
+                    <TextBlock Text="{local:T 'Check for mail every (minutes)'}" Style="{StaticResource Label}" />
                     <TextBox x:Name="SyncMinutes" Width="80" HorizontalAlignment="Left" />
+                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="{local:T 'New mail in the inbox comes at once when the server can say so (IDLE); this is for the other folders and for servers that can\'t. Each account can have its own in Accounts.'}" />
+                    <TextBlock Text="{local:T 'Empty Trash'}" Style="{StaticResource Label}" />
+                    <ComboBox x:Name="TrashDaysBox" Width="220" HorizontalAlignment="Left" DisplayMemberPath="Text" SelectedValuePath="Value" />
                     <TextBlock Text="{local:T 'Screener'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
                     <CheckBox x:Name="ScreenerOn" Content="{local:T 'Screen new senders'}" Margin="0,0,0,6" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" Text="{local:T 'New mail from people you haven\'t heard from waits in Screener until you allow them.'}" />

@@ -117,6 +117,9 @@ public partial class SettingsWindow : Window
         var markRead = new[] { new Choice(T("When opened"), MarkReadWhen.Opened), new Choice(T("After 3 seconds"), MarkReadWhen.AfterDelay), new Choice(T("Never (mark by hand)"), MarkReadWhen.Never) };
         MarkReadBox.ItemsSource = markRead;
         MarkReadBox.SelectedItem = markRead.First(c => (MarkReadWhen)c.Value == s.MarkRead);
+        var trashDays = new[] { new Choice(T("Only by hand"), 0), new Choice(N(7, "After {0} day in Trash", "After {0} days in Trash"), 7), new Choice(N(30, "After {0} day in Trash", "After {0} days in Trash"), 30), new Choice(N(90, "After {0} day in Trash", "After {0} days in Trash"), 90) };
+        TrashDaysBox.ItemsSource = trashDays;
+        TrashDaysBox.SelectedItem = trashDays.FirstOrDefault(c => (int)c.Value == s.TrashDays) ?? trashDays[0];
         var density = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
         DensityBox.ItemsSource = density;
         DensityBox.SelectedItem = density.First(c => (Density)c.Value == s.ListDensity);
@@ -230,6 +233,7 @@ public partial class SettingsWindow : Window
         AInHost.Text = a.InHost; AInPort.Text = a.InPort.ToString(); Select(AInSec, a.InSec); AUser.Text = a.User;
         AOutHost.Text = a.OutHost; AOutPort.Text = a.OutPort.ToString(); Select(AOutSec, a.OutSec); AOutUser.Text = a.OutUser;
         ALeave.IsChecked = a.LeaveOnServer;
+        AEvery.Text = a.SyncMinutes > 0 ? a.SyncMinutes.ToString() : "";
         SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
         AccountStatus.Text = DetectStatus.Text = "";
         aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply, ReplyTo = x.ReplyTo })];
@@ -394,6 +398,8 @@ public partial class SettingsWindow : Window
             if ((AInHost.Text ?? "").Trim().Length == 0 || (AOutHost.Text ?? "").Trim().Length == 0) { AccountStatus.Text = T("Fill in both servers, or use Find server settings."); return null; }
             if (!int.TryParse(AInPort.Text, out var ip) || ip is < 1 or > 65535 || !int.TryParse(AOutPort.Text, out var op) || op is < 1 or > 65535) { AccountStatus.Text = T("Ports are numbers from 1 to 65535."); return null; }
         }
+        int every = 0;
+        if ((AEvery.Text ?? "").Trim().Length > 0 && (!int.TryParse(AEvery.Text!.Trim(), out every) || every is < 1 or > 1440)) { AccountStatus.Text = T("Minutes are a number from 1 to 1440."); return null; }
         var identities = kind == "local" ? account.Aliases : ReadAliases();
         if (identities is null) return null;
         var user = (AUser.Text ?? "").Trim();
@@ -402,7 +408,7 @@ public partial class SettingsWindow : Window
             Id = account.Id, Kind = kind, Email = email, DisplayName = (ADisplay.Text ?? "").Trim(), Name = (AName.Text ?? "").Trim(),
             InHost = (AInHost.Text ?? "").Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = Chosen(AInSec, Sec.Ssl), User = user.Length > 0 ? user : email,
             OutHost = (AOutHost.Text ?? "").Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = Chosen(AOutSec, Sec.Ssl), OutUser = (AOutUser.Text ?? "").Trim(),
-            LeaveOnServer = ALeave.IsChecked == true, Signature = account.Signature,
+            LeaveOnServer = ALeave.IsChecked == true, SyncMinutes = every, Signature = account.Signature,
             SignatureNew = Picked(ASigNew), SignatureReply = Picked(ASigReply),
             Aliases = identities, Autocrypt = account.Autocrypt,
         };
@@ -1697,6 +1703,7 @@ public partial class SettingsWindow : Window
         s.McpSendUnasked = McpSendUnasked.IsChecked == true;
         if (UndoSeconds.SelectedItem is Choice { Value: int u }) s.UndoSeconds = u;
         if (MarkReadBox.SelectedItem is Choice { Value: MarkReadWhen mr }) s.MarkRead = mr;
+        if (TrashDaysBox.SelectedItem is Choice { Value: int td }) s.TrashDays = td;
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules)
         {

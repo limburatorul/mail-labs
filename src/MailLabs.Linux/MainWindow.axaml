@@ -425,6 +425,17 @@
                   <TextBlock x:Name="InviteText" Classes="noticeText" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
               </Border>
+              <!-- A read receipt the sender asked for (Send / Don't send), or what a delivery notice or receipt that came back reports. -->
+              <Border x:Name="ReceiptBanner" Classes="notice" IsVisible="False">
+                <DockPanel>
+                  <StackPanel x:Name="ReceiptButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="pill" Content="{local:T 'Send receipt'}" Click="ReceiptSend_Click" />
+                    <Button Classes="pill" Content="{local:T 'Don\'t send'}" Click="ReceiptSkip_Click" />
+                  </StackPanel>
+                  <TextBlock x:Name="ReceiptIcon" Classes="noticeIcon" />
+                  <TextBlock x:Name="ReceiptText" Classes="noticeText" />
+                </DockPanel>
+              </Border>
               <!-- OpenPGP: the passphrase wasn't given (the status itself is a notice in the page), a key came attached. -->
               <Border x:Name="PgpRetryBanner" Classes="notice warning" IsVisible="False">
                 <DockPanel>

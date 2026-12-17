@@ -36,6 +36,9 @@ public sealed partial class Account
     public string? Secret { get; set; }
     /// <summary>"google": signed in with Google, and the secret is a refresh token (<see cref="GoogleAuth"/>). "microsoft": the same with Microsoft. Empty: a password.</summary>
     public string Auth { get; set; } = "";
+    /// <summary>Minutes between checks of what IDLE doesn't watch (the other folders, or everything without IDLE); 0: as in Settings.</summary>
+    public int SyncMinutes { get; set; }
+    [JsonIgnore] public int Every => Math.Max(1, SyncMinutes > 0 ? SyncMinutes : Mailer.S.SyncMinutes);
 
     [JsonIgnore]
     public string? Password
@@ -75,6 +78,8 @@ public sealed partial class Settings
     /// <summary>Messages scoring above this go to Spam (0..100), like Thunderbird's junk threshold.</summary>
     public int SpamThreshold { get; set; } = 90;
     public int SyncMinutes { get; set; } = 5;
+    /// <summary>Days a message stays in Trash before it goes for good (Mailer.PurgeTrash); 0: until Trash is emptied by hand.</summary>
+    public int TrashDays { get; set; }
     public double SidebarWidth { get; set; } = 250;
     public double ListWidth { get; set; } = 400;
     /// <summary>Where the main window was when it closed: left, top, width, height (not maximized), and 1 when it was maximized. Null: never closed yet.</summary>

@@ -16,7 +16,25 @@ public static partial class Store
             size INTEGER NOT NULL, cid TEXT NOT NULL, inline INTEGER NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(msg, part)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS messages_from ON messages(from_addr COLLATE NOCASE);
         CREATE TABLE IF NOT EXISTS verified(id INTEGER PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS trash_since(folder INTEGER NOT NULL, key TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY(folder, key)) WITHOUT ROWID;
         """);
+
+    /// <summary>
+    /// Trash's messages that have been there longer than <paramref name="age"/>, counted from the first time this was
+    /// asked with them in it (by Message-ID, which survives the move's new uid). Those gone from Trash are forgotten.
+    /// </summary>
+    public static List<Msg> AgedInTrash(long folder, TimeSpan age)
+    {
+        static string Key(Msg m) => m.MessageId.Length > 0 ? m.MessageId : "id:" + m.Id;
+        var all = List([folder], "", Quick.None);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var known = Query("SELECT key, since FROM trash_since WHERE folder=$1", r => (Key: r.GetString(0), Since: r.GetInt64(1)), folder).ToDictionary(x => x.Key, x => x.Since);
+        var here = all.Select(Key).ToHashSet();
+        foreach (var k in here.Where(k => !known.ContainsKey(k))) Run("INSERT OR IGNORE INTO trash_since(folder, key, since) VALUES($1,$2,$3)", folder, k, now);
+        foreach (var k in known.Keys.Where(k => !here.Contains(k))) Run("DELETE FROM trash_since WHERE folder=$1 AND key=$2", folder, k);
+        var before = now - (long)age.TotalSeconds;
+        return [.. all.Where(m => known.TryGetValue(Key(m), out var since) && since < before)];
+    }
 
     /// <summary>
     /// A row id SQLite hands out again (the newest message was deleted) must not inherit the old message's held mark or

@@ -356,5 +356,29 @@ static class ToolsCheck
         check(Directory.GetFiles(saveDir).Select(Path.GetFileName).SequenceEqual(["a.pdf"]) && File.ReadAllBytes(Path.Combine(saveDir, "a.pdf")).Length == 4,
               "files: a saved attachment is the only file it leaves in the folder");
         Directory.Delete(saveDir, true);
+
+        // ---- read receipts and delivery notices (Receipts.cs) ----
+        var asked = Mail("Boss <boss@acme-corp.com>", "Report");
+        Receipts.SetRequest(asked, read: true, delivery: true);
+        check(Receipts.Requested(asked) == (true, true) && Receipts.TakeDelivery(asked) && Receipts.Requested(asked) == (true, false),
+              "receipts: compose's requests survive a draft; the delivery one is taken off before sending");
+        Receipts.SetRequest(asked, read: true, delivery: false);
+        var askedRow = Store.Message(Put(inbox, asked));
+        var askedTo = Receipts.Asked(asked, askedRow!);
+        Receipts.Answered(asked, askedRow!);
+        check(askedTo?.Address == "boss@acme-corp.com" && Receipts.Asked(asked, askedRow!) is null, "receipts: a read receipt asked for is offered once, then not again");
+        var dsn = MimeMessage.Load(new MemoryStream(Encoding.ASCII.GetBytes(
+            "From: MAILER-DAEMON@mx.example\r\nTo: me@acme-corp.com\r\nSubject: Delivery Status\r\nMIME-Version: 1.0\r\n" +
+            "Content-Type: multipart/report; report-type=delivery-status; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nhi\r\n" +
+            "--b\r\nContent-Type: message/delivery-status\r\n\r\nReporting-MTA: dns; mx.example\r\n\r\n" +
+            "Final-Recipient: rfc822; ann@example.com\r\nAction: delivered\r\nStatus: 2.0.0\r\n\r\n" +
+            "Final-Recipient: rfc822; bob@example.com\r\nAction: failed\r\nStatus: 5.1.1\r\n\r\n--b--\r\n")));
+        check(Receipts.Summary(dsn) == "Delivered to ann@example.com\nCouldn't be delivered to bob@example.com" && Receipts.Summary(asked) is null,
+              "receipts: a delivery notice reads as a line per recipient; ordinary mail has none");
+
+        // ---- Trash emptied after N days, counted from when it was first seen there ----
+        Put(trash, Mail("Old <old@shop.com>", "Long ago"));
+        check(Store.AgedInTrash(trash, TimeSpan.FromDays(1)).Count == 0 && Store.AgedInTrash(trash, TimeSpan.FromSeconds(-10)).Count > 0,
+              "trash: a message just seen in Trash isn't old yet, whatever its date");
     }
 }

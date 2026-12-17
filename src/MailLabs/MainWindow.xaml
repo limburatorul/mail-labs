@@ -949,6 +949,17 @@
                                     <TextBlock x:Name="InviteText" Style="{StaticResource NoticeText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                             </Border>
+                            <!-- A read receipt the sender asked for (Send / Don't send), or what a delivery notice or receipt that came back reports. -->
+                            <Border x:Name="ReceiptBanner" Style="{StaticResource Notice}" Visibility="Collapsed">
+                                <DockPanel>
+                                    <StackPanel x:Name="ReceiptButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{local:T 'Send receipt'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="ReceiptSend_Click" />
+                                        <Button Content="{local:T 'Don\'t send'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="6,0,0,0" Click="ReceiptSkip_Click" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="ReceiptIcon" Style="{StaticResource NoticeIcon}" />
+                                    <TextBlock x:Name="ReceiptText" Style="{StaticResource NoticeText}" />
+                                </DockPanel>
+                            </Border>
                             <!-- The private note on this message: a yellow slip; click to change it. -->
                             <Button x:Name="NoteBox" Margin="0,8,0,0" Cursor="Hand" Visibility="Collapsed" Click="Note_Click" HorizontalContentAlignment="Stretch" FocusVisualStyle="{StaticResource FocusRing}"
                                     ToolTip="{local:T 'Edit note…'}" AutomationProperties.Name="{local:T 'Edit note…'}">

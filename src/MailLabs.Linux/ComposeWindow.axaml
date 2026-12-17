@@ -27,6 +27,9 @@
               <MenuItem x:Name="Watch1" Header="{local:T 'In 1 day'}" Tag="1" Click="Watch_Click" />
               <MenuItem x:Name="Watch3" Header="{local:T 'In 3 days'}" Tag="3" Click="Watch_Click" />
               <MenuItem x:Name="Watch7" Header="{local:T 'In a week'}" Tag="7" Click="Watch_Click" />
+              <Separator />
+              <MenuItem x:Name="ReadReceiptMenu" Header="{local:T 'Ask for a read receipt'}" ToggleType="CheckBox" />
+              <MenuItem x:Name="DeliveryMenu" Header="{local:T 'Ask for a delivery notice'}" ToggleType="CheckBox" />
             </MenuFlyout>
           </Button.Flyout>
         </Button>

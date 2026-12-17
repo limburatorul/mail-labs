@@ -351,6 +351,16 @@ public static class Mailer
         }
     }
 
+    /// <summary>
+    /// Trash kept to Settings.TrashDays: a message goes for good that many days after this computer first saw it in
+    /// Trash. Not by its date: turning this on must not take at once an old message deleted a minute ago.
+    /// </summary>
+    internal static void PurgeTrash(Account a)
+    {
+        if (S.TrashDays <= 0 || Store.FolderByRole(a.Id, "trash") is not { } f) return;
+        if (Store.AgedInTrash(f.Id, TimeSpan.FromDays(S.TrashDays)) is { Count: > 0 } old) Delete(old, permanent: true);
+    }
+
     /// <summary>To Trash; from Trash or Spam (or with no Trash), gone for good.</summary>
     public static void Delete(IReadOnlyList<Msg> msgs, bool permanent = false)
     {
@@ -443,23 +453,25 @@ public static class Mailer
     // chain and the name are still checked, as Android's own apps do (CheckCertificateRevocation on each client).
     static SecureSocketOptions Opt(Sec s) => s switch { Sec.Ssl => SecureSocketOptions.SslOnConnect, Sec.StartTls => SecureSocketOptions.StartTls, _ => SecureSocketOptions.None };
 
-    public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default)
+    /// <param name="copy">False: nothing in Sent (a read receipt).</param>
+    public static async Task Send(Account a, MimeMessage message, CancellationToken ct = default, bool copy = true)
     {
         // An account without an outgoing server (half set up, or receive-only): a send failure the outbox shows and
         // retries, not a crash of the window that ticks it.
         if (a.OutHost.Trim().Length == 0 || a.OutPort is <= 0 or > 65535) throw new IOException(T("This account has no SMTP server set."));
+        bool notify = Receipts.TakeDelivery(message);
         message = await Pgp.Shared.Outgoing(a, message, ct);   // Autocrypt header; signed / encrypted when compose asked (Pgp.cs)
         using (var smtp = new SmtpClient { Timeout = 60_000, CheckCertificateRevocation = !OperatingSystem.IsAndroid() })
         {
             await smtp.ConnectAsync(a.OutHost, a.OutPort, Opt(a.OutSec), ct);
             if (a.Password is not null && smtp.Capabilities.Contains(SmtpCapability.Authentication))
                 await SignIn(smtp, a, a.OutUser.Length > 0 ? a.OutUser : a.User, ct);
-            await smtp.SendAsync(message, ct);
+            await (notify ? Receipts.SendNotified(smtp, message, ct) : smtp.SendAsync(message, ct));
             await smtp.DisconnectAsync(true, ct);
         }
         Store.Collect(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
         // Gmail files what it sends by itself; everyone else needs a copy put in Sent.
-        if (!a.OutHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase)) _ = SaveCopy(a, message, "sent", MF.Seen);
+        if (copy && !a.OutHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase)) _ = SaveCopy(a, message, "sent", MF.Seen);
     }
 
     /// <summary>
@@ -759,7 +771,7 @@ public sealed class AccountSync(Account account)
             try
             {
                 if (Account.Password is null) { Mailer.Report(Account, T("Password needed"), true); CheckFailed("Password needed"); await wake.WaitAsync(ct); continue; }
-                if (Account.Kind == "pop3") { checking = Waiting(); await PopOnce(ct); Checked(checking, null); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
+                if (Account.Kind == "pop3") { checking = Waiting(); await PopOnce(ct); Checked(checking, null); Mailer.PurgeTrash(Account); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
                 using var c = await Connect(ct);
                 backoff = TimeSpan.FromSeconds(5);
                 using var idle = new CancellationTokenSource();
@@ -776,6 +788,7 @@ public sealed class AccountSync(Account account)
                             checking = Waiting();
                             await SyncAll(c, ct);
                             Checked(checking, null);
+                            Mailer.PurgeTrash(Account);
                             if (idler is null) _ = WarmReader();
                             idler ??= c.Capabilities.Contains(ImapCapability.Idle) ? Task.Run(() => Idle(linked.Token)) : null;
                             continue;
@@ -824,7 +837,7 @@ public sealed class AccountSync(Account account)
     /// <summary>Until a job, a change on the server, or the next periodic sync.</summary>
     async Task Wait(CancellationToken ct)
     {
-        if (await wake.WaitAsync(TimeSpan.FromMinutes(Math.Max(1, Mailer.S.SyncMinutes)), ct) is false) fullDue = true;
+        if (await wake.WaitAsync(TimeSpan.FromMinutes(Account.Every), ct) is false) fullDue = true;
     }
 
     async Task<ImapClient> Connect(CancellationToken ct, bool report = true)
@@ -1006,7 +1019,7 @@ public sealed class AccountSync(Account account)
     /// </summary>
     async Task<bool> Download(ImapClient c, CancellationToken ct)
     {
-        if (DateTime.UtcNow - lastFull > TimeSpan.FromMinutes(Math.Max(1, Mailer.S.SyncMinutes))) { fullDue = true; return true; }   // a long download doesn't put off the periodic check
+        if (DateTime.UtcNow - lastFull > TimeSpan.FromMinutes(Account.Every)) { fullDue = true; return true; }   // a long download doesn't put off the periodic check
         foreach (var row in DownloadOrder(Store.Folders(Account.Id)))
         {
             if (!onServer.Contains(row.Path)) continue;

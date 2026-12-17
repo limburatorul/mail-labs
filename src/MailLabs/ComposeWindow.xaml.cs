@@ -120,6 +120,7 @@ public partial class ComposeWindow : Window
                 To.Text = om.To.ToString(); Cc.Text = om.Cc.ToString(); Bcc.Text = om.Bcc.ToString(); Subject.Text = subject;
                 foreach (var part in om.Attachments.Where(a => !AttachmentIndex.CryptoPart(a))) files.Add(new FileItem((part as MimePart)?.FileName ?? "attachment", null, part));
                 body = Inline(Html.Quotable(om));
+                (ReadReceiptMenu.IsChecked, DeliveryMenu.IsChecked) = Receipts.Requested(om);
                 break;
         }
         if (Cc.Text.Length > 0) CcRow.Visibility = Visibility.Visible;
@@ -234,6 +235,7 @@ public partial class ComposeWindow : Window
         m.Body = bb.ToMessageBody();
         // Done when it goes out (after Undo), so the outbox and the drafts keep it plain; drafts remember the choice.
         Pgp.SetRequest(m, SignToggle.IsChecked == true && SignToggle.IsEnabled, EncryptToggle.IsChecked == true && EncryptToggle.IsEnabled);
+        Receipts.SetRequest(m, ReadReceiptMenu.IsChecked, DeliveryMenu.IsChecked);
         return m;
     }
 

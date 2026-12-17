@@ -77,9 +77,9 @@ public static class Outbox
     /// For the command line (Automation.cs): sends now, without the queue, and says why it couldn't (null: sent). Nothing
     /// is kept for a retry: the caller was told it failed, a later surprise delivery would be a second message.
     /// </summary>
-    public static async Task<string?> SendNow(Account a, MimeMessage m, CancellationToken ct = default)
+    public static async Task<string?> SendNow(Account a, MimeMessage m, CancellationToken ct = default, bool copy = true)
     {
-        try { await Mailer.Send(a, m, ct); return null; }
+        try { await Mailer.Send(a, m, ct, copy); return null; }
         catch (Exception e) when (SendFailure(e)) { return e.Message; }
     }
 

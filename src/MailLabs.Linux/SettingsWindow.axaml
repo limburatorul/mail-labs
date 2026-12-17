@@ -91,6 +91,9 @@
                 </Grid>
                 <TextBlock Text="{local:T 'User name'}" Classes="label" /><TextBox x:Name="AUser" />
                 <CheckBox x:Name="ALeave" Content="{local:T 'Leave messages on the server'}" Margin="0,0,0,12" />
+                <TextBlock Text="{local:T 'Check for mail every (minutes)'}" Classes="label" />
+                <TextBox x:Name="AEvery" Width="80" HorizontalAlignment="Left" />
+                <TextBlock Classes="hint" Margin="0,4,0,12" Text="{local:T 'Empty: as in General.'}" />
                 <TextBlock Text="{local:T 'Outgoing'}" Classes="title" Margin="0,4,0,8" />
                 <Grid ColumnDefinitions="*,10,80,10,120">
                   <StackPanel><TextBlock Text="{local:T 'SMTP server'}" Classes="label" /><TextBox x:Name="AOutHost" /></StackPanel>
@@ -490,8 +493,11 @@
             <ComboBox x:Name="UndoSeconds" Width="160" HorizontalAlignment="Left" />
             <TextBlock Text="{local:T 'Mark messages as read'}" Classes="label" />
             <ComboBox x:Name="MarkReadBox" Width="220" HorizontalAlignment="Left" />
-            <TextBlock Text="{local:T 'Check other folders every (minutes)'}" Classes="label" />
+            <TextBlock Text="{local:T 'Check for mail every (minutes)'}" Classes="label" />
             <TextBox x:Name="SyncMinutes" Width="80" HorizontalAlignment="Left" />
+            <TextBlock Classes="hint" TextWrapping="Wrap" Margin="0,4,0,0" Text="{local:T 'New mail in the inbox comes at once when the server can say so (IDLE); this is for the other folders and for servers that can\'t. Each account can have its own in Accounts.'}" />
+            <TextBlock Text="{local:T 'Empty Trash'}" Classes="label" />
+            <ComboBox x:Name="TrashDaysBox" Width="220" HorizontalAlignment="Left" />
             <TextBlock Text="{local:T 'Default mail app'}" Classes="title" Margin="0,10,0,6" />
             <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Opens mailto: links (on web pages, in other apps) in Mail Labs.'}" />
             <StackPanel Orientation="Horizontal" Spacing="10">

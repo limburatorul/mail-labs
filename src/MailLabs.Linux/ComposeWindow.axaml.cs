@@ -60,6 +60,7 @@ public partial class ComposeWindow : Window
         UpdatePgp();
         SignToggle.IsChecked = sign && SignToggle.IsEnabled;
         EncryptToggle.IsChecked = encrypt;
+        if (mode == ComposeMode.Draft && om is not null) (ReadReceiptMenu.IsChecked, DeliveryMenu.IsChecked) = Receipts.Requested(om);
         encryptTouched = mode == ComposeMode.Draft || encrypted;   // the request the message already had stands
         Opened += async (_, _) => await CheckKeys();
         changed = false;
@@ -248,6 +249,7 @@ public partial class ComposeWindow : Window
         var m = new MimeMessage { Subject = (Subject.Text ?? "").Trim(), MessageId = messageId, Date = DateTimeOffset.Now };
         identity.ApplyTo(m);
         Pgp.SetRequest(m, SignToggle.IsChecked == true, EncryptToggle.IsChecked == true);
+        Receipts.SetRequest(m, ReadReceiptMenu.IsChecked, DeliveryMenu.IsChecked);
         foreach (var (box, list) in new[] { (To, m.To), (Cc, m.Cc), (Bcc, m.Bcc) })
         {
             var text = (box.Text ?? "").Trim().TrimEnd(',', ';');

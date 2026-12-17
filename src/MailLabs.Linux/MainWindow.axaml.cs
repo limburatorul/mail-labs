@@ -499,7 +499,7 @@ public partial class MainWindow : Window
         SpamBanner.IsVisible = inSpam;
         ToolTip.SetTip(SpamButton, inSpam ? T("Not spam (Shift+J)") : T("Spam (J)"));
         ArchiveButton.IsEnabled = row is not null && Store.FolderByRole(row.Account, "archive") is not null;
-        RemoteBanner.IsVisible = InviteBanner.IsVisible = PgpRetryBanner.IsVisible = KeyBanner.IsVisible = false;
+        RemoteBanner.IsVisible = InviteBanner.IsVisible = PgpRetryBanner.IsVisible = KeyBanner.IsVisible = ReceiptBanner.IsVisible = false;
         notices = null;
         pgp = PgpStatus.Plain;
         linksOff = LinksBanner.IsVisible = false;
@@ -591,10 +591,42 @@ public partial class MainWindow : Window
             InviteText.Text = $"{e.Title} · {e.Start:f}" + (e.Location.Length > 0 ? " · " + e.Location : "");
             InviteBanner.IsVisible = true;
         }
+        ShowReceipt(m, mime);
         KeyBanner.IsVisible = m.OutboxId == 0 && Pgp.HasAttachedKey(mime);
         KeyBannerText.Text = T("This message has an OpenPGP key attached.");
         KeyImportButton.IsVisible = true;
         ShowPage();
+    }
+
+    // ---------- read receipts and delivery notices (Receipts.cs) ----------
+
+    MailboxAddress? receiptTo;
+
+    void ShowReceipt(Msg m, MimeMessage mime)
+    {
+        receiptTo = m.OutboxId == 0 ? Receipts.Asked(mime, m) : null;
+        var report = receiptTo is null ? Receipts.Summary(mime) : null;
+        ReceiptText.Text = receiptTo is not null ? T("{0} asks for a read receipt.", receiptTo.Address) : report ?? "";
+        ReceiptIcon.Text = receiptTo is not null ? Icons.MailRead : Icons.Checkmark;
+        ReceiptButtons.IsVisible = receiptTo is not null;
+        ReceiptBanner.IsVisible = ReceiptText.Text.Length > 0;
+    }
+
+    async void ReceiptSend_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is not { } m || currentMime is not { } mime || receiptTo is not { } to) return;
+        if (Store.Folder(m.Folder) is not { } f || s.Accounts.FirstOrDefault(a => a.Id == f.Account) is not { } a) return;
+        Receipts.Answered(mime, m);
+        ReceiptButtons.IsVisible = false;
+        ReceiptText.Text = T("Sending…");
+        var error = await Receipts.Send(a, mime, to);
+        if (current == m) ReceiptText.Text = error is null ? T("Read receipt sent.") : T("The read receipt couldn't be sent: {0}", error);
+    }
+
+    void ReceiptSkip_Click(object? sender, RoutedEventArgs e)
+    {
+        if (current is { } m && currentMime is { } mime) Receipts.Answered(mime, m);
+        ReceiptBanner.IsVisible = false;
     }
 
     void PgpRetry_Click(object? sender, RoutedEventArgs e) { if (current is not null) Show(current); }
