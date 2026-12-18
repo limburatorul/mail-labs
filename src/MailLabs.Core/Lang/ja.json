@@ -1127,5 +1127,11 @@
   "Turn on": "オンにする",
   "Write the reply first.": "先に返信を書いてください。",
   "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} は TLS 経由の ManageSieve を提供していないため、パスワードは送信されません。",
-  "{0} doesn't take a password over ManageSieve.": "{0} は ManageSieve でパスワードを受け付けません。"
+  "{0} doesn't take a password over ManageSieve.": "{0} は ManageSieve でパスワードを受け付けません。",
+  "Attach": "添付",
+  "Share a link": "リンクを共有",
+  "The file couldn't be uploaded: {0}": "ファイルをアップロードできませんでした: {0}",
+  "The file was uploaded but no link could be made: {0}": "ファイルはアップロードされましたが、リンクを作成できませんでした: {0}",
+  "Uploading {0}…": "{0} をアップロードしています…",
+  "{0} is large. Share it as a link through {1} instead?": "{0} は大きいファイルです。代わりに {1} でリンクとして共有しますか?"
 }

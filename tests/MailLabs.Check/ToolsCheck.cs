@@ -480,6 +480,30 @@ static class ToolsCheck
         }
         Sieve.Port = 4190;
 
+        // ---- large attachments as links: uploaded to a Nextcloud-like server on this computer, its public link comes back ----
+        check(Cloud.Root("https://cloud.example.com/nc/remote.php/dav") == "https://cloud.example.com/nc", "cloud: the server's root is what comes before remote.php");
+        {
+            var port = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); port.Start(); int n = ((System.Net.IPEndPoint)port.LocalEndpoint).Port; port.Stop();
+            using var web = new System.Net.HttpListener(); web.Prefixes.Add($"http://127.0.0.1:{n}/"); web.Start();
+            var seen = new List<string>();
+            var serve = Task.Run(async () =>
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var cx = await web.GetContextAsync();
+                    seen.Add(cx.Request.HttpMethod + " " + cx.Request.Url!.AbsolutePath);
+                    var reply = cx.Request.HttpMethod == "POST" ? """{"ocs":{"data":{"url":"https://cloud.example.com/s/abc"}}}""" : "";
+                    cx.Response.StatusCode = cx.Request.HttpMethod == "MKCOL" ? 201 : 200;
+                    var b = System.Text.Encoding.UTF8.GetBytes(reply); cx.Response.OutputStream.Write(b); cx.Response.Close();
+                }
+            });
+            var big = Path.Combine(Path.GetTempPath(), "ml-cloud-check.bin"); File.WriteAllBytes(big, new byte[1000]);
+            var nc = new DavAccount { Url = $"http://127.0.0.1:{n}/remote.php/dav", User = "me" };
+            var link = Cloud.Share(nc, big).Result;
+            serve.Wait(5000); File.Delete(big);
+            check(link == "https://cloud.example.com/s/abc" && seen.Count == 3 && seen[1].StartsWith("PUT /remote.php/dav/files/me/Mail%20Labs/ml-cloud-check%20"), "cloud: the file is uploaded into Mail Labs and shared");
+        }
+
         var bs = new Settings();
         var acct = new Account { Kind = "imap", Name = "Work", Email = "me@work.example", InHost = "imap.work.example", OutHost = "smtp.work.example", Password = "s3cret" };
         bs.Accounts.Add(acct);

@@ -1127,5 +1127,11 @@
   "Turn on": "开启",
   "Write the reply first.": "请先写好答复。",
   "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} 不通过 TLS 提供 ManageSieve，因此不会发送密码。",
-  "{0} doesn't take a password over ManageSieve.": "{0} 不接受通过 ManageSieve 的密码。"
+  "{0} doesn't take a password over ManageSieve.": "{0} 不接受通过 ManageSieve 的密码。",
+  "Attach": "附加",
+  "Share a link": "共享链接",
+  "The file couldn't be uploaded: {0}": "无法上传文件：{0}",
+  "The file was uploaded but no link could be made: {0}": "文件已上传，但无法创建链接：{0}",
+  "Uploading {0}…": "正在上传 {0}…",
+  "{0} is large. Share it as a link through {1} instead?": "{0} 较大。改为通过 {1} 以链接共享？"
 }

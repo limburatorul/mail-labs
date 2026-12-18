@@ -1127,5 +1127,11 @@
   "Turn on": "Activer",
   "Write the reply first.": "Écrivez d'abord la réponse.",
   "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} ne propose pas ManageSieve via TLS, le mot de passe n'est donc pas envoyé.",
-  "{0} doesn't take a password over ManageSieve.": "{0} n'accepte pas de mot de passe via ManageSieve."
+  "{0} doesn't take a password over ManageSieve.": "{0} n'accepte pas de mot de passe via ManageSieve.",
+  "Attach": "Joindre",
+  "Share a link": "Partager un lien",
+  "The file couldn't be uploaded: {0}": "Le fichier n'a pas pu être envoyé : {0}",
+  "The file was uploaded but no link could be made: {0}": "Le fichier a été envoyé, mais aucun lien n'a pu être créé : {0}",
+  "Uploading {0}…": "Envoi de {0}…",
+  "{0} is large. Share it as a link through {1} instead?": "{0} est volumineux. Le partager plutôt sous forme de lien via {1} ?"
 }

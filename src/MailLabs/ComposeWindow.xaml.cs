@@ -499,11 +499,38 @@ public partial class ComposeWindow : Window
 
     void AddFiles(IEnumerable<string> paths)
     {
-        foreach (var p in paths) files.Add(new FileItem($"{System.IO.Path.GetFileName(p)}  ·  {MailLabs.Files.Size(new FileInfo(p).Length)}", p, null));
+        var list = paths.ToList();
+        var large = list.Where(p => new FileInfo(p).Length > Cloud.Large).ToList();
+        if (large.Count > 0 && Cloud.Account() is { } cloud
+            && Dialogs.Ask(this, T("{0} is large. Share it as a link through {1} instead?", string.Join(", ", large.Select(System.IO.Path.GetFileName)), cloud.Title), [T("Share a link"), T("Attach")]) == 0)
+        {
+            list = [.. list.Except(large)];
+            _ = ShareLarge(cloud, large);
+        }
+        foreach (var p in list) files.Add(new FileItem($"{System.IO.Path.GetFileName(p)}  ·  {MailLabs.Files.Size(new FileInfo(p).Length)}", p, null));
         Files.ItemsSource = files.ToList();
         changed = true;
         var total = files.Where(f => f.Path is not null).Sum(f => new FileInfo(f.Path!).Length);
         Status.Text = total > 20 * 1024 * 1024 ? T("Attachments total {0}: many servers refuse messages over 20–25 MB.", MailLabs.Files.Size(total)) : "";
+    }
+
+    /// <summary>Uploads each file and puts its link in the message where the cursor is.</summary>
+    async Task ShareLarge(DavAccount cloud, List<string> large)
+    {
+        foreach (var p in large)
+        {
+            Status.Text = T("Uploading {0}…", System.IO.Path.GetFileName(p));
+            try
+            {
+                var url = await Task.Run(() => Cloud.Share(cloud, p));
+                if (Editor.CoreWebView2 is { } w)
+                    await w.ExecuteScriptAsync("document.getElementById('ed').focus();document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(Cloud.Html(p, url)) + ")");
+                changed = true;
+                Status.Text = "";
+            }
+            catch (Exception e) when (e is DavException or System.Net.Http.HttpRequestException or IOException or TaskCanceledException)
+            { Status.Text = ""; Dialogs.Tell(this, e.Message); }
+        }
     }
 
     void RemoveFile_Click(object sender, RoutedEventArgs e)

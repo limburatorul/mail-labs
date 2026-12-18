@@ -1127,5 +1127,11 @@
   "Turn on": "Attiva",
   "Write the reply first.": "Scrivi prima la risposta.",
   "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} non offre ManageSieve su TLS, quindi la password non viene inviata.",
-  "{0} doesn't take a password over ManageSieve.": "{0} non accetta password tramite ManageSieve."
+  "{0} doesn't take a password over ManageSieve.": "{0} non accetta password tramite ManageSieve.",
+  "Attach": "Allega",
+  "Share a link": "Condividi un link",
+  "The file couldn't be uploaded: {0}": "Impossibile caricare il file: {0}",
+  "The file was uploaded but no link could be made: {0}": "Il file è stato caricato ma non è stato possibile creare un link: {0}",
+  "Uploading {0}…": "Caricamento di {0}…",
+  "{0} is large. Share it as a link through {1} instead?": "{0} è grande. Condividerlo invece come link tramite {1}?"
 }
