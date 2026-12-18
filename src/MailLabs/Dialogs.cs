@@ -699,4 +699,51 @@ public static class Dialogs
         }
         return (panel, r, StartChanged);
     }
+    /// <summary>
+    /// The parts of a backup to write, or to bring back from one (only those it holds), and the passphrase that
+    /// carries the accounts' passwords. Null when cancelled.
+    /// </summary>
+    public static (Backup.Part Parts, string? Passphrase)? BackupParts(Window owner, bool restore, Backup.Part offered, bool passwords)
+    {
+        var p = new StackPanel();
+        p.Children.Add(Label(restore ? T("Bring back") : T("Back up")));
+        var all = new CheckBox { Content = T("Everything"), IsChecked = true, Margin = new Thickness(0, 4, 0, 4), FontWeight = FontWeights.SemiBold };
+        p.Children.Add(all);
+        var boxes = Backup.Parts.Where(x => offered.HasFlag(x.Part)).Select(x => new CheckBox { Content = T(x.Name), Tag = x.Part, IsChecked = true, Margin = new Thickness(18, 4, 0, 0) }).ToList();
+        foreach (var b in boxes) p.Children.Add(b);
+        bool syncing = false;
+        var pl = Label(restore ? T("Passphrase of the backup's passwords") : T("Passphrase for the passwords (empty: they stay out)")); pl.Margin = new Thickness(2, 14, 0, 4);
+        var pass = new PasswordBox();
+        System.Windows.Automation.AutomationProperties.SetName(pass, (string)pl.Text);
+        p.Children.Add(pl); p.Children.Add(pass);
+        var hint = new TextBlock { Text = restore ? T("Without it the accounts come back without their passwords.") : T("Accounts are saved without passwords unless you give one; you'll need it to restore them."),
+            TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.FindResource("Hint"), Margin = new Thickness(0, 6, 0, 0) };
+        p.Children.Add(hint);
+        var error = new TextBlock { Foreground = (Brush)Application.Current.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(error);
+        var ok = Pill(restore ? T("Restore") : T("Back up"), true); ok.IsDefault = true;
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        p.Children.Add(Buttons(cancel, ok));
+        void Refresh()
+        {
+            bool accounts = boxes.Any(b => (Backup.Part)b.Tag == Backup.Part.Accounts && b.IsChecked == true) && (!restore || passwords);
+            pl.Visibility = pass.Visibility = hint.Visibility = accounts ? Visibility.Visible : Visibility.Collapsed;
+            if (!syncing) all.IsChecked = boxes.All(b => b.IsChecked == true);
+        }
+        foreach (var b in boxes) b.Click += (_, _) => Refresh();
+        all.Click += (_, _) => { syncing = true; foreach (var b in boxes) b.IsChecked = all.IsChecked; syncing = false; Refresh(); };
+        Refresh();
+        var w = Frame(owner, restore ? T("Restore from a backup") : T("Back up"), 440, p);
+        (Backup.Part, string?)? result = null;
+        ok.Click += (_, _) =>
+        {
+            var picked = boxes.Where(b => b.IsChecked == true).Aggregate(Backup.Part.None, (a, b) => a | (Backup.Part)b.Tag);
+            if (picked == Backup.Part.None) { error.Text = T("Pick at least one part."); return; }
+            result = (picked, pass.Visibility == Visibility.Visible && pass.Password.Length > 0 ? pass.Password : null);
+            w.Close();
+        };
+        w.ShowDialog();
+        return result;
+    }
+
 }

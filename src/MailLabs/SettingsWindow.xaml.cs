@@ -40,6 +40,9 @@ public partial class SettingsWindow : Window
     /// <summary>Cron Labs' jobs by name; the action keeps the job's id (a name typed by hand is kept as typed).</summary>
     public List<Choice> JobChoices { get; } = [.. Family.CronJobs().Select(j => new Choice(j.Name, j.Id))];
     public List<Choice> TagChoices { get; } = [.. Tags.Standard.Select(t => new Choice(T(t.Name), t.Key))];
+    /// <summary>Where Archive puts mail: Archive itself, a folder per year, or per year and month.</summary>
+    static Choice[] ArchiveChoices() => [new(T("The Archive folder"), 0), new(T("A folder per year"), 1), new(T("A folder per month"), 2)];
+
     /// <summary>Colour rules look at list rows, which also know their tags, unread and starred.</summary>
     public List<Choice> ColorFields { get; }
 
@@ -84,6 +87,8 @@ public partial class SettingsWindow : Window
         MarkReadBox.SelectedValue = s.MarkRead;
         TrashDaysBox.ItemsSource = new[] { new Choice(T("Only by hand"), 0), new Choice(N(7, "After {0} day in Trash", "After {0} days in Trash"), 7), new Choice(N(30, "After {0} day in Trash", "After {0} days in Trash"), 30), new Choice(N(90, "After {0} day in Trash", "After {0} days in Trash"), 90) };
         TrashDaysBox.SelectedValue = s.TrashDays;
+        ArchiveByBox.ItemsSource = ArchiveChoices();
+        ArchiveByBox.SelectedValue = s.ArchiveBy;
         DensityBox.ItemsSource = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
         DensityBox.SelectedValue = s.ListDensity;
         AvatarsBox.IsChecked = s.ShowAvatars;
@@ -891,6 +896,37 @@ public partial class SettingsWindow : Window
         ((MainWindow)Application.Current.MainWindow).Exit();
     }
 
+    async void Backup_Click(object sender, RoutedEventArgs e)
+    {
+        if (Dialogs.BackupParts(this, false, global::MailLabs.Backup.Part.All, true) is not { } pick) return;
+        var d = new Microsoft.Win32.SaveFileDialog { FileName = $"Mail Labs {DateTime.Now:yyyy-MM-dd}.mlbackup", Filter = T("Mail Labs backup") + "|*.mlbackup" };
+        if (d.ShowDialog(this) != true) return;
+        IsEnabled = false;
+        try { await Task.Run(() => global::MailLabs.Backup.Create(d.FileName, s, pick.Parts, pick.Passphrase)); Dialogs.Tell(this, T("Backed up to {0}", d.FileName)); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, T("The backup couldn't be written: {0}", ex.Message)); }
+        finally { IsEnabled = true; }
+    }
+
+    async void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new Microsoft.Win32.OpenFileDialog { Filter = T("Mail Labs backup") + "|*.mlbackup|" + T("All files") + "|*.*" };
+        if (d.ShowDialog(this) != true) return;
+        if (global::MailLabs.Backup.Read(d.FileName) is not { } m) { Dialogs.Tell(this, T("This file isn't a Mail Labs backup.")); return; }
+        if (Dialogs.BackupParts(this, true, m.Parts, m.Passwords) is not { } pick) return;
+        if (!Dialogs.Confirm(this, T("What you bring back replaces what is here with the same name; the mail database is replaced whole."), T("Restore"), danger: true)) return;
+        IsEnabled = false;
+        (string? Error, bool Restart) r;
+        try { r = await Task.Run(() => global::MailLabs.Backup.Restore(d.FileName, s, pick.Parts, pick.Passphrase)); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException) { r = (T("The backup couldn't be read: {0}", ex.Message), false); }
+        finally { IsEnabled = true; }
+        if (r.Error is { } error) { Dialogs.Tell(this, error); return; }
+        s.Save();
+        if (!r.Restart) { Dialogs.Tell(this, T("Restored.")); return; }
+        if (!Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) return;
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
+        ((MainWindow)Application.Current.MainWindow).Exit();
+    }
+
     void OpenData_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Settings.Folder) { UseShellExecute = true });
 
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -915,6 +951,7 @@ public partial class SettingsWindow : Window
         if (UndoSeconds.SelectedValue is int u) s.UndoSeconds = u;
         if (MarkReadBox.SelectedValue is MarkReadWhen mr) s.MarkRead = mr;
         if (TrashDaysBox.SelectedValue is int td) s.TrashDays = td;
+        if (ArchiveByBox.SelectedValue is int ab) s.ArchiveBy = ab;
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules) { r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment)); r.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0); }

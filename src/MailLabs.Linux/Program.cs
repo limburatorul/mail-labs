@@ -41,6 +41,7 @@ static class Program
             catch (Exception e) when (e is TimeoutException or IOException) { }   // the first one is closing: nothing to show
             return 0;
         }
+        Backup.FinishRestore();   // a restored database and keys first
         Store.Init();
         App.S = Settings.Load();
         Motion.Use(App.S.Animations);   // before any window: XAML reads the lengths once

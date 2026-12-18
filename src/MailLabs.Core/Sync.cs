@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Channels;
@@ -406,8 +407,32 @@ public static class Mailer
 
     public static void Archive(IReadOnlyList<Msg> msgs)
     {
-        foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
-            if (Store.Folder(g.Key) is { } row && Store.FolderByRole(row.Account, "archive") is { } dest) Move(g.ToList(), dest.Id);
+        if (S.ArchiveBy == 0)
+        {
+            foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
+                if (Store.Folder(g.Key) is { } row && Store.FolderByRole(row.Account, "archive") is { } dest) Move(g.ToList(), dest.Id);
+            return;
+        }
+        _ = ArchiveByDate(msgs.ToList());
+    }
+
+    /// <summary>Archive/2026 (or Archive/2026/12) by the message's date, the folders made when missing; Archive itself when one can't be.</summary>
+    static async Task ArchiveByDate(List<Msg> msgs)
+    {
+        foreach (var g in msgs.GroupBy(m => (Account: Store.Folder(m.Folder)?.Account, m.Date.LocalDateTime.Year, Month: S.ArchiveBy == 2 ? m.Date.LocalDateTime.Month : 0)).ToList())
+        {
+            if (g.Key.Account is not { } acc || Store.FolderByRole(acc, "archive") is not { } root || S.Accounts.FirstOrDefault(a => a.Id == acc) is not { } a) continue;
+            var dest = root;
+            var made = await CreateFolder(a, root.Path, g.Key.Year.ToString(CultureInfo.InvariantCulture));
+            if (made.Value is { } y && Store.FolderByPath(acc, y[(acc.Length + 1)..]) is { } year)
+            {
+                dest = year;
+                if (g.Key.Month > 0 && (await CreateFolder(a, year.Path, g.Key.Month.ToString("00", CultureInfo.InvariantCulture))).Value is { } mo
+                    && Store.FolderByPath(acc, mo[(acc.Length + 1)..]) is { } month) dest = month;
+            }
+            var move = g.Where(m => m.Folder != dest.Id).ToList();
+            if (move.Count > 0) Move(move, dest.Id);
+        }
     }
 
     /// <summary>

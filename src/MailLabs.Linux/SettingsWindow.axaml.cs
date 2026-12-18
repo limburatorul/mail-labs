@@ -73,6 +73,9 @@ public partial class SettingsWindow : Window
     static readonly Choice[] YesNo = [new(T("is"), Op.Is), new(T("isn't"), Op.IsNot)];
     static readonly Choice[] StepActs = [.. Acts.Where(a => (Act)a.Value is not Act.Stop), new(T("Not spam"), Act.NotSpam)];
     static bool IsFlag(Field f) => f is Field.HasAttachment or Field.Unread or Field.Flagged;
+    /// <summary>Where Archive puts mail: Archive itself, a folder per year, or per year and month.</summary>
+    static Choice[] ArchiveChoices() => [new(T("The Archive folder"), 0), new(T("A folder per year"), 1), new(T("A folder per month"), 2)];
+
     /// <summary>Colour rule colours (data, the same in every theme), with names for screen readers.</summary>
     static readonly (string Hex, string Name)[] RuleColors =
     [
@@ -120,6 +123,9 @@ public partial class SettingsWindow : Window
         var trashDays = new[] { new Choice(T("Only by hand"), 0), new Choice(N(7, "After {0} day in Trash", "After {0} days in Trash"), 7), new Choice(N(30, "After {0} day in Trash", "After {0} days in Trash"), 30), new Choice(N(90, "After {0} day in Trash", "After {0} days in Trash"), 90) };
         TrashDaysBox.ItemsSource = trashDays;
         TrashDaysBox.SelectedItem = trashDays.FirstOrDefault(c => (int)c.Value == s.TrashDays) ?? trashDays[0];
+        var archiveBy = ArchiveChoices();
+        ArchiveByBox.ItemsSource = archiveBy;
+        ArchiveByBox.SelectedItem = archiveBy.FirstOrDefault(c => (int)c.Value == s.ArchiveBy) ?? archiveBy[0];
         var density = new[] { new Choice(T("Compact: sender and subject"), Density.Compact), new Choice(T("Normal: with a preview line"), Density.Normal), new Choice(T("Spacious: two preview lines"), Density.Spacious) };
         DensityBox.ItemsSource = density;
         DensityBox.SelectedItem = density.First(c => (Density)c.Value == s.ListDensity);
@@ -1127,6 +1133,43 @@ public partial class SettingsWindow : Window
 
     void OpenData_Click(object? sender, RoutedEventArgs e) => Desktop.Open(Settings.Folder);
 
+    static readonly FilePickerFileType BackupFiles = new(T("Mail Labs backup")) { Patterns = ["*.mlbackup"] };
+
+    async void Backup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (await Dialogs.BackupParts(this, false, Backup.Part.All, true) is not { } pick) return;
+        var f = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { SuggestedFileName = $"Mail Labs {DateTime.Now:yyyy-MM-dd}.mlbackup", FileTypeChoices = [BackupFiles] });
+        if (f?.TryGetLocalPath() is not { } path) return;
+        IsEnabled = false;
+        try { await Task.Run(() => Backup.Create(path, s, pick.Parts, pick.Passphrase)); await Dialogs.Tell(this, T("Backed up to {0}", path)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { await Dialogs.Tell(this, T("The backup couldn't be written: {0}", ex.Message)); }
+        finally { IsEnabled = true; }
+    }
+
+    async void Restore_Click(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [BackupFiles, FilePickerFileTypes.All] });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+        if (Backup.Read(path) is not { } m) { await Dialogs.Tell(this, T("This file isn't a Mail Labs backup.")); return; }
+        if (await Dialogs.BackupParts(this, true, m.Parts, m.Passwords) is not { } pick) return;
+        if (!await Dialogs.Confirm(this, T("What you bring back replaces what is here with the same name; the mail database is replaced whole."), T("Restore"), danger: true)) return;
+        IsEnabled = false;
+        (string? Error, bool Restart) r;
+        try { r = await Task.Run(() => Backup.Restore(path, s, pick.Parts, pick.Passphrase)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { r = (T("The backup couldn't be read: {0}", ex.Message), false); }
+        finally { IsEnabled = true; }
+        if (r.Error is { } error) { await Dialogs.Tell(this, error); return; }
+        s.Save();
+        if (!r.Restart) { await Dialogs.Tell(this, T("Restored.")); return; }
+        if (!await Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) return;
+        Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow w } desktop)
+        {
+            w.Quitting = true;
+            desktop.Shutdown();
+        }
+    }
+
     async void CheckUpdates_Click(object? sender, RoutedEventArgs e)
     {
         if (Owner is not MainWindow main) return;
@@ -1704,6 +1747,7 @@ public partial class SettingsWindow : Window
         if (UndoSeconds.SelectedItem is Choice { Value: int u }) s.UndoSeconds = u;
         if (MarkReadBox.SelectedItem is Choice { Value: MarkReadWhen mr }) s.MarkRead = mr;
         if (TrashDaysBox.SelectedItem is Choice { Value: int td }) s.TrashDays = td;
+        if (ArchiveByBox.SelectedItem is Choice { Value: int ab }) s.ArchiveBy = ab;
         if (int.TryParse(SyncMinutes.Text, out var m) && m is >= 1 and <= 1440) s.SyncMinutes = m;
         foreach (var r in s.Rules)
         {

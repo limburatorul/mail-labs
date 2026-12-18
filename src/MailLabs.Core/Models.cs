@@ -80,6 +80,8 @@ public sealed partial class Settings
     public int SyncMinutes { get; set; } = 5;
     /// <summary>Days a message stays in Trash before it goes for good (Mailer.PurgeTrash); 0: until Trash is emptied by hand.</summary>
     public int TrashDays { get; set; }
+    /// <summary>Archive puts mail straight in Archive (0), in a folder per year (1) or per year and month (2), as Thunderbird's.</summary>
+    public int ArchiveBy { get; set; }
     public double SidebarWidth { get; set; } = 250;
     public double ListWidth { get; set; } = 400;
     /// <summary>Where the main window was when it closed: left, top, width, height (not maximized), and 1 when it was maximized. Null: never closed yet.</summary>

@@ -274,6 +274,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
+        Backup.FinishRestore();   // a restored database and keys first
         Store.Init();
         var settings = Settings.Load();
         Motion.Use(settings.Animations);   // before any window: XAML reads the lengths once

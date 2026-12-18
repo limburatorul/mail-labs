@@ -118,6 +118,13 @@ public static partial class Store
     public static event Action<long>? Changed;
     public static void Touch(long folder) => Changed?.Invoke(folder);
 
+    /// <summary>A consistent copy of the whole database in <paramref name="path"/>, taken while it stays in use.</summary>
+    public static void CopyTo(string path)
+    {
+        using var c = Open();
+        Exec(c, "VACUUM INTO $1", path);
+    }
+
     public static void Init(string? path = null)
     {
         path ??= DbPath;

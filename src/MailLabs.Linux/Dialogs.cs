@@ -612,4 +612,52 @@ static class Dialogs
         await w.ShowDialog(owner);
         return result;
     }
+    /// <summary>
+    /// The parts of a backup to write, or to bring back from one (only those it holds), and the passphrase that
+    /// carries the accounts' passwords. Null when cancelled.
+    /// </summary>
+    public static async Task<(Backup.Part Parts, string? Passphrase)?> BackupParts(Window owner, bool restore, Backup.Part offered, bool passwords)
+    {
+        var p = new StackPanel();
+        p.Children.Add(Label(restore ? T("Bring back") : T("Back up")));
+        var all = new CheckBox { Content = T("Everything"), IsChecked = true, Margin = new Thickness(0, 4, 0, 4), FontWeight = FontWeight.SemiBold };
+        p.Children.Add(all);
+        var boxes = Backup.Parts.Where(x => offered.HasFlag(x.Part)).Select(x => new CheckBox { Content = T(x.Name), Tag = x.Part, IsChecked = true, Margin = new Thickness(18, 4, 0, 0) }).ToList();
+        foreach (var b in boxes) p.Children.Add(b);
+        bool syncing = false;
+        var pl = Label(restore ? T("Passphrase of the backup's passwords") : T("Passphrase for the passwords (empty: they stay out)")); pl.Margin = new Thickness(2, 14, 0, 4);
+        var pass = new TextBox { PasswordChar = '•' };
+        Avalonia.Automation.AutomationProperties.SetName(pass, pl.Text);
+        p.Children.Add(pl); p.Children.Add(pass);
+        var hint = new TextBlock { Text = restore ? T("Without it the accounts come back without their passwords.") : T("Accounts are saved without passwords unless you give one; you'll need it to restore them."),
+            TextWrapping = TextWrapping.Wrap, Classes = { "hint" }, Margin = new Thickness(0, 6, 0, 0) };
+        p.Children.Add(hint);
+        var error = new TextBlock { Foreground = (IBrush?)Application.Current!.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
+        p.Children.Add(error);
+        var ok = Pill(restore ? T("Restore") : T("Back up"), "primary"); ok.IsDefault = true;
+        var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
+        p.Children.Add(Row(cancel, ok));
+        void Refresh()
+        {
+            bool accounts = boxes.Any(b => (Backup.Part)b.Tag! == Backup.Part.Accounts && b.IsChecked == true) && (!restore || passwords);
+            pl.IsVisible = pass.IsVisible = hint.IsVisible = accounts;
+            if (!syncing) all.IsChecked = boxes.All(b => b.IsChecked == true);
+        }
+        foreach (var b in boxes) b.Click += (_, _) => Refresh();
+        all.Click += (_, _) => { syncing = true; foreach (var b in boxes) b.IsChecked = all.IsChecked; syncing = false; Refresh(); };
+        Refresh();
+        var w = Frame(restore ? T("Restore from a backup") : T("Back up"), 440, p);
+        (Backup.Part, string?)? result = null;
+        cancel.Click += (_, _) => w.Close();
+        ok.Click += (_, _) =>
+        {
+            var picked = boxes.Where(b => b.IsChecked == true).Aggregate(Backup.Part.None, (a, b) => a | (Backup.Part)b.Tag!);
+            if (picked == Backup.Part.None) { error.Text = T("Pick at least one part."); return; }
+            result = (picked, pass.IsVisible && (pass.Text ?? "").Length > 0 ? pass.Text : null);
+            w.Close();
+        };
+        await w.ShowDialog(owner);
+        return result;
+    }
+
 }

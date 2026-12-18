@@ -395,6 +395,32 @@ static class ToolsCheck
         check(Store.Occurrences(DateTime.Today, DateTime.Today.AddDays(7)).Any(e => e.Calendar == Store.Birthday && e.Start == DateTime.Today.AddDays(3) && e.Title.Contains("Bday Person")),
               "contacts: a birthday shows in the calendar as an all-day event");
 
+        // ---- backup: the parts asked for, passwords only under a passphrase ----
+        var (saveSecret, loadSecret) = (Secrets.Save, Secrets.Load);
+        Secrets.Save = (id, _, pw) => "enc:" + pw;   // stands for DPAPI or the keyring
+        Secrets.Load = (_, secret) => secret.StartsWith("enc:") ? secret[4..] : null;
+        var bs = new Settings();
+        var acct = new Account { Kind = "imap", Name = "Work", Email = "me@work.example", InHost = "imap.work.example", OutHost = "smtp.work.example", Password = "s3cret" };
+        bs.Accounts.Add(acct);
+        bs.Signatures.Add(new MailSignature { Name = "Work", Html = "<b>Me</b>" });
+        bs.Rules.Add(new Rule { Name = "Bills" });
+        bs.Theme = "forest";
+        var bfile = Path.Combine(Path.GetTempPath(), $"ml-check-{Guid.NewGuid():N}.mlbackup");
+        try
+        {
+            Backup.Create(bfile, bs, Backup.Part.Accounts | Backup.Part.Signatures | Backup.Part.Mail, "pass phrase");
+            check(Backup.Read(bfile) is { Parts: Backup.Part.Accounts | Backup.Part.Signatures | Backup.Part.Mail, Passwords: true }, "backup: says what it holds");
+            var fresh = new Settings();
+            check(Backup.Restore(bfile, fresh, Backup.Part.Accounts, "wrong").Error is not null && fresh.Accounts.Count == 0, "backup: a wrong passphrase brings nothing back");
+            var r = Backup.Restore(bfile, fresh, Backup.Part.Accounts | Backup.Part.Signatures, "pass phrase");
+            check(r.Error is null && fresh.Accounts.Single().Password == "s3cret" && fresh.Signatures.Any(x => x.Name == "Work") && fresh.Rules.Count == 0 && fresh.Theme != "forest",
+                "backup: accounts with their passwords and signatures come back, filters and settings that weren't asked for don't");
+            Backup.Create(bfile, bs, Backup.Part.Filters, null);
+            var only = new Settings();
+            check(Backup.Restore(bfile, only, Backup.Part.Filters, null).Error is null && only.Rules.Single().Name == "Bills" && only.Accounts.Count == 0, "backup: filters alone");
+        }
+        finally { File.Delete(bfile); (Secrets.Save, Secrets.Load) = (saveSecret, loadSecret); }
+
         // ---- contacts: labels (vCard CATEGORIES), and a list that isn't cut short ----
         var labelled = Pim.ReadVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Lab\r\nEMAIL:lab@example.com\r\nCATEGORIES:Company,R\\,D,Company\r\nEND:VCARD\r\n")[0];
         check(labelled.Labels == "Company,R D" && Pim.WriteVcf([labelled]).Contains("CATEGORIES:Company,R D"), "contacts: labels are read from CATEGORIES and written back");
