@@ -360,6 +360,17 @@
               <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="AddVip_Click" />
               <TextBox x:Name="VipNew" PlaceholderText="{local:T 'name@example.com or @example.com'}" />
             </DockPanel>
+            <TextBlock Text="{local:T 'Out-of-office reply'}" Classes="title" Margin="0,0,0,8" />
+            <TextBlock Classes="hint" Margin="0,0,0,10" TextWrapping="Wrap" Text="{local:T 'Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.'}" />
+            <ComboBox x:Name="VacationAccount" Width="300" Margin="0,0,0,8" />
+            <TextBlock Text="{local:T 'Subject'}" Classes="label" />
+            <TextBox x:Name="VacationSubject" Margin="0,0,0,8" />
+            <TextBlock Text="{local:T 'Message'}" Classes="label" />
+            <TextBox x:Name="VacationText" Height="90" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,24">
+              <Button Classes="pill" Content="{local:T 'Turn on'}" Tag="on" Click="Vacation_Click" />
+              <Button Classes="pill" Content="{local:T 'Turn off'}" Tag="off" Click="Vacation_Click" />
+            </StackPanel>
             <TextBlock Text="{local:T 'Blocked senders'}" Classes="title" Margin="0,0,0,6" />
             <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Their new mail is marked as read and moved out of the inbox.'}" />
             <DockPanel Margin="0,0,0,8">

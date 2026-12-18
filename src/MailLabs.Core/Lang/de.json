@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Für {0} gibt es kein S/MIME-Zertifikat, daher kann die Nachricht nicht verschlüsselt werden.",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Für {0} gibt es kein S/MIME-Zertifikat, daher kann die Nachricht nicht signiert oder verschlüsselt werden.",
   "Use S/MIME for {0}": "S/MIME für {0} verwenden",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Mit einem eigenen Zertifikat (.p12) verwenden Signieren und Verschlüsseln S/MIME für dieses Konto. Zertifikate anderer kommen mit ihren signierten E-Mails."
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Mit einem eigenen Zertifikat (.p12) verwenden Signieren und Verschlüsseln S/MIME für dieses Konto. Zertifikate anderer kommen mit ihren signierten E-Mails.",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "Auf dem Mailserver gespeichert (Sieve), sodass sie auch antwortet, wenn dieser Computer aus ist. Jeder Absender erhält sie einmal pro Woche.",
+  "ManageSieve on {0} couldn't be reached: {1}": "ManageSieve auf {0} ist nicht erreichbar: {1}",
+  "Out of office": "Abwesend",
+  "Out-of-office reply": "Abwesenheitsnotiz",
+  "The connection closed.": "Die Verbindung wurde geschlossen.",
+  "The out-of-office reply is off for {0}.": "Die Abwesenheitsnotiz ist für {0} aus.",
+  "The out-of-office reply is on for {0}.": "Die Abwesenheitsnotiz ist für {0} an.",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "Die Abwesenheitsnotiz braucht ein IMAP-Konto, das mit Kennwort angemeldet ist.",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Der Server führt bereits eigene Filter aus ({0}); die Abwesenheitsnotiz wurde nicht gesetzt, damit sie weiter funktionieren.",
+  "The server refused: {0}": "Der Server hat abgelehnt: {0}",
+  "Turn on": "Einschalten",
+  "Write the reply first.": "Schreiben Sie zuerst die Antwort.",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} bietet ManageSieve nicht über TLS an, daher wird das Kennwort nicht gesendet.",
+  "{0} doesn't take a password over ManageSieve.": "{0} nimmt über ManageSieve kein Kennwort an."
 }

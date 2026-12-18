@@ -151,6 +151,10 @@ public partial class SettingsWindow : Window
         TemplateList.ItemsSource = s.MessageTemplates.ToList();
         ScreenerOn.IsChecked = s.ScreenerOn;
         VipOnly.IsChecked = s.VipOnly;
+        VacationAccount.ItemsSource = s.Accounts.Where(a => a.Kind == "imap").Select(a => a.Title).ToList();
+        VacationAccount.SelectedIndex = 0;
+        VacationSubject.Text = s.VacationSubject.Length > 0 ? s.VacationSubject : T("Out of office");
+        VacationText.Text = s.VacationText;
         VipList.ItemsSource = s.VipSenders.ToList();
         BlockedToSpam.IsChecked = s.BlockedToSpam;
         AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
@@ -1005,6 +1009,18 @@ public partial class SettingsWindow : Window
         Screener.Approve(entry);   // allowed, and their held mail comes in
         AllowedNew.Text = "";
         AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+    }
+
+    /// <summary>The out-of-office reply, kept on the server (Sieve).</summary>
+    async void Vacation_Click(object? sender, RoutedEventArgs e)
+    {
+        if (s.Accounts.Where(a => a.Kind == "imap").ElementAtOrDefault(VacationAccount.SelectedIndex) is not { } a) return;
+        bool on = (string?)((Control)sender!).Tag == "on";
+        if (on && (VacationText.Text ?? "").Trim().Length == 0) { await Dialogs.Tell(this, T("Write the reply first.")); return; }
+        s.VacationSubject = (VacationSubject.Text ?? "").Trim();
+        s.VacationText = VacationText.Text ?? "";
+        var why = await Sieve.Set(a, on ? Sieve.Vacation(s.VacationSubject, s.VacationText, 7, a.Aliases.Select(x => x.Email).Prepend(a.Email)) : null);
+        await Dialogs.Tell(this, why ?? (on ? T("The out-of-office reply is on for {0}.", a.Email) : T("The out-of-office reply is off for {0}.", a.Email)));
     }
 
     void AddVip_Click(object? sender, RoutedEventArgs e)

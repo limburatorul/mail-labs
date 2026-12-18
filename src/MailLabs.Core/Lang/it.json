@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Non c'è un certificato S/MIME per {0}, quindi il messaggio non può essere crittografato.",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Non c'è un certificato S/MIME per {0}, quindi il messaggio non può essere firmato né crittografato.",
   "Use S/MIME for {0}": "Usa S/MIME per {0}",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Con un tuo certificato (.p12), Firma e Crittografa usano S/MIME per quell'account. I certificati degli altri arrivano con la loro posta firmata."
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Con un tuo certificato (.p12), Firma e Crittografa usano S/MIME per quell'account. I certificati degli altri arrivano con la loro posta firmata.",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "Conservata sul server di posta (Sieve), risponde anche a computer spento. Ogni mittente la riceve una volta a settimana.",
+  "ManageSieve on {0} couldn't be reached: {1}": "Impossibile raggiungere ManageSieve su {0}: {1}",
+  "Out of office": "Fuori ufficio",
+  "Out-of-office reply": "Risposta automatica",
+  "The connection closed.": "La connessione è stata chiusa.",
+  "The out-of-office reply is off for {0}.": "La risposta automatica è disattivata per {0}.",
+  "The out-of-office reply is on for {0}.": "La risposta automatica è attiva per {0}.",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "La risposta automatica richiede un account IMAP con password.",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Il server esegue già i propri filtri ({0}); la risposta automatica non è stata impostata perché continuino a funzionare.",
+  "The server refused: {0}": "Il server ha rifiutato: {0}",
+  "Turn on": "Attiva",
+  "Write the reply first.": "Scrivi prima la risposta.",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} non offre ManageSieve su TLS, quindi la password non viene inviata.",
+  "{0} doesn't take a password over ManageSieve.": "{0} non accetta password tramite ManageSieve."
 }

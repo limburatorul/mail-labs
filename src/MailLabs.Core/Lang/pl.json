@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Brak certyfikatu S/MIME dla {0}, więc wiadomości nie można zaszyfrować.",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Brak certyfikatu S/MIME dla {0}, więc wiadomości nie można podpisać ani zaszyfrować.",
   "Use S/MIME for {0}": "Używaj S/MIME dla {0}",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Z własnym certyfikatem (.p12) Podpisz i Szyfruj używają S/MIME dla tego konta. Certyfikaty innych przychodzą z ich podpisaną pocztą."
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Z własnym certyfikatem (.p12) Podpisz i Szyfruj używają S/MIME dla tego konta. Certyfikaty innych przychodzą z ich podpisaną pocztą.",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "Przechowywana na serwerze poczty (Sieve), więc odpowiada nawet przy wyłączonym komputerze. Każdy nadawca dostaje ją raz w tygodniu.",
+  "ManageSieve on {0} couldn't be reached: {1}": "Nie można połączyć się z ManageSieve na {0}: {1}",
+  "Out of office": "Poza biurem",
+  "Out-of-office reply": "Odpowiedź automatyczna",
+  "The connection closed.": "Połączenie zostało zamknięte.",
+  "The out-of-office reply is off for {0}.": "Odpowiedź automatyczna jest wyłączona dla {0}.",
+  "The out-of-office reply is on for {0}.": "Odpowiedź automatyczna jest włączona dla {0}.",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "Odpowiedź automatyczna wymaga konta IMAP logowanego hasłem.",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Serwer ma już własne aktywne filtry ({0}); odpowiedź automatyczna nie została ustawiona, aby nadal działały.",
+  "The server refused: {0}": "Serwer odmówił: {0}",
+  "Turn on": "Włącz",
+  "Write the reply first.": "Najpierw napisz odpowiedź.",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} nie oferuje ManageSieve przez TLS, więc hasło nie zostanie wysłane.",
+  "{0} doesn't take a password over ManageSieve.": "{0} nie przyjmuje hasła przez ManageSieve."
 }

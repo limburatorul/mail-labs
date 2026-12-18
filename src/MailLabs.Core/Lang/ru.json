@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Нет сертификата S/MIME для {0}, поэтому сообщение нельзя зашифровать.",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Нет сертификата S/MIME для {0}, поэтому сообщение нельзя подписать или зашифровать.",
   "Use S/MIME for {0}": "Использовать S/MIME для {0}",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "С вашим сертификатом (.p12) подпись и шифрование для этой учётной записи идут через S/MIME. Сертификаты других приходят с их подписанной почтой."
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "С вашим сертификатом (.p12) подпись и шифрование для этой учётной записи идут через S/MIME. Сертификаты других приходят с их подписанной почтой.",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "Хранится на почтовом сервере (Sieve), поэтому отвечает, даже когда компьютер выключен. Каждый отправитель получает его раз в неделю.",
+  "ManageSieve on {0} couldn't be reached: {1}": "Не удалось подключиться к ManageSieve на {0}: {1}",
+  "Out of office": "Нет на месте",
+  "Out-of-office reply": "Автоответ",
+  "The connection closed.": "Соединение закрыто.",
+  "The out-of-office reply is off for {0}.": "Автоответ для {0} выключен.",
+  "The out-of-office reply is on for {0}.": "Автоответ для {0} включён.",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "Для автоответа нужна учётная запись IMAP со входом по паролю.",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "На сервере уже работают свои фильтры ({0}); автоответ не установлен, чтобы они продолжали работать.",
+  "The server refused: {0}": "Сервер отказал: {0}",
+  "Turn on": "Включить",
+  "Write the reply first.": "Сначала напишите ответ.",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} не предлагает ManageSieve через TLS, поэтому пароль не отправляется.",
+  "{0} doesn't take a password over ManageSieve.": "{0} не принимает пароль через ManageSieve."
 }

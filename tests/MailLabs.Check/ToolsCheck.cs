@@ -448,6 +448,38 @@ static class ToolsCheck
             Smime.Remove(acc);
         }
 
+        // ---- out-of-office reply over ManageSieve: against a small server on this computer ----
+        foreach (var otherActive in new[] { false, true })
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            Sieve.Port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            var heard = new System.Text.StringBuilder();
+            var server = Task.Run(async () =>
+            {
+                using var cl = await listener.AcceptTcpClientAsync();
+                using var st = cl.GetStream();
+                var r = new StreamReader(st); var w = new StreamWriter(st) { NewLine = "\r\n", AutoFlush = true };
+                await w.WriteLineAsync("\"IMPLEMENTATION\" \"Test\"\r\n\"SASL\" \"PLAIN\"\r\n\"SIEVE\" \"vacation\"\r\nOK");
+                while (await r.ReadLineAsync() is { } line)
+                {
+                    heard.AppendLine(line);
+                    if (line.StartsWith("PUTSCRIPT")) { while (await r.ReadLineAsync() is { } body && body.Length > 0) heard.AppendLine(body); }
+                    if (line.StartsWith("LISTSCRIPTS")) await w.WriteLineAsync(otherActive ? "\"mine\" ACTIVE\r\nOK" : "OK");
+                    else if (line.StartsWith("LOGOUT")) { await w.WriteLineAsync("OK"); break; }
+                    else await w.WriteLineAsync("OK");
+                }
+            });
+            var va = new Account { Id = "V1", Kind = "imap", Email = "me@acme-corp.com", User = "me", InHost = "127.0.0.1", Password = "pw" };
+            var why = Sieve.Set(va, Sieve.Vacation("Away", "Back \"Monday\".", 7, ["me@acme-corp.com"])).Result;
+            server.Wait(5000); listener.Stop();
+            if (!otherActive)
+                check(why is null && heard.ToString().Contains("PUTSCRIPT \"maillabs\"") && heard.ToString().Contains("SETACTIVE \"maillabs\"") && heard.ToString().Contains("Back \\\"Monday\\\"."),
+                    "sieve: the reply is uploaded and switched on, quotes escaped");
+            else check(why is not null && !heard.ToString().Contains("PUTSCRIPT"), "sieve: the server's own active filters are left alone");
+        }
+        Sieve.Port = 4190;
+
         var bs = new Settings();
         var acct = new Account { Kind = "imap", Name = "Work", Email = "me@work.example", InHost = "imap.work.example", OutHost = "smtp.work.example", Password = "s3cret" };
         bs.Accounts.Add(acct);

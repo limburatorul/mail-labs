@@ -34,6 +34,10 @@ public partial class SettingsWindow
         SearchAccount.ItemsSource = new List<object> { new Account { Name = T("Every account"), Id = "" } }.Concat(s.Accounts).ToList();
         ScreenerOn.IsChecked = s.ScreenerOn;
         VipOnly.IsChecked = s.VipOnly;
+        VacationAccount.ItemsSource = s.Accounts.Where(a => a.Kind == "imap").ToList();
+        VacationAccount.SelectedIndex = 0;
+        VacationSubject.Text = s.VacationSubject.Length > 0 ? s.VacationSubject : T("Out of office");
+        VacationText.Text = s.VacationText;
         BlockedToSpam.IsChecked = s.BlockedToSpam;
         ShowEntries();
         foreach (var (hex, name) in Swatches)
@@ -297,6 +301,20 @@ public partial class SettingsWindow
         if (template is null) return;
         s.MessageTemplates.Remove(template);
         TemplateList.Items.Refresh();
+    }
+
+    // ---------- out-of-office reply (Sieve, on the server) ----------
+
+    async void Vacation_Click(object sender, RoutedEventArgs e)
+    {
+        if (VacationAccount.SelectedItem is not Account a) return;
+        bool on = (string)((FrameworkElement)sender).Tag == "on";
+        if (on && VacationText.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Write the reply first.")); return; }
+        s.VacationSubject = VacationSubject.Text.Trim();
+        s.VacationText = VacationText.Text;
+        var addresses = a.Aliases.Select(x => x.Email).Prepend(a.Email);
+        var why = await Sieve.Set(a, on ? Sieve.Vacation(s.VacationSubject, s.VacationText, 7, addresses) : null);
+        Dialogs.Tell(this, why ?? (on ? T("The out-of-office reply is on for {0}.", a.Email) : T("The out-of-office reply is off for {0}.", a.Email)));
     }
 
     // ---------- blocked and allowed senders ----------

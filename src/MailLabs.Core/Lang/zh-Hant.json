@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "沒有 {0} 的 S/MIME 憑證，因此無法加密郵件。",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "沒有 {0} 的 S/MIME 憑證，因此無法簽署或加密郵件。",
   "Use S/MIME for {0}": "對 {0} 使用 S/MIME",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "有了您自己的憑證 (.p12)，該帳戶的簽署和加密將使用 S/MIME。其他人的憑證隨其簽署郵件而來。"
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "有了您自己的憑證 (.p12)，該帳戶的簽署和加密將使用 S/MIME。其他人的憑證隨其簽署郵件而來。",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "儲存在郵件伺服器上 (Sieve)，即使這台電腦關機也會回覆。每位寄件者每週收到一次。",
+  "ManageSieve on {0} couldn't be reached: {1}": "無法連線 {0} 上的 ManageSieve：{1}",
+  "Out of office": "不在辦公室",
+  "Out-of-office reply": "自動回覆",
+  "The connection closed.": "連線已關閉。",
+  "The out-of-office reply is off for {0}.": "{0} 的自動回覆已關閉。",
+  "The out-of-office reply is on for {0}.": "{0} 的自動回覆已開啟。",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "自動回覆需要以密碼登入的 IMAP 帳戶。",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "伺服器已在執行自己的篩選器 ({0})；為讓其繼續運作，未設定自動回覆。",
+  "The server refused: {0}": "伺服器拒絕：{0}",
+  "Turn on": "開啟",
+  "Write the reply first.": "請先寫好回覆。",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} 不透過 TLS 提供 ManageSieve，因此不會傳送密碼。",
+  "{0} doesn't take a password over ManageSieve.": "{0} 不接受透過 ManageSieve 的密碼。"
 }

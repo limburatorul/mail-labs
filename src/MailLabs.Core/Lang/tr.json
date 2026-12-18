@@ -1113,5 +1113,19 @@
   "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "{0} için S/MIME sertifikası yok, bu yüzden ileti şifrelenemiyor.",
   "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "{0} için S/MIME sertifikası yok, bu yüzden ileti imzalanamıyor veya şifrelenemiyor.",
   "Use S/MIME for {0}": "{0} için S/MIME kullan",
-  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Kendi sertifikanızla (.p12) İmzala ve Şifrele o hesap için S/MIME kullanır. Başkalarının sertifikaları imzalı postalarıyla gelir."
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Kendi sertifikanızla (.p12) İmzala ve Şifrele o hesap için S/MIME kullanır. Başkalarının sertifikaları imzalı postalarıyla gelir.",
+  "Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.": "Posta sunucusunda (Sieve) tutulur, böylece bu bilgisayar kapalıyken de yanıtlar. Her gönderen haftada bir kez alır.",
+  "ManageSieve on {0} couldn't be reached: {1}": "{0} üzerindeki ManageSieve’e ulaşılamadı: {1}",
+  "Out of office": "Ofis dışında",
+  "Out-of-office reply": "Otomatik yanıt",
+  "The connection closed.": "Bağlantı kapandı.",
+  "The out-of-office reply is off for {0}.": "{0} için otomatik yanıt kapalı.",
+  "The out-of-office reply is on for {0}.": "{0} için otomatik yanıt açık.",
+  "The out-of-office reply needs an IMAP account signed in with a password.": "Otomatik yanıt, parolayla oturum açılmış bir IMAP hesabı gerektirir.",
+  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Sunucu zaten kendi filtrelerini çalıştırıyor ({0}); çalışmaya devam etmeleri için otomatik yanıt ayarlanmadı.",
+  "The server refused: {0}": "Sunucu reddetti: {0}",
+  "Turn on": "Aç",
+  "Write the reply first.": "Önce yanıtı yazın.",
+  "{0} doesn't offer ManageSieve over TLS, so the password isn't sent.": "{0} TLS üzerinden ManageSieve sunmuyor, bu yüzden parola gönderilmiyor.",
+  "{0} doesn't take a password over ManageSieve.": "{0} ManageSieve üzerinden parola kabul etmiyor."
 }

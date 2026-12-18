@@ -19,6 +19,9 @@ public sealed partial class Settings
     public List<string> VipSenders { get; set; } = [];
     /// <summary>Notify only for VIP senders.</summary>
     public bool VipOnly { get; set; }
+    /// <summary>The last out-of-office reply written (<see cref="Sieve"/>), to start from next time.</summary>
+    public string VacationSubject { get; set; } = "";
+    public string VacationText { get; set; } = "";
     /// <summary>Folders ("account|path") whose own setting differs from the default: an inbox here is quiet, any other folder notifies.</summary>
     public List<string> NotifyToggled { get; set; } = [];
     public List<SavedSearch> SavedSearches { get; set; } = [];

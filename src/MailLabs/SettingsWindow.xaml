@@ -842,6 +842,17 @@
                         <ListBox x:Name="VipList" Grid.Row="1" Height="120" Style="{StaticResource Side}" Background="{DynamicResource Well}" SelectionMode="Extended" />
                         <Button Grid.Row="1" Grid.Column="1" Content="{local:T 'Remove'}" Style="{StaticResource Pill}" VerticalAlignment="Top" Margin="8,0,0,0" Tag="vip" Click="RemoveEntry_Click" />
                     </Grid>
+                    <TextBlock Text="{local:T 'Out-of-office reply'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="{local:T 'Kept on the mail server (Sieve), so it answers while this computer is off. Each sender gets it once a week.'}" />
+                    <ComboBox x:Name="VacationAccount" Width="300" HorizontalAlignment="Left" DisplayMemberPath="Title" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Account'}" />
+                    <TextBlock Text="{local:T 'Subject'}" Style="{StaticResource Label}" />
+                    <TextBox x:Name="VacationSubject" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Subject'}" />
+                    <TextBlock Text="{local:T 'Message'}" Style="{StaticResource Label}" />
+                    <TextBox x:Name="VacationText" Height="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Message'}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <Button Content="{local:T 'Turn on'}" Style="{StaticResource Pill}" Tag="on" Click="Vacation_Click" />
+                        <Button Content="{local:T 'Turn off'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Tag="off" Click="Vacation_Click" />
+                    </StackPanel>
                     <TextBlock Text="{local:T 'Default mail app'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{local:T 'Opens Windows Default apps with Mail Labs ready to choose.'}" />
                     <Button Content="{local:T 'Make Mail Labs the default mail app'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="DefaultApp_Click" />
