@@ -356,6 +356,41 @@
             </Style>
 
             <!-- On/off capsule: the quick filters, Sign and Encrypt in compose. -->
+            <!-- A contact's label: a quiet capsule with its colour as a dot; on, the capsule fills with that colour (Background). -->
+            <Style x:Key="LabelChip" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{DynamicResource Text1}" />
+                <Setter Property="Height" Value="28" />
+                <Setter Property="Padding" Value="11,0" />
+                <Setter Property="Margin" Value="0,0,6,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingCapsule}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={x:Static local:Capsule.Instance}}" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Dot" Width="8" Height="8" Margin="0,0,7,0" Fill="{TemplateBinding Background}" VerticalAlignment="Center" />
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverFill}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Bd" Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                                    <Setter Property="Foreground" Value="White" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="Chip" TargetType="ToggleButton">
                 <Setter Property="Foreground" Value="{DynamicResource Text1}" />
                 <Setter Property="Height" Value="26" />

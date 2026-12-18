@@ -429,10 +429,20 @@ public partial class MainWindow
         return row;
     }
 
-    CheckBox LabelBox(string name, bool on)
+    /// <summary>A label to switch on and off: a capsule with its colour as a dot, filled with that colour when on.</summary>
+    ToggleButton LabelBox(string name, bool on)
     {
-        var b = new CheckBox { Content = LabelRow(name), Tag = name, IsChecked = on, Margin = new Thickness(0, 0, 14, 6) };
+        var row = LabelRow(name);
+        var b = new ToggleButton { Content = row, Tag = name, IsChecked = on, Classes = { "chip" }, Height = 28, Margin = new Thickness(0, 0, 6, 6) };
         Avalonia.Automation.AutomationProperties.SetName(b, name);
+        void Paint()
+        {
+            row.Children[0].IsVisible = b.IsChecked != true;
+            if (b.IsChecked == true) b.Background = Dialogs.CalendarBrush(ContactLabels.Color(name));
+            else b.ClearValue(TemplatedControl.BackgroundProperty);   // the chip's own look, hover included
+        }
+        b.IsCheckedChanged += (_, _) => Paint();
+        Paint();
         return b;
     }
 
@@ -450,7 +460,7 @@ public partial class MainWindow
         if (e.Key != Key.Enter || name.Length == 0) return;
         e.Handled = true;
         CNewLabel.Text = "";
-        if (CLabels.Children.OfType<CheckBox>().FirstOrDefault(b => ((string)b.Tag!).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
+        if (CLabels.Children.OfType<ToggleButton>().FirstOrDefault(b => ((string)b.Tag!).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
         CLabels.Children.Add(LabelBox(name, true));
     }
 
@@ -502,7 +512,7 @@ public partial class MainWindow
         if (email.Length == 0 && (CName.Text ?? "").Trim().Length == 0 && (CPhone.Text ?? "").Trim().Length == 0) { CName.Focus(); return; }
         editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? ""; editing.Book = book;
         editing.Company = (CCompany.Text ?? "").Trim(); editing.Address = (CAddress.Text ?? "").Trim();
-        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag!));
+        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<ToggleButton>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag!));
         // one without the year keeps it that way unless the day itself is changed
         editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd.Date ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var saving = editing;

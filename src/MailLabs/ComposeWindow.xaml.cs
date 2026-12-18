@@ -143,7 +143,7 @@ public partial class ComposeWindow : Window
 
     async Task InitEditor()
     {
-        await WebEditor.Init(Editor, () => body, EditorFailed);
+        await WebEditor.Init(Editor, () => body, EditorFailed, () => s.ReaderDark);
         var w = Editor.CoreWebView2;
         w.NavigationCompleted += async (_, _) =>
         {
@@ -172,6 +172,9 @@ public partial class ComposeWindow : Window
 
     void ShowDark()
     {
+        var bg = s.ReaderDark ? System.Drawing.Color.FromArgb(0x13, 0x13, 0x13) : System.Drawing.Color.White;   // the page's own, as the reader's
+        EditorBacking.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(bg.R, bg.G, bg.B));
+        Editor.DefaultBackgroundColor = bg;
         var tip = s.ReaderDark ? T("Light background") : T("Dark background");
         DarkButton.Content = s.ReaderDark ? "" : "";
         DarkButton.ToolTip = tip;

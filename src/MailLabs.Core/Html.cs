@@ -283,8 +283,9 @@ public static partial class Html
     }
 
     /// <summary>The compose editor: an editable page; the window drives formatting through ExecuteScriptAsync.</summary>
-    public static string ComposePage(string bodyHtml) =>
+    public static string ComposePage(string bodyHtml, bool dark = false) =>
         "<!doctype html><html><head>" + Base.Replace("margin:20px 28px 32px", "margin:0") +
+        (dark ? DarkStyle.Replace("<style>", "<style id=\"ml-dark\">") : "") +   // dark from its first frame, no white flash before DarkScript
         "<style>#ed{min-height:calc(100vh - 32px);padding:16px 20px;outline:none}</style></head><body><div id=\"ed\" contenteditable=\"true\" spellcheck=\"true\">" +
         bodyHtml + "</div></body></html>";
 }

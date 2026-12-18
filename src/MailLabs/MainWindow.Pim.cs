@@ -92,8 +92,7 @@ public partial class MainWindow
         var on = ContactLabels.Split(labels);
         CLabels.Children.Clear();
         foreach (var n in Store.ContactLabelNames().Concat(on).Distinct(StringComparer.OrdinalIgnoreCase))
-            CLabels.Children.Add(new CheckBox { Content = LabelRow(n), Tag = n, IsChecked = on.Contains(n, StringComparer.OrdinalIgnoreCase), Margin = new Thickness(0, 0, 14, 6) });
-        foreach (CheckBox b in CLabels.Children) System.Windows.Automation.AutomationProperties.SetName(b, (string)b.Tag);
+            CLabels.Children.Add(LabelChip(n, on.Contains(n, StringComparer.OrdinalIgnoreCase)));
     }
 
     void CNewLabel_KeyDown(object sender, KeyEventArgs e)
@@ -102,10 +101,16 @@ public partial class MainWindow
         if (e.Key != Key.Enter || name.Length == 0) return;
         e.Handled = true;
         CNewLabel.Clear();
-        if (CLabels.Children.OfType<CheckBox>().FirstOrDefault(b => ((string)b.Tag).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
-        var box = new CheckBox { Content = LabelRow(name), Tag = name, IsChecked = true, Margin = new Thickness(0, 0, 14, 6) };
-        System.Windows.Automation.AutomationProperties.SetName(box, name);
-        CLabels.Children.Add(box);
+        if (CLabels.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().FirstOrDefault(b => ((string)b.Tag).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
+        CLabels.Children.Add(LabelChip(name, true));
+    }
+
+    /// <summary>A label to switch on and off: a capsule that fills with its colour when on.</summary>
+    System.Windows.Controls.Primitives.ToggleButton LabelChip(string name, bool on)
+    {
+        var chip = new System.Windows.Controls.Primitives.ToggleButton { Content = name, Tag = name, IsChecked = on, Style = (Style)FindResource("LabelChip"), Background = ColorBrush.Of(ContactLabels.Color(name)) };
+        System.Windows.Automation.AutomationProperties.SetName(chip, name);
+        return chip;
     }
 
     /// <summary>With CardDAV address books, the list can show one of them; filled again only when the books change.</summary>
@@ -179,7 +184,7 @@ public partial class MainWindow
         if (email.Length == 0 && CName.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Give it a name.")); return; }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
         editing.Company = CCompany.Text.Trim(); editing.Address = CAddress.Text.Trim();
-        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag));
+        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag));
         // one without the year keeps it that way unless the day itself is changed
         editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         editing.Book = lastBook = book;

@@ -71,14 +71,16 @@ static class WebEditor
     /// every load) can run nothing and go nowhere; the window drives it through ExecuteScriptAsync. The caller navigates
     /// to <see cref="Page"/> when its own handlers are on. <paramref name="failed"/>: see <see cref="OnFailure"/>.
     /// </summary>
-    public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed)
+    public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed, Func<bool>? dark = null)
     {
-        // Hidden until its page is there: a WebView2 that has drawn nothing yet shows a black box.
-        view.Visibility = Visibility.Hidden;
+        // Never hidden while it loads (its background colour covers that): shown again, its surface was made anew,
+        // which on some graphics cards left a blank box for seconds after the page was ready.
+        // Its first frame takes this colour: DefaultBackgroundColor alone only arrives after it, a white flash on a dark page.
+        var c = view.DefaultBackgroundColor;
+        System.Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", $"{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}");
         var env = await Environment();
         await view.EnsureCoreWebView2Async(env);
         var w = view.CoreWebView2;
-        w.NavigationCompleted += (_, _) => view.Visibility = Visibility.Visible;   // first, so the caller's handler finds it shown
         w.Settings.IsReputationCheckingRequired = false;   // SmartScreen's look-up of mail.local cost each load about 2 s (see the reader)
         w.Settings.AreDevToolsEnabled = false;
         w.Settings.AreHostObjectsAllowed = false;
@@ -96,7 +98,7 @@ static class WebEditor
         w.AddWebResourceRequestedFilter("https://mail.local/*", CoreWebView2WebResourceContext.All);
         w.WebResourceRequested += (_, e) =>
             // Scripts off for the page itself (quoted mail can't run anything); the window's own formatting commands come in through ExecuteScriptAsync.
-            e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Html.ComposePage(body()))), 200, "OK",
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Html.ComposePage(body(), dark?.Invoke() == true))), 200, "OK",
                 "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'none'");
         w.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://mail.local/", StringComparison.Ordinal)) e.Cancel = true; };
         w.NewWindowRequested += (_, e) => e.Handled = true;
