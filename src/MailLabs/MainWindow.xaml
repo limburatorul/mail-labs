@@ -1044,6 +1044,8 @@
                     <!-- With calendar accounts: which address book the list shows. -->
                     <ComboBox x:Name="ContactBooks" DockPanel.Dock="Top" Margin="4,0,4,8" Visibility="Collapsed" SelectionChanged="ContactBooks_SelectionChanged"
                               AutomationProperties.Name="{local:T 'Address book'}" />
+                    <ComboBox x:Name="ContactLabelFilter" DockPanel.Dock="Top" Margin="4,0,4,8" SelectionChanged="ContactLabelFilter_SelectionChanged"
+                              AutomationProperties.Name="{local:T 'Label'}" />
                     <ListBox x:Name="ContactList" BorderThickness="0" Background="Transparent" ItemContainerStyle="{StaticResource MsgItem}"
                              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" SelectionChanged="ContactList_SelectionChanged">
                         <ListBox.ItemTemplate>
@@ -1053,7 +1055,15 @@
                                         <TextBlock Text="{Binding Initials}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" />
                                     </Border>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Shown}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel>
+                                            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding LabelDots}" VerticalAlignment="Center" Focusable="False">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate><Ellipse Width="8" Height="8" Margin="4,0,0,0" Fill="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" ToolTip="{Binding Name}" /></DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{Binding Shown}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
                                         <TextBlock Text="{Binding Email}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </DockPanel>
@@ -1077,6 +1087,10 @@
                         <TextBox x:Name="CEmail" Margin="0,0,0,14" />
                         <TextBlock Text="{local:T 'Phone'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CPhone" Margin="0,0,0,14" />
+                        <TextBlock Text="{local:T 'Labels'}" Style="{StaticResource Label}" />
+                        <WrapPanel x:Name="CLabels" Margin="0,2,0,6" />
+                        <TextBox x:Name="CNewLabel" Width="200" HorizontalAlignment="Left" Margin="0,0,0,14" KeyDown="CNewLabel_KeyDown"
+                                 ToolTip="{local:T 'New label (Enter)'}" AutomationProperties.Name="{local:T 'New label (Enter)'}" />
                         <TextBlock Text="{local:T 'Company'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CCompany" Margin="0,0,0,14" />
                         <TextBlock Text="{local:T 'Postal address'}" Style="{StaticResource Label}" />

@@ -393,10 +393,65 @@ public partial class MainWindow
     async void RefreshContacts()
     {
         var filter = (ContactSearch.Text ?? "").Trim();
-        var list = await Task.Run(() => Store.Contacts(filter));
+        FillLabelFilter();
+        var label = ContactLabelFilter.SelectedItem is Choice { Value: string l } ? l : null;   // null: every label
+        var list = await Task.Run(() => Store.Contacts(filter, null, label));
         var selected = (ContactList.SelectedItem as Contact)?.Id;
         ContactList.ItemsSource = list;
         if (selected is not null) ContactList.SelectedItem = list.FirstOrDefault(c => c.Id == selected);
+    }
+
+    void ContactLabelFilter_SelectionChanged(object? sender, SelectionChangedEventArgs e) { if (e.RemovedItems.Count > 0 && !fillingLabels) RefreshContacts(); }
+    bool fillingLabels;
+    string labelsShown = "";
+
+    /// <summary>The list shows every contact or those with one label; filled again only when the labels change.</summary>
+    void FillLabelFilter()
+    {
+        var names = Store.ContactLabelNames();
+        var ids = string.Join("|", names);
+        if (ids == labelsShown) return;
+        var keep = ContactLabelFilter.SelectedItem is Choice { Value: string k } ? k : null;
+        var items = names.Select(n => new Choice(n, n)).Prepend(new Choice(T("All labels"), 0)).ToList();
+        fillingLabels = true;
+        ContactLabelFilter.ItemsSource = items;
+        ContactLabelFilter.SelectedItem = items.FirstOrDefault(i => i.Value as string == keep) ?? items[0];
+        fillingLabels = false;
+        labelsShown = ids;
+    }
+
+    /// <summary>A label: its colour as a dot, then its name.</summary>
+    static StackPanel LabelRow(string name)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
+        row.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 9, Height = 9, Fill = Dialogs.CalendarBrush(ContactLabels.Color(name)), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    CheckBox LabelBox(string name, bool on)
+    {
+        var b = new CheckBox { Content = LabelRow(name), Tag = name, IsChecked = on, Margin = new Thickness(0, 0, 14, 6) };
+        Avalonia.Automation.AutomationProperties.SetName(b, name);
+        return b;
+    }
+
+    /// <summary>The form's labels: one check box each, the contact's own ones ticked.</summary>
+    void ShowLabels(string labels)
+    {
+        var on = ContactLabels.Split(labels);
+        CLabels.Children.Clear();
+        foreach (var n in Store.ContactLabelNames().Concat(on).Distinct(StringComparer.OrdinalIgnoreCase)) CLabels.Children.Add(LabelBox(n, on.Contains(n, StringComparer.OrdinalIgnoreCase)));
+    }
+
+    void CNewLabel_KeyDown(object? sender, KeyEventArgs e)
+    {
+        var name = (CNewLabel.Text ?? "").Replace(",", " ").Trim();
+        if (e.Key != Key.Enter || name.Length == 0) return;
+        e.Handled = true;
+        CNewLabel.Text = "";
+        if (CLabels.Children.OfType<CheckBox>().FirstOrDefault(b => ((string)b.Tag!).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
+        CLabels.Children.Add(LabelBox(name, true));
     }
 
     void ContactSearch_TextChanged(object? sender, TextChangedEventArgs e) => RefreshContacts();
@@ -414,6 +469,8 @@ public partial class MainWindow
         ContactForm.IsVisible = true;
         CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes; CCompany.Text = c.Company; CAddress.Text = c.Address;
         CBirthday.SelectedDate = BirthdayDate(c.Birthday);
+        ShowLabels(c.Labels);
+        CNewLabel.Text = "";
         // this computer's address book first, then the synced ones that are on; a read-only one opens for reading
         var books = DavSync.AddressBooks();
         if (books.All(b => b.Id != c.Book) && DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) is { } other) books.Add(other);
@@ -422,7 +479,7 @@ public partial class MainWindow
         CBookRow.IsVisible = books.Count > 1;
         bool readOnly = !DavSync.CanEdit(c.Book);
         foreach (var box in new[] { CName, CEmail, CPhone, CNotes, CCompany, CAddress }) box.IsReadOnly = readOnly;
-        CBirthday.IsEnabled = !readOnly;
+        CBirthday.IsEnabled = CLabels.IsEnabled = CNewLabel.IsEnabled = !readOnly;
         CBook.IsHitTestVisible = CBook.Focusable = !readOnly;
         CSave.IsVisible = CDelete.IsVisible = !readOnly;
         CReadOnly.IsVisible = readOnly;
@@ -445,6 +502,7 @@ public partial class MainWindow
         if (email.Length == 0 && (CName.Text ?? "").Trim().Length == 0 && (CPhone.Text ?? "").Trim().Length == 0) { CName.Focus(); return; }
         editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? ""; editing.Book = book;
         editing.Company = (CCompany.Text ?? "").Trim(); editing.Address = (CAddress.Text ?? "").Trim();
+        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag!));
         // one without the year keeps it that way unless the day itself is changed
         editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd.Date ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var saving = editing;
@@ -472,8 +530,8 @@ public partial class MainWindow
     async void ContactsImport_Click(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = T("vCard files (.vcf)") });
-        int n = 0;
-        foreach (var p in files.Select(f => f.TryGetLocalPath()).OfType<string>()) foreach (var c in Pim.ReadVcf(File.ReadAllText(p))) { Store.SaveContact(c); n++; }
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        int n = await Task.Run(() => { int k = 0; foreach (var p in paths) foreach (var c in Pim.ReadVcf(File.ReadAllText(p))) { Store.SaveContact(c); k++; } return k; });
         RefreshContacts();
         if (files.Count > 0) await Dialogs.Tell(this, N(n, "{0} contact imported.", "{0} contacts imported."));
     }
@@ -492,6 +550,7 @@ public partial class MainWindow
     IBrush? Res(string key) => Application.Current?.FindResource(Application.Current.ActualThemeVariant, key) as IBrush;
 
     bool agenda;
+    int agendaAsked;
 
     void CalAgenda_Click(object? sender, RoutedEventArgs e) { agenda = !agenda; RefreshCalendar(); }
     void CalSearch_TextChanged(object? sender, TextChangedEventArgs e) { if (agenda) RefreshCalendar(); }
@@ -502,8 +561,9 @@ public partial class MainWindow
         var q = (CalSearch.Text ?? "").Trim();
         var (from, to) = q.Length == 0 ? (DateTime.Today, DateTime.Today.AddDays(60)) : (DateTime.Today.AddYears(-1), DateTime.Today.AddYears(2));
         MonthTitle.Text = q.Length == 0 ? T("Coming up") : T("Search");
-        var found = await Task.Run(() => Store.Occurrences(from, to).Where(ev => q.Length == 0 && ev.End > DateTime.Now
-            || q.Length > 0 && Store.Fold(ev.Title + " " + ev.Location + " " + ev.Notes).Contains(Store.Fold(q), StringComparison.OrdinalIgnoreCase)).ToList());
+        int asked = ++agendaAsked;
+        var found = await Task.Run(() => Store.Occurrences(from, to, q).Where(ev => q.Length > 0 || ev.End > DateTime.Now).ToList());
+        if (asked != agendaAsked) return;   // typed on meanwhile: a newer search draws
         AgendaList.Children.Clear();
         if (found.Count == 0) AgendaList.Children.Add(new TextBlock { Text = q.Length > 0 ? T("No events found.") : T("Nothing in the next two months."), Classes = { "hint" } });
         foreach (var g in found.GroupBy(ev => ev.Start.Date).OrderBy(g => g.Key))
@@ -676,8 +736,8 @@ public partial class MainWindow
     async void IcsImport_Click(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = T("Calendars (.ics)") });
-        int n = 0;
-        foreach (var p in files.Select(f => f.TryGetLocalPath()).OfType<string>()) foreach (var ev in Pim.ReadIcs(File.ReadAllText(p))) { Store.SaveEvent(ev); n++; }
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        int n = await Task.Run(() => { int k = 0; foreach (var p in paths) foreach (var ev in Pim.ReadIcs(File.ReadAllText(p))) { Store.SaveEvent(ev); k++; } return k; });
         RefreshCalendar();
         if (files.Count > 0) await Dialogs.Tell(this, N(n, "{0} event imported.", "{0} events imported."));
     }
@@ -688,17 +748,19 @@ public partial class MainWindow
         if (f?.TryGetLocalPath() is { } path) File.WriteAllText(path, Pim.WriteIcs(Store.Events(DateTime.MinValue, DateTime.MaxValue)));
     }
 
-    void Remind()
+    async void Remind()
     {
         var now = DateTime.Now;
+        // read off the window's thread: with thousands of events and tasks it's a few dozen milliseconds each minute
+        var (events, tasks) = await Task.Run(() => (Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)), Store.Tasks()));
         // at each event's reminder: 15 minutes before unless it says otherwise, an all-day one when its day starts
-        foreach (var ev in Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)))
+        foreach (var ev in events)
         {
             if (ev.Alarm == -1 || ev.RemindAt > now || ev.RemindAt < now.AddMinutes(-2) || ev.End < now) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
             Desktop.Notify(ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""));
         }
-        foreach (var t in Store.Tasks().Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
+        foreach (var t in tasks.Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
             if (reminded.Add("task" + t.Id + t.Due!.Value.Ticks)) Desktop.Notify(T("Task due"), t.Title);
     }
 

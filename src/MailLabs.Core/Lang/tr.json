@@ -1063,5 +1063,13 @@
   "{0} declined": "{0} reddetti",
   "{0} declined: {1}": "{0} reddetti: {1}",
   "{0} might come": "{0} belki gelir",
-  "{0} might come: {1}": "{0} belki gelir: {1}"
+  "{0} might come: {1}": "{0} belki gelir: {1}",
+  "All labels": "Tüm etiketler",
+  "Family": "Aile",
+  "Friends": "Arkadaşlar",
+  "Label": "Etiket",
+  "Labels": "Etiketler",
+  "New label (Enter)": "Yeni etiket (Enter)",
+  "Organization": "Kuruluş",
+  "Private": "Özel"
 }

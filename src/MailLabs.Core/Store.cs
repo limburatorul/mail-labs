@@ -591,9 +591,17 @@ public static partial class Store
     // ---------- contacts ----------
 
     /// <summary>Contacts matching a name or address, most written-to first; <paramref name="book"/> limits them to one address book ("local" or a CardDAV collection).</summary>
-    public static List<Contact> Contacts(string filter = "", string? book = null) => Query(
-        $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1 OR company LIKE $1) AND ($2 IS NULL OR book=$2) ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
-        ReadContact, "%" + filter + "%", book);
+    public static List<Contact> Contacts(string filter = "", string? book = null, string? label = null) => Query(
+        $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1 OR company LIKE $1) AND ($2 IS NULL OR book=$2)" +
+        " AND ($3 IS NULL OR ','||labels||',' LIKE '%,'||$3||',%') ORDER BY uses DESC, name COLLATE NOCASE",
+        ReadContact, "%" + filter + "%", book, label);
+
+    /// <summary>The labels offered: the standard ones, then every other one a contact has.</summary>
+    public static List<string> ContactLabelNames()
+    {
+        var used = Query("SELECT DISTINCT labels FROM contacts WHERE labels<>''", r => r.GetString(0)).SelectMany(ContactLabels.Split);
+        return ContactLabels.Standard.Select(s => T(s)).Concat(used).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     /// <summary>The addresses (lower case) whose card has a picture in it, with the card (Avatars).</summary>
     public static List<(string Email, string Raw)> ContactCards() => Query(
@@ -608,13 +616,13 @@ public static partial class Store
         bool local = k.Book == "local";
         if (!local && k.Uid.Length == 0) k.Uid = Guid.NewGuid().ToString();
         if (k.Id == 0 && local)
-            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, raw, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(email) WHERE book='local' DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END, company=CASE WHEN $7<>'' THEN $7 ELSE company END, address=CASE WHEN $8<>'' THEN $8 ELSE address END, birthday=CASE WHEN $9<>'' THEN $9 ELSE birthday END RETURNING id",
-                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Raw, k.Company, k.Address, k.Birthday)[0];
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, raw, company, address, birthday, labels) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(email) WHERE book='local' DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END, company=CASE WHEN $7<>'' THEN $7 ELSE company END, address=CASE WHEN $8<>'' THEN $8 ELSE address END, birthday=CASE WHEN $9<>'' THEN $9 ELSE birthday END, labels=CASE WHEN $10<>'' THEN $10 ELSE labels END RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Raw, k.Company, k.Address, k.Birthday, k.Labels)[0];
         else if (k.Id == 0)
-            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, book, uid, raw, dirty, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,$9,$10,$11) RETURNING id",
-                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Book, k.Uid, k.Raw, k.Company, k.Address, k.Birthday)[0];
-        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, dirty=CASE WHEN book='local' THEN 0 ELSE dirty+1 END, company=$6, address=$7, birthday=$8 WHERE id=$1",
-            k.Id, k.Name, k.Email, k.Phone, k.Notes, k.Company, k.Address, k.Birthday);
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, book, uid, raw, dirty, company, address, birthday, labels) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,$9,$10,$11,$12) RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Book, k.Uid, k.Raw, k.Company, k.Address, k.Birthday, k.Labels)[0];
+        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, dirty=CASE WHEN book='local' THEN 0 ELSE dirty+1 END, company=$6, address=$7, birthday=$8, labels=$9 WHERE id=$1",
+            k.Id, k.Name, k.Email, k.Phone, k.Notes, k.Company, k.Address, k.Birthday, k.Labels);
         k.Dirty = !local;
         if (!local) DavDirty?.Invoke();
     }

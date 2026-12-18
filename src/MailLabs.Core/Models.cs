@@ -409,6 +409,9 @@ public sealed class Contact : Notify
     public string Address { get; set; } = "";
     /// <summary>"1990-05-01", or "--05-01" without the year; "" for none.</summary>
     public string Birthday { get; set; } = "";
+    /// <summary>Its labels (vCard CATEGORIES), comma-separated: Private, Company, or any other.</summary>
+    public string Labels { get; set; } = "";
+    public List<LabelDot> LabelDots => ContactLabels.Split(Labels).Select(l => new LabelDot(l, ContactLabels.Color(l))).ToList();
     public int Uses { get; set; }
     /// <summary>The address book it is in: "local" (this computer) or a CardDAV collection's id (<see cref="DavSync.AddressBooks"/>).</summary>
     public string Book { get; set; } = "local";
@@ -489,6 +492,28 @@ public sealed class CalEvent
     /// <summary>"Every 2 weeks on Mon, Wed"; "" when it doesn't repeat.</summary>
     public string RepeatText => Repeats ? Repeat.Summary(Rule, Start) : "";
     public CalEvent Clone() => (CalEvent)MemberwiseClone();
+}
+
+public sealed record LabelDot(string Name, string Color);
+
+/// <summary>Contacts' labels: a few offered, each with its colour; any other a label has keeps one picked from its name.</summary>
+public static class ContactLabels
+{
+    public static readonly string[] Standard = [/*T*/ "Private", /*T*/ "Company", /*T*/ "Organization", /*T*/ "Family", /*T*/ "Friends"];
+    static readonly string[] Palette = ["#1A7F37", "#0068D9", "#E08A00", "#D70015", "#8E44AD", "#00838F", "#9E7B00", "#C2185B"];
+
+    public static string Color(string name)
+    {
+        int i = Array.FindIndex(Standard, s => T(s).Equals(name, StringComparison.OrdinalIgnoreCase) || s.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (i >= 0) return Palette[i];
+        int h = 0;
+        foreach (var ch in name.ToLowerInvariant()) h = h * 31 + ch;   // the same colour every run, unlike string.GetHashCode
+        return Palette[(int)((uint)h % Palette.Length)];
+    }
+
+    public static List<string> Split(string labels) =>
+        labels.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    public static string Join(IEnumerable<string> labels) => string.Join(",", labels.Select(l => l.Replace(",", " ").Trim()).Where(l => l.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase));
 }
 
 /// <summary>Someone invited to a meeting: Status is the iCalendar PARTSTAT (NEEDS-ACTION, ACCEPTED, TENTATIVE, DECLINED).</summary>

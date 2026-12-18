@@ -395,6 +395,14 @@ static class ToolsCheck
         check(Store.Occurrences(DateTime.Today, DateTime.Today.AddDays(7)).Any(e => e.Calendar == Store.Birthday && e.Start == DateTime.Today.AddDays(3) && e.Title.Contains("Bday Person")),
               "contacts: a birthday shows in the calendar as an all-day event");
 
+        // ---- contacts: labels (vCard CATEGORIES), and a list that isn't cut short ----
+        var labelled = Pim.ReadVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Lab\r\nEMAIL:lab@example.com\r\nCATEGORIES:Company,R\\,D,Company\r\nEND:VCARD\r\n")[0];
+        check(labelled.Labels == "Company,R D" && Pim.WriteVcf([labelled]).Contains("CATEGORIES:Company,R D"), "contacts: labels are read from CATEGORIES and written back");
+        Store.SaveContact(labelled);
+        check(Store.Contacts("", null, "R D").Select(c => c.Email).SequenceEqual(["lab@example.com"]) && Store.Contacts("", null, "R").Count == 0
+              && Store.ContactLabelNames().Contains("R D"), "contacts: the list shows those with one label, and offers every label in use");
+        check(ContactLabels.Color("Company") == ContactLabels.Color("company") && ContactLabels.Color("Zeta") == ContactLabels.Color("Zeta"), "contacts: a label keeps its colour");
+
         // ---- events: reminders and people invited ----
         var invited = Pim.ReadIcs("BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:m1\r\nSEQUENCE:2\r\nDTSTART:20300105T090000Z\r\nDTEND:20300105T100000Z\r\n" +
             "SUMMARY:Plan\r\nORGANIZER;CN=Boss:mailto:boss@acme-corp.com\r\nATTENDEE;CN=Ann;PARTSTAT=ACCEPTED:mailto:ann@example.com\r\n" +

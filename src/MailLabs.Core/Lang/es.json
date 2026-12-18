@@ -1063,5 +1063,13 @@
   "{0} declined": "{0} rechazó",
   "{0} declined: {1}": "{0} rechazó: {1}",
   "{0} might come": "{0} quizás venga",
-  "{0} might come: {1}": "{0} quizás venga: {1}"
+  "{0} might come: {1}": "{0} quizás venga: {1}",
+  "All labels": "Todas las etiquetas",
+  "Family": "Familia",
+  "Friends": "Amigos",
+  "Label": "Etiqueta",
+  "Labels": "Etiquetas",
+  "New label (Enter)": "Nueva etiqueta (Intro)",
+  "Organization": "Organización",
+  "Private": "Privado"
 }

@@ -1370,11 +1370,14 @@ public partial class MainWindow : Window
         Mailer.Move(list, node.Id);
     }
 
-    void Window_Drop(object sender, DragEventArgs e)
+    async void Window_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
-        foreach (var f in files.Where(f => f.EndsWith(".ics", StringComparison.OrdinalIgnoreCase))) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) Store.SaveEvent(ev);
-        foreach (var f in files.Where(f => f.EndsWith(".vcf", StringComparison.OrdinalIgnoreCase))) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) Store.SaveContact(c);
+        await Task.Run(() =>
+        {
+            foreach (var f in files.Where(f => f.EndsWith(".ics", StringComparison.OrdinalIgnoreCase))) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) Store.SaveEvent(ev);
+            foreach (var f in files.Where(f => f.EndsWith(".vcf", StringComparison.OrdinalIgnoreCase))) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) Store.SaveContact(c);
+        });
         RefreshCalendar();
         RefreshContacts();
         var mail = files.Where(f => f.EndsWith(".eml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".mbox", StringComparison.OrdinalIgnoreCase)).ToArray();

@@ -1063,5 +1063,13 @@
   "{0} declined": "{0} 已拒絕",
   "{0} declined: {1}": "{0} 已拒絕: {1}",
   "{0} might come": "{0} 可能參加",
-  "{0} might come: {1}": "{0} 可能參加: {1}"
+  "{0} might come: {1}": "{0} 可能參加: {1}",
+  "All labels": "所有標籤",
+  "Family": "家人",
+  "Friends": "朋友",
+  "Label": "標籤",
+  "Labels": "標籤",
+  "New label (Enter)": "新標籤 (Enter)",
+  "Organization": "組織",
+  "Private": "私人"
 }

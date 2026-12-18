@@ -88,11 +88,13 @@ public static class Pim
                 case "ORG" when cur is not null: cur.Company = ReadOrg(value); break;
                 case "ADR" when cur is not null && cur.Address.Length == 0: cur.Address = ReadAdr(value); break;
                 case "BDAY" when cur is not null: cur.Birthday = ReadBday(value); break;
+                case "CATEGORIES" when cur is not null: cur.Labels = ReadCategories(value); break;
             }
         }
         return list;
     }
 
+    static string ReadCategories(string v) => ContactLabels.Join(System.Text.RegularExpressions.Regex.Split(v, @"(?<!\\),").Select(Unescape));
     static string ReadOrg(string v) => Unescape(SplitEscaped(v)[0]).Trim();
     /// <summary>ADR is "box;extended;street;city;region;code;country": the parts there are, one per line, city and code on one.</summary>
     static string ReadAdr(string v)
@@ -162,6 +164,7 @@ public static class Pim
         card.SetValue("ORG", c.Company, ReadOrg, Escape, "ORG:");
         card.SetValue("ADR", c.Address.Replace("\r", ""), ReadAdr, v => ";;" + Escape(v) + ";;;;", "ADR:");
         card.SetValue("BDAY", c.Birthday, ReadBday, v => v, "BDAY:");
+        card.SetValue("CATEGORIES", c.Labels, ReadCategories, v => string.Join(",", ContactLabels.Split(v).Select(Escape)), "CATEGORIES:");
         if (c.Uid.Length > 0 && card.Value("UID") is null) card.Set("UID", "UID:" + c.Uid);
         return card;
     }

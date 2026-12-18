@@ -47,7 +47,9 @@ public partial class MainWindow
         FillBookFilter();
         var filter = ContactSearch.Text.Trim();
         var book = (ContactBooks.SelectedItem as ComboBoxItem)?.Tag as string;   // null: every book
-        var list = await Task.Run(() => Store.Contacts(filter, book));
+        FillLabelFilter();
+        var label = (ContactLabelFilter.SelectedItem as ComboBoxItem)?.Tag as string;   // null: every label
+        var list = await Task.Run(() => Store.Contacts(filter, book, label));
         var selected = (ContactList.SelectedItem as Contact)?.Id;
         ContactList.ItemsSource = list;
         if (selected is not null) ContactList.SelectedItem = list.FirstOrDefault(c => c.Id == selected);
@@ -56,6 +58,55 @@ public partial class MainWindow
     void ContactSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshContacts();
 
     void ContactBooks_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (e.RemovedItems.Count > 0) RefreshContacts(); }
+
+    void ContactLabelFilter_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (e.RemovedItems.Count > 0) RefreshContacts(); }
+
+    /// <summary>The list shows every contact or those with one label; filled again only when the labels change.</summary>
+    void FillLabelFilter()
+    {
+        var names = Store.ContactLabelNames();
+        var ids = string.Join("|", names);
+        if ((string?)ContactLabelFilter.Tag == ids) return;
+        var keep = (ContactLabelFilter.SelectedItem as ComboBoxItem)?.Tag as string;
+        var items = names.Select(n => new ComboBoxItem { Content = LabelRow(n), Tag = n }).Prepend(new ComboBoxItem { Content = T("All labels") }).ToList();
+        foreach (var i in items.Skip(1)) System.Windows.Automation.AutomationProperties.SetName(i, (string)i.Tag);
+        ContactLabelFilter.SelectionChanged -= ContactLabelFilter_SelectionChanged;
+        ContactLabelFilter.ItemsSource = items;
+        ContactLabelFilter.SelectedItem = items.FirstOrDefault(i => (string?)i.Tag == keep) ?? items[0];
+        ContactLabelFilter.SelectionChanged += ContactLabelFilter_SelectionChanged;
+        ContactLabelFilter.Tag = ids;
+    }
+
+    /// <summary>A label: its colour as a dot, then its name.</summary>
+    static StackPanel LabelRow(string name)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 9, Height = 9, Margin = new Thickness(0, 0, 7, 0), Fill = ColorBrush.Of(ContactLabels.Color(name)), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        return row;
+    }
+
+    /// <summary>The form's labels: one check box each, the contact's own ones ticked.</summary>
+    void ShowLabels(string labels)
+    {
+        var on = ContactLabels.Split(labels);
+        CLabels.Children.Clear();
+        foreach (var n in Store.ContactLabelNames().Concat(on).Distinct(StringComparer.OrdinalIgnoreCase))
+            CLabels.Children.Add(new CheckBox { Content = LabelRow(n), Tag = n, IsChecked = on.Contains(n, StringComparer.OrdinalIgnoreCase), Margin = new Thickness(0, 0, 14, 6) });
+        foreach (CheckBox b in CLabels.Children) System.Windows.Automation.AutomationProperties.SetName(b, (string)b.Tag);
+    }
+
+    void CNewLabel_KeyDown(object sender, KeyEventArgs e)
+    {
+        var name = CNewLabel.Text.Replace(",", " ").Trim();
+        if (e.Key != Key.Enter || name.Length == 0) return;
+        e.Handled = true;
+        CNewLabel.Clear();
+        if (CLabels.Children.OfType<CheckBox>().FirstOrDefault(b => ((string)b.Tag).Equals(name, StringComparison.OrdinalIgnoreCase)) is { } had) { had.IsChecked = true; return; }
+        var box = new CheckBox { Content = LabelRow(name), Tag = name, IsChecked = true, Margin = new Thickness(0, 0, 14, 6) };
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+        CLabels.Children.Add(box);
+    }
 
     /// <summary>With CardDAV address books, the list can show one of them; filled again only when the books change.</summary>
     void FillBookFilter()
@@ -88,6 +139,8 @@ public partial class MainWindow
         ContactForm.Visibility = Visibility.Visible;
         CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes; CCompany.Text = c.Company; CAddress.Text = c.Address;
         CBirthday.SelectedDate = BirthdayDate(c.Birthday);
+        ShowLabels(c.Labels);
+        CNewLabel.Clear();
         // Which address book: offered when there is more than this computer's. A read-only one opens to look at only.
         var books = DavSync.AddressBooks();
         if (!books.Any(b => b.Id == c.Book)) books.Add(DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) ?? DavSync.Local(true));
@@ -126,6 +179,7 @@ public partial class MainWindow
         if (email.Length == 0 && CName.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Give it a name.")); return; }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
         editing.Company = CCompany.Text.Trim(); editing.Address = CAddress.Text.Trim();
+        editing.Labels = ContactLabels.Join(CLabels.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag));
         // one without the year keeps it that way unless the day itself is changed
         editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         editing.Book = lastBook = book;
@@ -150,12 +204,12 @@ public partial class MainWindow
         Compose(ComposeMode.New, new MimeKit.MailboxAddress(CName.Text.Trim(), CEmail.Text.Trim()).ToString());
     }
 
-    void ContactsImport_Click(object sender, RoutedEventArgs e)
+    async void ContactsImport_Click(object sender, RoutedEventArgs e)
     {
         var d = new OpenFileDialog { Filter = "vCard|*.vcf|" + T("All files") + "|*.*", Multiselect = true };
         if (d.ShowDialog(this) != true) return;
-        int n = 0;
-        foreach (var f in d.FileNames) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) { Store.SaveContact(c); n++; }
+        var files = d.FileNames;
+        int n = await Task.Run(() => { int k = 0; foreach (var f in files) foreach (var c in Pim.ReadVcf(File.ReadAllText(f))) { Store.SaveContact(c); k++; } return k; });
         RefreshContacts();
         Dialogs.Tell(this, N(n, "{0} contact imported.", "{0} contacts imported."));
     }
@@ -184,8 +238,9 @@ public partial class MainWindow
             var q = CalSearch.Text.Trim();
             var (from, to) = q.Length == 0 ? (DateTime.Today, DateTime.Today.AddDays(60)) : (DateTime.Today.AddYears(-1), DateTime.Today.AddYears(2));
             MonthTitle.Text = q.Length == 0 ? T("Coming up") : T("Search");
-            var found = await Task.Run(() => Store.Occurrences(from, to).Where(ev => q.Length == 0 && ev.End > DateTime.Now
-                || q.Length > 0 && (Store.Fold(ev.Title + " " + ev.Location + " " + ev.Notes).Contains(Store.Fold(q), StringComparison.OrdinalIgnoreCase))).ToList());
+            int asked = ++agendaAsked;
+            var found = await Task.Run(() => Store.Occurrences(from, to, q).Where(ev => q.Length > 0 || ev.End > DateTime.Now).ToList());
+            if (asked != agendaAsked) return;   // typed on meanwhile: a newer search draws
             DrawAgenda(found, culture);
             ShowDay(await Task.Run(() => Store.Occurrences(day, day.AddDays(1))), culture);
             return;
@@ -400,6 +455,7 @@ public partial class MainWindow
         scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0 && scroll.IsLoaded) lastTimeOffset = scroll.VerticalOffset; };
     }
     double lastTimeOffset = 7 * HourHeight;
+    int agendaAsked;
 
     /// <summary>The agenda: the events as a list under their days.</summary>
     void DrawAgenda(List<CalEvent> events, CultureInfo culture)
@@ -490,12 +546,12 @@ public partial class MainWindow
         RefreshCalendar();   // also puts back what a cancelled answer left changed in memory
     }
 
-    void IcsImport_Click(object sender, RoutedEventArgs e)
+    async void IcsImport_Click(object sender, RoutedEventArgs e)
     {
         var d = new OpenFileDialog { Filter = "iCalendar|*.ics|" + T("All files") + "|*.*", Multiselect = true };
         if (d.ShowDialog(this) != true) return;
-        int n = 0;
-        foreach (var f in d.FileNames) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) { Store.SaveEvent(ev); n++; }
+        var files = d.FileNames;
+        int n = await Task.Run(() => { int k = 0; foreach (var f in files) foreach (var ev in Pim.ReadIcs(File.ReadAllText(f))) { Store.SaveEvent(ev); k++; } return k; });
         RefreshCalendar();
         Dialogs.Tell(this, N(n, "{0} event imported.", "{0} events imported."));
     }
@@ -520,11 +576,13 @@ public partial class MainWindow
     }
 
     /// <summary>A notification at each event's reminder (15 minutes before unless it says otherwise; an all-day event when its day starts), once.</summary>
-    void Remind()
+    async void Remind()
     {
         var now = DateTime.Now;
-        RemindTasks(now);
-        foreach (var ev in Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)))
+        // read off the window's thread: with thousands of events and tasks it's a few dozen milliseconds each minute
+        var (events, tasks) = await Task.Run(() => (Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)), Store.Tasks()));
+        RemindTasks(now, tasks);
+        foreach (var ev in events)
         {
             if (ev.Alarm == -1 || ev.RemindAt > now || ev.RemindAt < now.AddMinutes(-2) || ev.End < now) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;

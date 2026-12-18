@@ -13,7 +13,7 @@ public static partial class Store
     public static event Action? DavDirty;
 
     const string EventCols = "id, uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, href, etag, raw, dirty, alarm, organizer, attendees, seq";
-    const string ContactCols = "id, name, email, phone, notes, uses, book, uid, href, etag, raw, dirty, company, address, birthday";
+    const string ContactCols = "id, name, email, phone, notes, uses, book, uid, href, etag, raw, dirty, company, address, birthday, labels";
 
     static partial void InitDav(SqliteConnection c)
     {
@@ -68,6 +68,7 @@ public static partial class Store
         Add("contacts", "company", "TEXT NOT NULL DEFAULT ''");
         Add("contacts", "address", "TEXT NOT NULL DEFAULT ''");
         Add("contacts", "birthday", "TEXT NOT NULL DEFAULT ''");
+        Add("contacts", "labels", "TEXT NOT NULL DEFAULT ''");
     }
 
     /// <summary>The people invited, one a line: status, address, name.</summary>
@@ -117,21 +118,28 @@ public static partial class Store
     {
         Id = r.GetInt64(0), Name = r.GetString(1), Email = r.GetString(2), Phone = r.GetString(3), Notes = r.GetString(4), Uses = r.GetInt32(5),
         Book = r.GetString(6), Uid = r.GetString(7), Href = r.GetString(8), ETag = r.GetString(9), Raw = r.GetString(10), Dirty = r.GetInt64(11) > 0,
-        Company = r.GetString(12), Address = r.GetString(13), Birthday = r.GetString(14),
+        Company = r.GetString(12), Address = r.GetString(13), Birthday = r.GetString(14), Labels = r.GetString(15),
     };
 
     // ---------- repeating events ----------
 
-    /// <summary>What the calendar shows between two local times: single events and each occurrence of repeating ones, with the calendar's colour.</summary>
-    public static List<CalEvent> Occurrences(DateTime from, DateTime to)
+    /// <summary>
+    /// What the calendar shows between two local times: single events and each occurrence of repeating ones, with the
+    /// calendar's colour. <paramref name="search"/> keeps only events whose title, place or notes have those words
+    /// (diacritics ignored), picked before a series is unrolled, so a search over years stays quick.
+    /// </summary>
+    public static List<CalEvent> Occurrences(DateTime from, DateTime to, string search = "")
     {
         using var c = Open();
         var list = Query(c, $"SELECT {EventCols} FROM events WHERE start < $2 AND (rrule <> '' OR end >= $1)", ReadEvent, from.Ticks, to.Ticks);
+        var words = Fold(search.Trim());
+        bool Has(CalEvent e) => words.Length == 0 || Fold(e.Title + " " + e.Location + " " + e.Notes).Contains(words, StringComparison.OrdinalIgnoreCase);
+        if (words.Length > 0) list = list.Where(Has).ToList();
         LoadOverrides(c, list);
         var colors = Query(c, "SELECT id, color FROM dav_collections", r => (Id: r.GetString(0), Color: r.GetString(1))).ToDictionary(x => x.Id, x => x.Color);
         var shown = list.SelectMany(e => Recurrence.Occurrences(e, from, to)).ToList();
         foreach (var e in shown) e.Color = colors.GetValueOrDefault(e.Calendar, "");
-        shown.AddRange(Birthdays(c, from, to));
+        shown.AddRange(Birthdays(c, from, to).Where(Has));
         return shown.OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
     }
 
@@ -348,7 +356,7 @@ public static partial class Store
     }
 
     internal static void KeepOnThisComputer(Contact k) =>
-        SaveContact(new Contact { Name = k.Name, Email = k.Email, Phone = k.Phone, Notes = k.Notes, Company = k.Company, Address = k.Address, Birthday = k.Birthday, Raw = k.Raw, Uid = Guid.NewGuid().ToString() });
+        SaveContact(new Contact { Name = k.Name, Email = k.Email, Phone = k.Phone, Notes = k.Notes, Company = k.Company, Address = k.Address, Birthday = k.Birthday, Labels = k.Labels, Raw = k.Raw, Uid = Guid.NewGuid().ToString() });
 
     /// <summary>A resource as the server has it now. A row changed here since (dirty) is left alone: its upload finds the clash.</summary>
     internal static void PutServerEvent(string calendar, string href, string etag, string raw, CalEvent e)
@@ -375,11 +383,11 @@ public static partial class Store
         var rows = Query(c, "SELECT id, dirty FROM contacts WHERE book=$1 AND href=$2", r => (Id: r.GetInt64(0), Dirty: r.GetInt64(1)), book, href);
         if (rows.Any(r => r.Dirty > 0)) return;
         if (rows.Count > 0)
-            Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0, company=$9, address=$10, birthday=$11 WHERE id=$1",
-                rows[0].Id, k.Name, k.Email, k.Phone, k.Notes, k.Uid, etag, raw, k.Company, k.Address, k.Birthday);
+            Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0, company=$9, address=$10, birthday=$11, labels=$12 WHERE id=$1",
+                rows[0].Id, k.Name, k.Email, k.Phone, k.Notes, k.Uid, etag, raw, k.Company, k.Address, k.Birthday, k.Labels);
         else
-            Exec(c, "INSERT INTO contacts(name, email, phone, notes, book, uid, href, etag, raw, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
-                k.Name, k.Email, k.Phone, k.Notes, book, k.Uid, href, etag, raw, k.Company, k.Address, k.Birthday);
+            Exec(c, "INSERT INTO contacts(name, email, phone, notes, book, uid, href, etag, raw, company, address, birthday, labels) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+                k.Name, k.Email, k.Phone, k.Notes, book, k.Uid, href, etag, raw, k.Company, k.Address, k.Birthday, k.Labels);
         Avatars.Forget();
     }
 

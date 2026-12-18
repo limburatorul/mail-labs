@@ -420,9 +420,9 @@ public partial class MainWindow
 
     void OpenByMsgId(string msgid) { if (Store.MessageByMsgId(msgid) is { } m) GoToMessage(m.Id); }
 
-    void RemindTasks(DateTime now)
+    void RemindTasks(DateTime now, List<TaskItem> tasks)
     {
-        foreach (var t in Store.Tasks().Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
+        foreach (var t in tasks.Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
             if (reminded.Add("task" + t.Id + t.Due!.Value.Ticks))
                 tray?.ShowBalloonTip(8000, T("Task due"), t.Title, System.Windows.Forms.ToolTipIcon.None);
     }

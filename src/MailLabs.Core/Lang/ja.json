@@ -1063,5 +1063,13 @@
   "{0} declined": "{0} が辞退",
   "{0} declined: {1}": "{0} が辞退: {1}",
   "{0} might come": "{0} が仮承諾",
-  "{0} might come: {1}": "{0} が仮承諾: {1}"
+  "{0} might come: {1}": "{0} が仮承諾: {1}",
+  "All labels": "すべてのラベル",
+  "Family": "家族",
+  "Friends": "友人",
+  "Label": "ラベル",
+  "Labels": "ラベル",
+  "New label (Enter)": "新しいラベル (Enter)",
+  "Organization": "組織",
+  "Private": "プライベート"
 }
