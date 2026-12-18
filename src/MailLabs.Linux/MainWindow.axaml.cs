@@ -149,7 +149,7 @@ public partial class MainWindow : Window
         Folders.ItemsSource = null;
         Folders.ItemsSource = roots.ToList();
         var again = keep is null ? null : All(roots).FirstOrDefault(n => n.Id == keep.Value.Id && n.AccountId == keep.Value.AccountId && n.Path == keep.Value.Path);
-        again ??= All(roots).FirstOrDefault(n => n.Role == "inbox");
+        again ??= All(roots).FirstOrDefault(n => n.Key == s.StartFolder && s.StartFolder.Length > 0) ?? All(roots).FirstOrDefault(n => n.Role == "inbox");
         if (again is not null) Dispatcher.UIThread.Post(() => Folders.SelectedItem = again, DispatcherPriority.Loaded);
     }
 
@@ -1041,8 +1041,37 @@ public partial class MainWindow : Window
         EmptyMenu.IsVisible = !search && !account && menuFolder.Role is "trash" or "spam";
         DeleteFolderMenu.IsVisible = RenameFolderMenu.IsVisible = !search && !account && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
+        StartMenu.IsVisible = !account;
+        StartMenu.IsChecked = s.StartFolder == menuFolder.Key;
+        PauseMenu.IsVisible = account && s.Accounts.Any(a => a.Id == menuFolder.AccountId && a.Kind != "local");
+        PauseMenu.IsChecked = s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId)?.Paused == true;
+        AccountColorMenu.IsVisible = PauseMenu.IsVisible;
+        if (s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is { } acc)
+            AccountColorMenu.ItemsSource = ContactLabels.Palette.Prepend("").Select(c =>
+            {
+                var item = new MenuItem { Header = (acc.Color == c ? "✓ " : "") + (c.Length == 0 ? T("None") : ""),
+                    Icon = c.Length == 0 ? null : new Avalonia.Controls.Shapes.Ellipse { Width = 12, Height = 12, Fill = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(c)) } };
+                item.Click += (_, _) => { acc.Color = c; s.Save(); RefreshRows(); };
+                return item;
+            }).ToList();
         NotifyMenu.IsVisible = !search && !account && Store.Folder(menuFolder.Id) is { Role: not ("trash" or "spam" or "sent" or "drafts") };
         NotifyMenu.IsChecked = !search && !account && Store.Folder(menuFolder.Id) is { } nf && MailTools.Notifies(nf);
+    }
+
+    void StartFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        s.StartFolder = s.StartFolder == menuFolder.Key ? "" : menuFolder.Key;
+        s.Save();
+    }
+
+    void PauseAccount_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null || s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is not { } a) return;
+        a.Paused = !a.Paused;
+        s.Save();
+        Mailer.Restart(a);
+        Mailer.Report(a, a.Paused ? T("Paused") : "");
     }
 
     void NotifyFolder_Click(object? sender, RoutedEventArgs e)

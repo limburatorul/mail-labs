@@ -35,7 +35,7 @@ public static class Mailer
     /// <summary>New mail that stayed in an inbox: (account, sender, subject) for the notification.</summary>
     public static event Action<string, List<Msg>>? NewMail;
 
-    internal static void Report(Account a, string text, bool error = false, double? bar = null)
+    public static void Report(Account a, string text, bool error = false, double? bar = null)
     {
         said[a.Id] = (text, error, bar);
         Status?.Invoke(a.Id, text, error, bar);
@@ -54,7 +54,7 @@ public static class Mailer
     {
         Stop(a.Id);
         EnsureLocalFolders(a);
-        if (a.Kind == "local") return;
+        if (a.Kind == "local" || a.Paused) return;
         var sync = new AccountSync(a);
         syncs[a.Id] = sync;
         sync.Start();

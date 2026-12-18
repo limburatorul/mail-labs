@@ -413,6 +413,9 @@
                             <ContextMenu>
                                 <MenuItem x:Name="MarkReadMenu" Header="{local:T 'Mark all as read'}" Click="MarkFolderRead_Click" />
                                 <MenuItem x:Name="RunFiltersMenu" Header="{local:T 'Run filters on this folder'}" Click="RunFilters_Click" />
+                                <MenuItem x:Name="StartMenu" Header="{local:T 'Open at start'}" IsCheckable="True" Click="StartFolder_Click" />
+                                <MenuItem x:Name="AccountColorMenu" Header="{local:T 'Colour'}" />
+                                <MenuItem x:Name="PauseMenu" Header="{local:T 'Pause this account'}" IsCheckable="True" Click="PauseAccount_Click" />
                                 <MenuItem x:Name="NotifyMenu" Header="{local:T 'Notify of new mail here'}" IsCheckable="True" Click="NotifyFolder_Click" />
                                 <MenuItem x:Name="ImportMenu" Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
                                 <MenuItem x:Name="NewFolderMenu" Header="{local:T 'New folder…'}" Click="NewFolder_Click" />

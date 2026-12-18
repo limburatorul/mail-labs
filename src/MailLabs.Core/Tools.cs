@@ -395,5 +395,16 @@ public sealed class ColorRule
 
     /// <summary>The first enabled rule's colour that matches, or null.</summary>
     public static string? Of(IEnumerable<ColorRule> rules, Msg m) => rules.FirstOrDefault(r => r.Enabled && r.Matches(m))?.Color;
-    public static string? Of(Msg m) => Of(Mailer.S.ColorRules.ToArray(), m);
+    public static string? Of(Msg m) => Of(Mailer.S.ColorRules.ToArray(), m) ?? AccountColor(m);
+
+    /// <summary>The colour of the message's account, if it has one.</summary>
+    public static string? AccountColor(Msg m)
+    {
+        if (!Mailer.S.Accounts.Any(a => a.Color.Length > 0)) return null;
+        // A folder never changes account: asked once per folder, not once per row.
+        var account = folderAccount.GetOrAdd(m.Folder, id => Store.Folder(id)?.Account ?? "");
+        return Mailer.S.Accounts.FirstOrDefault(a => a.Id == account) is { Color.Length: > 0 } a ? a.Color : null;
+    }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> folderAccount = new();
 }

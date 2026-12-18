@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "无法上传文件：{0}",
   "The file was uploaded but no link could be made: {0}": "文件已上传，但无法创建链接：{0}",
   "Uploading {0}…": "正在上传 {0}…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} 较大。改为通过 {1} 以链接共享？"
+  "{0} is large. Share it as a link through {1} instead?": "{0} 较大。改为通过 {1} 以链接共享？",
+  "Colour": "颜色",
+  "Open at start": "启动时打开",
+  "Pause this account": "暂停此账户",
+  "Paused": "已暂停"
 }

@@ -164,7 +164,7 @@ public partial class MainWindow : Window
         Folders.ItemsSource = null;
         Folders.ItemsSource = roots;
         var again = keep is null ? null : All(roots).FirstOrDefault(n => n.Id == keep.Value.Id && n.AccountId == keep.Value.AccountId && n.Path == keep.Value.Path);
-        again ??= All(roots).FirstOrDefault(n => n.Role == "inbox");
+        again ??= All(roots).FirstOrDefault(n => n.Key == s.StartFolder && s.StartFolder.Length > 0) ?? All(roots).FirstOrDefault(n => n.Role == "inbox");
         if (again is not null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => SelectNode(again));
     }
 
@@ -1251,6 +1251,22 @@ public partial class MainWindow : Window
 
     FolderNode? menuFolder;
 
+    void StartFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        s.StartFolder = StartMenu.IsChecked ? menuFolder.Key : "";
+        s.Save();
+    }
+
+    void PauseAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null || s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is not { } a) return;
+        a.Paused = PauseMenu.IsChecked;
+        s.Save();
+        Mailer.Restart(a);
+        Mailer.Report(a, a.Paused ? T("Paused") : "");
+    }
+
     void NotifyFolder_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null || Store.Folder(menuFolder.Id) is not { } f) return;
@@ -1266,9 +1282,25 @@ public partial class MainWindow : Window
         if (menuFolder is null || menuFolder.Id <= 0 && !saved && !menuFolder.IsAccount) { e.Handled = true; return; }
         if (menuFolder.IsAccount)   // an account: only a new folder at its top
         {
-            foreach (var i in Folders.ContextMenu.Items.OfType<UIElement>()) i.Visibility = i == NewFolderMenu ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var i in Folders.ContextMenu.Items.OfType<UIElement>()) i.Visibility = i == NewFolderMenu || i == PauseMenu && s.Accounts.Any(a => a.Id == menuFolder.AccountId && a.Kind != "local") ? Visibility.Visible : Visibility.Collapsed;
+            PauseMenu.IsChecked = s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId)?.Paused == true;
+            if (s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is { } acc)
+            {
+                AccountColorMenu.Visibility = Visibility.Visible;
+                AccountColorMenu.Items.Clear();
+                foreach (var c in ContactLabels.Palette.Prepend(""))
+                {
+                    var item = new MenuItem { Header = c.Length == 0 ? T("None") : "", IsCheckable = true, IsChecked = acc.Color == c,
+                        Icon = c.Length == 0 ? null : new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, Fill = (Brush)new BrushConverter().ConvertFromString(c)! } };
+                    item.Click += (_, _) => { acc.Color = c; s.Save(); foreach (var r in (Messages.ItemsSource as IEnumerable<Msg>) ?? []) { r.Color = ColorRule.Of(r); r.Refresh(); } };
+                    AccountColorMenu.Items.Add(item);
+                }
+            }
             return;
         }
+        PauseMenu.Visibility = AccountColorMenu.Visibility = Visibility.Collapsed;
+        StartMenu.Visibility = Visibility.Visible;
+        StartMenu.IsChecked = s.StartFolder == menuFolder.Key;
         MarkReadMenu.Visibility = Visibility.Visible;
         NewFolderMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;

@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "ファイルをアップロードできませんでした: {0}",
   "The file was uploaded but no link could be made: {0}": "ファイルはアップロードされましたが、リンクを作成できませんでした: {0}",
   "Uploading {0}…": "{0} をアップロードしています…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} は大きいファイルです。代わりに {1} でリンクとして共有しますか?"
+  "{0} is large. Share it as a link through {1} instead?": "{0} は大きいファイルです。代わりに {1} でリンクとして共有しますか?",
+  "Colour": "色",
+  "Open at start": "起動時に開く",
+  "Pause this account": "このアカウントを一時停止",
+  "Paused": "一時停止中"
 }

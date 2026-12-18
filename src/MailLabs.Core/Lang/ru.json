@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "Не удалось загрузить файл: {0}",
   "The file was uploaded but no link could be made: {0}": "Файл загружен, но создать ссылку не удалось: {0}",
   "Uploading {0}…": "Загрузка {0}…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} большой. Поделиться им ссылкой через {1}?"
+  "{0} is large. Share it as a link through {1} instead?": "{0} большой. Поделиться им ссылкой через {1}?",
+  "Colour": "Цвет",
+  "Open at start": "Открывать при запуске",
+  "Pause this account": "Приостановить эту учётную запись",
+  "Paused": "Приостановлено"
 }

@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "Dosya karşıya yüklenemedi: {0}",
   "The file was uploaded but no link could be made: {0}": "Dosya yüklendi ancak bağlantı oluşturulamadı: {0}",
   "Uploading {0}…": "{0} karşıya yükleniyor…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} büyük. Bunun yerine {1} üzerinden bağlantı olarak paylaşılsın mı?"
+  "{0} is large. Share it as a link through {1} instead?": "{0} büyük. Bunun yerine {1} üzerinden bağlantı olarak paylaşılsın mı?",
+  "Colour": "Renk",
+  "Open at start": "Başlangıçta aç",
+  "Pause this account": "Bu hesabı duraklat",
+  "Paused": "Duraklatıldı"
 }

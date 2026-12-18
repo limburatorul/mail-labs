@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "Impossibile caricare il file: {0}",
   "The file was uploaded but no link could be made: {0}": "Il file è stato caricato ma non è stato possibile creare un link: {0}",
   "Uploading {0}…": "Caricamento di {0}…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} è grande. Condividerlo invece come link tramite {1}?"
+  "{0} is large. Share it as a link through {1} instead?": "{0} è grande. Condividerlo invece come link tramite {1}?",
+  "Colour": "Colore",
+  "Open at start": "Apri all'avvio",
+  "Pause this account": "Sospendi questo account",
+  "Paused": "In pausa"
 }

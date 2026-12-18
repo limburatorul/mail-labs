@@ -409,6 +409,13 @@ static class ToolsCheck
         check(s.NotifyToggled.Count == 0, "notify: switched back to the default, nothing is kept");
         s.VipSenders.Clear();
 
+        // ---- account ergonomics: a colour for its mail, paused accounts aren't checked ----
+        var coloured = Store.Message(Put(inbox, Mail("Ana Pop <ana@friend.org>", "Tinted")))!;
+        acc.Color = "#0068D9";
+        check(ColorRule.Of(coloured) == "#0068D9", "accounts: a message takes its account's colour when no rule colours it");
+        acc.Color = "";
+        check(ColorRule.Of(coloured) is null, "accounts: without a colour, nothing");
+
         // ---- Gmail labels: a copy in the label folder puts it on, removing that copy takes it off ----
         long work = Store.EnsureFolder("T1", "Work", "Work", "");
         var planned = Store.Message(Put(inbox, Mail("Ana Pop <ana@friend.org>", "Plan")))!;

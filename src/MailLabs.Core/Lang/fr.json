@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "Le fichier n'a pas pu être envoyé : {0}",
   "The file was uploaded but no link could be made: {0}": "Le fichier a été envoyé, mais aucun lien n'a pu être créé : {0}",
   "Uploading {0}…": "Envoi de {0}…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} est volumineux. Le partager plutôt sous forme de lien via {1} ?"
+  "{0} is large. Share it as a link through {1} instead?": "{0} est volumineux. Le partager plutôt sous forme de lien via {1} ?",
+  "Colour": "Couleur",
+  "Open at start": "Ouvrir au démarrage",
+  "Pause this account": "Suspendre ce compte",
+  "Paused": "En pause"
 }

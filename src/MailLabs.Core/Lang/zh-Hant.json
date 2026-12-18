@@ -1133,5 +1133,9 @@
   "The file couldn't be uploaded: {0}": "無法上傳檔案：{0}",
   "The file was uploaded but no link could be made: {0}": "檔案已上傳，但無法建立連結：{0}",
   "Uploading {0}…": "正在上傳 {0}…",
-  "{0} is large. Share it as a link through {1} instead?": "{0} 較大。改為透過 {1} 以連結共用？"
+  "{0} is large. Share it as a link through {1} instead?": "{0} 較大。改為透過 {1} 以連結共用？",
+  "Colour": "色彩",
+  "Open at start": "啟動時開啟",
+  "Pause this account": "暫停此帳戶",
+  "Paused": "已暫停"
 }

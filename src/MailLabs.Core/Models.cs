@@ -49,6 +49,10 @@ public sealed partial class Account
 
     /// <summary>Sign and encrypt with S/MIME (this account's certificate, <see cref="Smime"/>) instead of OpenPGP.</summary>
     public bool UseSmime { get; set; }
+    /// <summary>Paused: not checked until it is resumed; its mail stays readable here, and mail can still be sent from it.</summary>
+    public bool Paused { get; set; }
+    /// <summary>"#RRGGBB" its messages are marked with in the list (when no colour rule says otherwise); "" = none.</summary>
+    public string Color { get; set; } = "";
     /// <summary>The password of this account's .p12 certificate, as <see cref="Secrets.Save"/> kept it.</summary>
     public string? SmimeSecret { get; set; }
 
@@ -87,6 +91,8 @@ public sealed partial class Settings
     public int TrashDays { get; set; }
     /// <summary>Archive puts mail straight in Archive (0), in a folder per year (1) or per year and month (2), as Thunderbird's.</summary>
     public int ArchiveBy { get; set; }
+    /// <summary>The folder opened at start (<see cref="FolderNode.Key"/>); "" = the first inbox.</summary>
+    public string StartFolder { get; set; } = "";
     public double SidebarWidth { get; set; } = 250;
     public double ListWidth { get; set; } = 400;
     /// <summary>Where the main window was when it closed: left, top, width, height (not maximized), and 1 when it was maximized. Null: never closed yet.</summary>
@@ -507,7 +513,7 @@ public sealed record LabelDot(string Name, string Color);
 public static class ContactLabels
 {
     public static readonly string[] Standard = [/*T*/ "Private", /*T*/ "Company", /*T*/ "Organization", /*T*/ "Family", /*T*/ "Friends"];
-    static readonly string[] Palette = ["#1A7F37", "#0068D9", "#E08A00", "#D70015", "#8E44AD", "#00838F", "#9E7B00", "#C2185B"];
+    public static readonly string[] Palette = ["#1A7F37", "#0068D9", "#E08A00", "#D70015", "#8E44AD", "#00838F", "#9E7B00", "#C2185B"];
 
     public static string Color(string name)
     {
