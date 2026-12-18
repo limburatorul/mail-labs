@@ -487,6 +487,35 @@ static class ToolsCheck
         }
         Sieve.Port = 4190;
 
+        // ---- company directory: a small LDAP server on this computer answers a search ----
+        {
+            var ld = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); ld.Start();
+            int lport = ((System.Net.IPEndPoint)ld.LocalEndpoint).Port;
+            byte[] Msg(int id, byte[] op) => Ldap.Tlv(0x30, Ldap.Int(id), op);
+            byte[] Done(byte tag) => Ldap.Tlv(tag, Ldap.Enum(0), Ldap.Str(0x04, ""), Ldap.Str(0x04, ""));
+            byte[] Attr(string t, string v) => Ldap.Tlv(0x30, Ldap.Str(0x04, t), Ldap.Tlv(0x31, Ldap.Str(0x04, v)));
+            var serving = Task.Run(async () =>
+            {
+                using var cl = await ld.AcceptTcpClientAsync();
+                var st = cl.GetStream();
+                var buf = new byte[4096];
+                await st.ReadAsync(buf);   // bind
+                await st.WriteAsync(Msg(1, Done(0x61)));
+                await st.ReadAsync(buf);   // search
+                await st.WriteAsync(Msg(2, Ldap.Tlv(0x64, Ldap.Str(0x04, "cn=Ana Pop,dc=x"), Ldap.Tlv(0x30, Attr("cn", "Ana Pop"), Attr("mail", "ana.pop@corp.example")))));
+                await st.WriteAsync(Msg(2, Ldap.Tlv(0x64, Ldap.Str(0x04, "cn=No Mail,dc=x"), Ldap.Tlv(0x30, Attr("cn", "No Mail")))));
+                await st.WriteAsync(Msg(2, Done(0x65)));
+            });
+            var ls = new Settings { LdapUrl = $"ldap://127.0.0.1:{lport}", LdapBase = "dc=x" };
+            var people = Ldap.Search(ls, "ana").Result;
+            serving.Wait(5000); ld.Stop();
+            check(people is [("Ana Pop", "ana.pop@corp.example")], "ldap: a search finds people with an address");
+            ls.LdapUrl = "ldap://127.0.0.1:1"; Ldap.SetPassword(ls, "pw");
+            bool kept = false;
+            try { Ldap.Search(ls, "ana").Wait(); } catch (AggregateException x) when (x.InnerException is IOException) { kept = true; }
+            check(kept, "ldap: a password is never sent without TLS");
+        }
+
         // ---- large attachments as links: uploaded to a Nextcloud-like server on this computer, its public link comes back ----
         check(Cloud.Root("https://cloud.example.com/nc/remote.php/dav") == "https://cloud.example.com/nc", "cloud: the server's root is what comes before remote.php");
         {

@@ -371,6 +371,17 @@
               <Button Classes="pill" Content="{local:T 'Turn on'}" Tag="on" Click="Vacation_Click" />
               <Button Classes="pill" Content="{local:T 'Turn off'}" Tag="off" Click="Vacation_Click" />
             </StackPanel>
+            <TextBlock Text="{local:T 'Company directory (LDAP)'}" Classes="title" Margin="0,0,0,8" />
+            <TextBlock Classes="hint" Margin="0,0,0,10" TextWrapping="Wrap" Text="{local:T 'Searched for names and addresses while you write. Ask your IT department for these.'}" />
+            <TextBlock Text="{local:T 'Server address'}" Classes="label" />
+            <TextBox x:Name="LdapUrl" PlaceholderText="ldaps://ldap.example.com" Margin="0,0,0,8" />
+            <TextBlock Text="{local:T 'Search base'}" Classes="label" />
+            <TextBox x:Name="LdapBase" PlaceholderText="dc=example,dc=com" Margin="0,0,0,8" />
+            <TextBlock Text="{local:T 'Sign in as (empty: anonymous)'}" Classes="label" />
+            <TextBox x:Name="LdapUser" Margin="0,0,0,8" />
+            <TextBlock Text="{local:T 'Password'}" Classes="label" />
+            <TextBox x:Name="LdapPassword" PasswordChar="•" Margin="0,0,0,8" />
+            <Button Classes="pill" Content="{local:T 'Save and test'}" Margin="0,0,0,24" Click="LdapTest_Click" />
             <TextBlock Text="{local:T 'Blocked senders'}" Classes="title" Margin="0,0,0,6" />
             <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Their new mail is marked as read and moved out of the inbox.'}" />
             <DockPanel Margin="0,0,0,8">

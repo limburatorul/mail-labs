@@ -1137,5 +1137,16 @@
   "Colour": "色",
   "Open at start": "起動時に開く",
   "Pause this account": "このアカウントを一時停止",
-  "Paused": "一時停止中"
+  "Paused": "一時停止中",
+  "Company directory (LDAP)": "社内ディレクトリ (LDAP)",
+  "Save and test": "保存してテスト",
+  "Search base": "検索ベース",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "メールを書いている間に名前とアドレスを検索します。設定値は IT 部門に確認してください。",
+  "Server address": "サーバー アドレス",
+  "Sign in as (empty: anonymous)": "サインイン名 (空欄: 匿名)",
+  "The directory answered: {0} found for a test search.": "ディレクトリが応答しました: テスト検索で {0} 件見つかりました。",
+  "The directory refused the sign-in ({0}).": "ディレクトリがサインインを拒否しました ({0})。",
+  "The directory's address should start with ldaps://": "ディレクトリのアドレスは ldaps:// で始めてください",
+  "The directory's answer couldn't be read.": "ディレクトリの応答を読み取れませんでした。",
+  "The password is only sent over ldaps://": "パスワードは ldaps:// でのみ送信されます"
 }

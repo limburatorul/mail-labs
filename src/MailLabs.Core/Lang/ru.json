@@ -1137,5 +1137,16 @@
   "Colour": "Цвет",
   "Open at start": "Открывать при запуске",
   "Pause this account": "Приостановить эту учётную запись",
-  "Paused": "Приостановлено"
+  "Paused": "Приостановлено",
+  "Company directory (LDAP)": "Каталог компании (LDAP)",
+  "Save and test": "Сохранить и проверить",
+  "Search base": "База поиска",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "В нём ищутся имена и адреса, пока вы пишете. Эти данные даст ваш ИТ-отдел.",
+  "Server address": "Адрес сервера",
+  "Sign in as (empty: anonymous)": "Входить как (пусто: анонимно)",
+  "The directory answered: {0} found for a test search.": "Каталог ответил: найдено {0} по пробному поиску.",
+  "The directory refused the sign-in ({0}).": "Каталог отклонил вход ({0}).",
+  "The directory's address should start with ldaps://": "Адрес каталога должен начинаться с ldaps://",
+  "The directory's answer couldn't be read.": "Не удалось прочитать ответ каталога.",
+  "The password is only sent over ldaps://": "Пароль отправляется только через ldaps://"
 }

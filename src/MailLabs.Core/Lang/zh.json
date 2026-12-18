@@ -1137,5 +1137,16 @@
   "Colour": "颜色",
   "Open at start": "启动时打开",
   "Pause this account": "暂停此账户",
-  "Paused": "已暂停"
+  "Paused": "已暂停",
+  "Company directory (LDAP)": "公司目录 (LDAP)",
+  "Save and test": "保存并测试",
+  "Search base": "搜索基准",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "写邮件时在其中搜索姓名和地址。请向 IT 部门索取这些信息。",
+  "Server address": "服务器地址",
+  "Sign in as (empty: anonymous)": "登录身份（留空：匿名）",
+  "The directory answered: {0} found for a test search.": "目录已响应：测试搜索找到 {0} 个结果。",
+  "The directory refused the sign-in ({0}).": "目录拒绝登录 ({0})。",
+  "The directory's address should start with ldaps://": "目录地址应以 ldaps:// 开头",
+  "The directory's answer couldn't be read.": "无法读取目录的响应。",
+  "The password is only sent over ldaps://": "密码仅通过 ldaps:// 发送"
 }

@@ -1137,5 +1137,16 @@
   "Colour": "Kolor",
   "Open at start": "Otwieraj przy starcie",
   "Pause this account": "Wstrzymaj to konto",
-  "Paused": "Wstrzymane"
+  "Paused": "Wstrzymane",
+  "Company directory (LDAP)": "Katalog firmowy (LDAP)",
+  "Save and test": "Zapisz i przetestuj",
+  "Search base": "Baza wyszukiwania",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "Przeszukiwany pod kątem nazw i adresów podczas pisania. Dane uzyskasz od działu IT.",
+  "Server address": "Adres serwera",
+  "Sign in as (empty: anonymous)": "Loguj jako (puste: anonimowo)",
+  "The directory answered: {0} found for a test search.": "Katalog odpowiedział: {0} wyników wyszukiwania testowego.",
+  "The directory refused the sign-in ({0}).": "Katalog odrzucił logowanie ({0}).",
+  "The directory's address should start with ldaps://": "Adres katalogu powinien zaczynać się od ldaps://",
+  "The directory's answer couldn't be read.": "Nie udało się odczytać odpowiedzi katalogu.",
+  "The password is only sent over ldaps://": "Hasło jest wysyłane tylko przez ldaps://"
 }

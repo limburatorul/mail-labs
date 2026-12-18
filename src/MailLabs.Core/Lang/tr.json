@@ -1137,5 +1137,16 @@
   "Colour": "Renk",
   "Open at start": "Başlangıçta aç",
   "Pause this account": "Bu hesabı duraklat",
-  "Paused": "Duraklatıldı"
+  "Paused": "Duraklatıldı",
+  "Company directory (LDAP)": "Şirket dizini (LDAP)",
+  "Save and test": "Kaydet ve sına",
+  "Search base": "Arama tabanı",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "Yazarken adlar ve adresler için aranır. Bu bilgileri BT bölümünüzden isteyin.",
+  "Server address": "Sunucu adresi",
+  "Sign in as (empty: anonymous)": "Oturum açılacak ad (boş: anonim)",
+  "The directory answered: {0} found for a test search.": "Dizin yanıt verdi: deneme aramasında {0} sonuç.",
+  "The directory refused the sign-in ({0}).": "Dizin oturum açmayı reddetti ({0}).",
+  "The directory's address should start with ldaps://": "Dizinin adresi ldaps:// ile başlamalı",
+  "The directory's answer couldn't be read.": "Dizinin yanıtı okunamadı.",
+  "The password is only sent over ldaps://": "Parola yalnızca ldaps:// üzerinden gönderilir"
 }

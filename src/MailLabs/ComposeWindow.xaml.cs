@@ -558,13 +558,20 @@ public partial class ComposeWindow : Window
         return t[(cut + 1)..].Trim();
     }
 
-    void Address_TextChanged(object sender, TextChangedEventArgs e)
+    async void Address_TextChanged(object sender, TextChangedEventArgs e)
     {
         changed = true;
         var box = (TextBox)sender;
         var token = Token(box);
         if (token.Length < 1) { Suggest.IsOpen = false; return; }
         var hits = Store.Contacts(token).Take(8).ToList();
+        if (hits.Count < 8 && Mailer.S.LdapUrl.Length > 0)   // the company directory, after a pause in typing
+        {
+            await Task.Delay(300);
+            if (Token(box) != token) return;
+            hits.AddRange(await Ldap.Complete(token, hits));
+            if (Token(box) != token) return;
+        }
         if (hits.Count == 0) { Suggest.IsOpen = false; return; }
         suggestFor = box;
         SuggestList.ItemsSource = hits;

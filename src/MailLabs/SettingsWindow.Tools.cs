@@ -38,6 +38,8 @@ public partial class SettingsWindow
         VacationAccount.SelectedIndex = 0;
         VacationSubject.Text = s.VacationSubject.Length > 0 ? s.VacationSubject : T("Out of office");
         VacationText.Text = s.VacationText;
+        (LdapUrl.Text, LdapBase.Text, LdapUser.Text) = (s.LdapUrl, s.LdapBase, s.LdapUser);
+        if (s.LdapSecret is not null) LdapPassword.Password = Ldap.Password(s) ?? "";
         BlockedToSpam.IsChecked = s.BlockedToSpam;
         ShowEntries();
         foreach (var (hex, name) in Swatches)
@@ -315,6 +317,23 @@ public partial class SettingsWindow
         var addresses = a.Aliases.Select(x => x.Email).Prepend(a.Email);
         var why = await Sieve.Set(a, on ? Sieve.Vacation(s.VacationSubject, s.VacationText, 7, addresses) : null);
         Dialogs.Tell(this, why ?? (on ? T("The out-of-office reply is on for {0}.", a.Email) : T("The out-of-office reply is off for {0}.", a.Email)));
+    }
+
+    // ---------- company directory (LDAP) ----------
+
+    async void LdapTest_Click(object sender, RoutedEventArgs e)
+    {
+        (s.LdapUrl, s.LdapBase, s.LdapUser) = (LdapUrl.Text.Trim(), LdapBase.Text.Trim(), LdapUser.Text.Trim());
+        Ldap.SetPassword(s, LdapPassword.Password);
+        s.Save();
+        if (s.LdapUrl.Length == 0) return;
+        try
+        {
+            var found = await Ldap.Search(s, "a", 5);
+            Dialogs.Tell(this, T("The directory answered: {0} found for a test search.", found.Count));
+        }
+        catch (Exception x) when (x is IOException or System.Net.Sockets.SocketException or OperationCanceledException or System.Security.Authentication.AuthenticationException)
+        { Dialogs.Tell(this, x.Message); }
     }
 
     // ---------- blocked and allowed senders ----------

@@ -1137,5 +1137,16 @@
   "Colour": "Colore",
   "Open at start": "Apri all'avvio",
   "Pause this account": "Sospendi questo account",
-  "Paused": "In pausa"
+  "Paused": "In pausa",
+  "Company directory (LDAP)": "Rubrica aziendale (LDAP)",
+  "Save and test": "Salva e prova",
+  "Search base": "Base di ricerca",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "Consultata per nomi e indirizzi mentre scrivi. Chiedi questi dati al reparto IT.",
+  "Server address": "Indirizzo del server",
+  "Sign in as (empty: anonymous)": "Accedi come (vuoto: anonimo)",
+  "The directory answered: {0} found for a test search.": "La rubrica ha risposto: {0} trovati in una ricerca di prova.",
+  "The directory refused the sign-in ({0}).": "La rubrica ha rifiutato l'accesso ({0}).",
+  "The directory's address should start with ldaps://": "L'indirizzo della rubrica deve iniziare con ldaps://",
+  "The directory's answer couldn't be read.": "Impossibile leggere la risposta della rubrica.",
+  "The password is only sent over ldaps://": "La password viene inviata solo tramite ldaps://"
 }

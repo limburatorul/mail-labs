@@ -573,7 +573,7 @@ public partial class ComposeWindow : Window
 
     // ---------- address completion ----------
 
-    void Address_TextChanged(object? sender, TextChangedEventArgs e)
+    async void Address_TextChanged(object? sender, TextChangedEventArgs e)
     {
         changed = true;
         var box = (TextBox)sender!;
@@ -582,6 +582,13 @@ public partial class ComposeWindow : Window
         var token = t[(cut + 1)..].Trim();
         if (token.Length < 1 || !box.IsFocused) { Suggest.IsOpen = false; return; }
         var hits = Store.Contacts(token).Take(8).ToList();
+        if (hits.Count < 8 && Mailer.S.LdapUrl.Length > 0)   // the company directory, after a pause in typing
+        {
+            await Task.Delay(300);
+            if (box.Text != t) return;
+            hits.AddRange(await Ldap.Complete(token, hits));
+            if (box.Text != t) return;
+        }
         if (hits.Count == 0) { Suggest.IsOpen = false; return; }
         suggestFor = box;
         SuggestList.ItemsSource = hits;

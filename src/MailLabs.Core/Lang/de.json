@@ -1137,5 +1137,16 @@
   "Colour": "Farbe",
   "Open at start": "Beim Start öffnen",
   "Pause this account": "Dieses Konto pausieren",
-  "Paused": "Pausiert"
+  "Paused": "Pausiert",
+  "Company directory (LDAP)": "Firmenverzeichnis (LDAP)",
+  "Save and test": "Speichern und testen",
+  "Search base": "Suchbasis",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "Wird beim Schreiben nach Namen und Adressen durchsucht. Fragen Sie Ihre IT-Abteilung nach diesen Angaben.",
+  "Server address": "Serveradresse",
+  "Sign in as (empty: anonymous)": "Anmelden als (leer: anonym)",
+  "The directory answered: {0} found for a test search.": "Das Verzeichnis hat geantwortet: {0} Treffer bei einer Testsuche.",
+  "The directory refused the sign-in ({0}).": "Das Verzeichnis hat die Anmeldung abgelehnt ({0}).",
+  "The directory's address should start with ldaps://": "Die Adresse des Verzeichnisses sollte mit ldaps:// beginnen",
+  "The directory's answer couldn't be read.": "Die Antwort des Verzeichnisses konnte nicht gelesen werden.",
+  "The password is only sent over ldaps://": "Das Kennwort wird nur über ldaps:// gesendet"
 }

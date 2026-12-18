@@ -853,6 +853,17 @@
                         <Button Content="{local:T 'Turn on'}" Style="{StaticResource Pill}" Tag="on" Click="Vacation_Click" />
                         <Button Content="{local:T 'Turn off'}" Style="{StaticResource Pill}" Margin="8,0,0,0" Tag="off" Click="Vacation_Click" />
                     </StackPanel>
+                    <TextBlock Text="{local:T 'Company directory (LDAP)'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8" TextWrapping="Wrap" Text="{local:T 'Searched for names and addresses while you write. Ask your IT department for these.'}" />
+                    <TextBlock Text="{local:T 'Server address'}" Style="{StaticResource Label}" />
+                    <TextBox x:Name="LdapUrl" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Server address'}" ToolTip="ldaps://ldap.example.com" />
+                    <TextBlock Text="{local:T 'Search base'}" Style="{StaticResource Label}" />
+                    <TextBox x:Name="LdapBase" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Search base'}" ToolTip="dc=example,dc=com" />
+                    <TextBlock Text="{local:T 'Sign in as (empty: anonymous)'}" Style="{StaticResource Label}" />
+                    <TextBox x:Name="LdapUser" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Sign in as (empty: anonymous)'}" />
+                    <TextBlock Text="{local:T 'Password'}" Style="{StaticResource Label}" />
+                    <PasswordBox x:Name="LdapPassword" Margin="0,0,0,8" AutomationProperties.Name="{local:T 'Password'}" />
+                    <Button Content="{local:T 'Save and test'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="LdapTest_Click" />
                     <TextBlock Text="{local:T 'Default mail app'}" Style="{StaticResource SectionTitle}" Margin="0,10,0,6" />
                     <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="{local:T 'Opens Windows Default apps with Mail Labs ready to choose.'}" />
                     <Button Content="{local:T 'Make Mail Labs the default mail app'}" Style="{StaticResource Pill}" HorizontalAlignment="Left" Click="DefaultApp_Click" />

@@ -1137,5 +1137,16 @@
   "Colour": "色彩",
   "Open at start": "啟動時開啟",
   "Pause this account": "暫停此帳戶",
-  "Paused": "已暫停"
+  "Paused": "已暫停",
+  "Company directory (LDAP)": "公司目錄 (LDAP)",
+  "Save and test": "儲存並測試",
+  "Search base": "搜尋基準",
+  "Searched for names and addresses while you write. Ask your IT department for these.": "撰寫郵件時在其中搜尋姓名和地址。請向 IT 部門索取這些資訊。",
+  "Server address": "伺服器位址",
+  "Sign in as (empty: anonymous)": "登入身分（留空：匿名）",
+  "The directory answered: {0} found for a test search.": "目錄已回應：測試搜尋找到 {0} 個結果。",
+  "The directory refused the sign-in ({0}).": "目錄拒絕登入 ({0})。",
+  "The directory's address should start with ldaps://": "目錄位址應以 ldaps:// 開頭",
+  "The directory's answer couldn't be read.": "無法讀取目錄的回應。",
+  "The password is only sent over ldaps://": "密碼僅透過 ldaps:// 傳送"
 }
