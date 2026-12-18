@@ -445,6 +445,16 @@ static class Dialogs
 
         var wl = Label(T("Where")); wl.Margin = new Thickness(2, 10, 0, 4);
         fields.Children.Add(wl); fields.Children.Add(where);
+        // The reminder, and the people invited: theirs to change only when we organize it.
+        var alarms = CalEvent.AlarmChoices(ev.AlarmOrDefault).Select(a => new Choice(a.Text, a.Minutes)).ToList();
+        var alarm = new ComboBox { ItemsSource = alarms, SelectedItem = alarms.First(a => (int)a.Value == ev.AlarmOrDefault), Width = 220 };
+        Avalonia.Automation.AutomationProperties.SetName(alarm, T("Reminder"));
+        var al = Label(T("Reminder")); al.Margin = new Thickness(2, 10, 0, 4); fields.Children.Add(al); fields.Children.Add(alarm);
+        bool organizing = Invites.Organizing(ev);
+        var people = new TextBox { Text = Invites.Format(ev.Attendees), IsReadOnly = !organizing, TextWrapping = TextWrapping.Wrap };
+        Avalonia.Automation.AutomationProperties.SetName(people, T("Invite"));
+        var pl = Label(organizing ? T("Invite (addresses)") : T("Invited by {0}", ev.Organizer)); pl.Margin = new Thickness(2, 10, 0, 4); fields.Children.Add(pl); fields.Children.Add(people);
+        if (ev.Attendees.Count > 0) fields.Children.Add(new TextBlock { Text = Invites.Answers(ev.Attendees), Classes = { "hint" }, Margin = new Thickness(2, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
         var nl = Label(T("Notes")); nl.Margin = new Thickness(2, 10, 0, 4); fields.Children.Add(nl); fields.Children.Add(notes);
         p.Children.Add(fields);
         var error = new TextBlock { Foreground = (IBrush?)Application.Current!.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
@@ -475,6 +485,9 @@ static class Dialogs
             if (repeatCard.IsVisible && Number(every, 0) == 0) { error.Text = T("Use a number from 1 to 999."); every.Focus(); return; }
             if (count.IsVisible && Number(count, 0) == 0) { error.Text = T("Use a number from 1 to 999."); count.Focus(); return; }
             if (rep.Until is { } u && u.Date < d) { error.Text = T("The repeat can't end before the event starts."); return; }
+            if (Invites.Parse(people.Text ?? "", ev.Attendees) is not { } invited) { error.Text = T("One of the addresses doesn't look right."); return; }
+            if (organizing) ev.Attendees = invited;
+            ev.Alarm = alarm.SelectedItem is Choice { Value: int minutes } ? minutes : null;
             ev.Title = title.Text!.Trim(); ev.Location = (where.Text ?? "").Trim(); ev.Notes = notes.Text ?? ""; ev.AllDay = allDay.IsChecked == true;
             ev.Start = s1; ev.End = e1;
             ev.Rule = rep.ToRule(ev.Start, ev.AllDay);
@@ -489,7 +502,8 @@ static class Dialogs
     }
 
     /// <summary>Edits a task. True: saved. False: cancelled. Null: Delete pressed.</summary>
-    public static async Task<bool?> EditTask(Window owner, TaskItem t)
+    /// <param name="open">Opens the message the task was made from (its Message-ID).</param>
+    public static async Task<bool?> EditTask(Window owner, TaskItem t, Action<string>? open = null)
     {
         var p = new StackPanel();
         var title = new TextBox { Text = t.Title };
@@ -504,6 +518,18 @@ static class Dialogs
         var notes = new TextBox { Text = t.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 80 };
         var error = new TextBlock { Foreground = (IBrush?)Application.Current!.FindResource("Danger"), Margin = new Thickness(0, 8, 0, 0) };
         p.Children.Add(Label(T("Task"))); p.Children.Add(title); p.Children.Add(hasDue); p.Children.Add(row);
+        var priorities = TaskItem.Priorities.Select(x => new Choice(x.Text, x.Value)).ToList();
+        var repeats = TaskItem.Repeats(t.Rule).Select(x => new Choice(x.Text, x.Rule)).ToList();
+        var priority = new ComboBox { ItemsSource = priorities, SelectedItem = priorities.First(x => (int)x.Value == t.PriorityChoice), Width = 160 };
+        var repeat = new ComboBox { ItemsSource = repeats, SelectedItem = repeats.First(x => (string)x.Value == t.Rule), Width = 160, Margin = new Thickness(12, 0, 0, 0) };
+        Avalonia.Automation.AutomationProperties.SetName(priority, T("Priority"));
+        Avalonia.Automation.AutomationProperties.SetName(repeat, T("Repeat"));
+        var labels = new Grid { ColumnDefinitions = new ColumnDefinitions("172,*"), Margin = new Thickness(0, 12, 0, 4) };
+        var rl = Label(T("Repeat")); Grid.SetColumn(rl, 1);
+        labels.Children.Add(Label(T("Priority"))); labels.Children.Add(rl);
+        var choices = new StackPanel { Orientation = Orientation.Horizontal };
+        choices.Children.Add(priority); choices.Children.Add(repeat);
+        p.Children.Add(labels); p.Children.Add(choices);
         // Which list, when a server has task lists too.
         var lists = DavSync.TaskLists();
         var list = new ComboBox { ItemsSource = lists, SelectedItem = lists.FirstOrDefault(c => c.Id == t.List) ?? lists[0], HorizontalAlignment = HorizontalAlignment.Stretch, ItemTemplate = CollectionTemplate };
@@ -513,8 +539,11 @@ static class Dialogs
         var ok = Pill(T("Save"), "primary"); ok.IsDefault = true;
         var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
         var del = Pill(T("Delete"), "danger"); del.IsVisible = t.Id > 0;
+        var mail = Pill(T("Open the message")); mail.HorizontalAlignment = HorizontalAlignment.Left; mail.Margin = new Thickness(0, 10, 0, 0);
+        if (open is not null && t.MsgId.Length > 0 && Store.MessageByMsgId(t.MsgId) is not null) p.Children.Insert(p.Children.IndexOf(error), mail);
         p.Children.Add(Row(del, cancel, ok));
         var w = Frame(t.Id > 0 ? T("Task") : T("New task"), 420, p);
+        mail.Click += (_, _) => { w.Close(); open?.Invoke(t.MsgId); };
         bool? result = false;
         del.Click += (_, _) => { result = null; w.Close(); };
         cancel.Click += (_, _) => w.Close();
@@ -527,6 +556,10 @@ static class Dialogs
                 t.Due = (date.SelectedDate ?? DateTime.Today) + tm;
             }
             else t.Due = null;
+            var rule = repeat.SelectedItem is Choice { Value: string r } ? r : "";
+            if (rule.Length > 0 && t.Due is null) { error.Text = T("A task that repeats needs a due date."); return; }
+            t.Rule = rule;
+            if (priority.SelectedItem is Choice { Value: int pr } && pr != t.PriorityChoice) t.Priority = pr;
             t.Title = title.Text!.Trim(); t.Notes = notes.Text ?? "";
             t.List = ((DavCollection)list.SelectedItem!).Id;
             result = true;

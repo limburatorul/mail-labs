@@ -380,5 +380,51 @@ static class ToolsCheck
         Put(trash, Mail("Old <old@shop.com>", "Long ago"));
         check(Store.AgedInTrash(trash, TimeSpan.FromDays(1)).Count == 0 && Store.AgedInTrash(trash, TimeSpan.FromSeconds(-10)).Count > 0,
               "trash: a message just seen in Trash isn't old yet, whatever its date");
+
+        // ---- contacts: company, address, birthday ----
+        var card = Pim.ReadVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Lee\r\nEMAIL:ann@example.com\r\nORG:Acme\\, Inc;Sales\r\n" +
+            "ADR;TYPE=WORK:;;1 Main St;Springfield;IL;62701;USA\r\nBDAY:--0501\r\nX-CUSTOM:keep\r\nEND:VCARD\r\n", true)[0];
+        check(card.Company == "Acme, Inc" && card.Address == "1 Main St\n62701 Springfield\nIL\nUSA" && card.Birthday == "--05-01",
+              "contacts: company, postal address and a birthday without the year are read from a vCard");
+        card.Raw = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Lee\r\nEMAIL:ann@example.com\r\nX-CUSTOM:keep\r\nEND:VCARD\r\n";
+        card.Company = "Globex"; card.Birthday = "1990-02-03";
+        var back = Pim.ReadVcf(Pim.WriteVcf([card]), true)[0];
+        check(back.Company == "Globex" && back.Birthday == "1990-02-03" && back.Address == card.Address && Pim.WriteVcf([card]).Contains("X-CUSTOM:keep"),
+              "contacts: the new fields are written back, and what Mail Labs doesn't show stays");
+        Store.SaveContact(new Contact { Name = "Bday Person", Email = "bday@example.com", Birthday = "--" + DateTime.Today.AddDays(3).ToString("MM-dd") });
+        check(Store.Occurrences(DateTime.Today, DateTime.Today.AddDays(7)).Any(e => e.Calendar == Store.Birthday && e.Start == DateTime.Today.AddDays(3) && e.Title.Contains("Bday Person")),
+              "contacts: a birthday shows in the calendar as an all-day event");
+
+        // ---- events: reminders and people invited ----
+        var invited = Pim.ReadIcs("BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:m1\r\nSEQUENCE:2\r\nDTSTART:20300105T090000Z\r\nDTEND:20300105T100000Z\r\n" +
+            "SUMMARY:Plan\r\nORGANIZER;CN=Boss:mailto:boss@acme-corp.com\r\nATTENDEE;CN=Ann;PARTSTAT=ACCEPTED:mailto:ann@example.com\r\n" +
+            "ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:bob@example.com\r\nBEGIN:VALARM\r\nTRIGGER:-PT30M\r\nACTION:DISPLAY\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")[0];
+        check(invited.Organizer == "boss@acme-corp.com" && invited.Attendees.Count == 2 && invited.Attendees[0] == new Attendee("ann@example.com", "Ann", "ACCEPTED")
+              && invited.Alarm == 30 && invited.Sequence == 2, "events: organizer, people invited with their answers, the reminder and the sequence are read");
+        invited.Alarm = 60;
+        invited.Attendees[1] = invited.Attendees[1] with { Status = "DECLINED" };
+        var reread = Pim.ReadIcs(Pim.WriteIcs([invited], "REPLY"))[0];
+        check(reread.Alarm == 60 && reread.Attendees[1].Status == "DECLINED" && Pim.Method(Pim.WriteIcs([invited], "REPLY")) == "REPLY",
+              "events: a changed reminder and answer are written back, with the invitation's method");
+        Store.SaveEvent(invited);
+        var stored = Store.EventByUid("m1");
+        check(stored is { Alarm: 60, Organizer: "boss@acme-corp.com", Sequence: 2 } && stored.Attendees.SequenceEqual(invited.Attendees),
+              "events: reminder, organizer and people are kept in the cache");
+        check(Invites.Parse("Ann <ann@example.com>, carl@example.com", invited.Attendees) is [{ Status: "ACCEPTED" }, { Email: "carl@example.com", Status: "NEEDS-ACTION" }]
+              && Invites.Parse("not an address", []) is null, "events: invitees typed in keep the answers of those already invited; a wrong address is refused");
+        check(new CalEvent { Start = new DateTime(2030, 1, 1, 9, 0, 0) }.RemindAt == new DateTime(2030, 1, 1, 8, 45, 0)
+              && new CalEvent { Start = new DateTime(2030, 1, 1), AllDay = true }.RemindAt == new DateTime(2030, 1, 1),
+              "events: without a reminder of its own, 15 minutes before (an all-day event when its day starts)");
+
+        // ---- tasks: priority, repeat, and what other apps put in them ----
+        var todo = Pim.ReadTodo("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:t1\r\nSUMMARY:Pay rent\r\nPRIORITY:1\r\nRRULE:FREQ=MONTHLY\r\nDUE:20300101T090000Z\r\n" +
+            "CATEGORIES:Home\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n")[0];
+        todo.Raw = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:t1\r\nSUMMARY:Pay rent\r\nPRIORITY:1\r\nRRULE:FREQ=MONTHLY\r\nCATEGORIES:Home\r\nBEGIN:VALARM\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO\r\nEND:VCALENDAR\r\n";
+        var due = todo.Due;
+        todo.Done = true;
+        check(todo.High && todo.Advance() && !todo.Done && todo.Due == due!.Value.AddMonths(1), "tasks: a repeating task ticked done comes back a month later");
+        var written = Pim.WriteTodo(todo);
+        check(written.Contains("CATEGORIES:Home") && written.Contains("BEGIN:VALARM") && Pim.ReadTodo(written)[0] is { Priority: 1, Rule: "FREQ=MONTHLY", Done: false },
+              "tasks: an edited task keeps its categories and alarm from the other app");
     }
 }

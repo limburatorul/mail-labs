@@ -85,9 +85,30 @@ public static class Pim
                 case "EMAIL" when cur is not null && cur.Email.Length == 0: cur.Email = value.Trim(); break;
                 case "TEL" when cur is not null && cur.Phone.Length == 0: cur.Phone = value.Replace("tel:", "").Trim(); break;
                 case "NOTE" when cur is not null: cur.Notes = Unescape(value); break;
+                case "ORG" when cur is not null: cur.Company = ReadOrg(value); break;
+                case "ADR" when cur is not null && cur.Address.Length == 0: cur.Address = ReadAdr(value); break;
+                case "BDAY" when cur is not null: cur.Birthday = ReadBday(value); break;
             }
         }
         return list;
+    }
+
+    static string ReadOrg(string v) => Unescape(SplitEscaped(v)[0]).Trim();
+    /// <summary>ADR is "box;extended;street;city;region;code;country": the parts there are, one per line, city and code on one.</summary>
+    static string ReadAdr(string v)
+    {
+        var p = SplitEscaped(v).Select(x => Unescape(x).Trim()).Concat(Enumerable.Repeat("", 7)).ToArray();
+        var lines = new[] { p[0], p[1], p[2], string.Join(" ", new[] { p[5], p[3] }.Where(x => x.Length > 0)), p[4], p[6] };
+        return string.Join("\n", lines.Where(x => x.Length > 0));
+    }
+    static string[] SplitEscaped(string v) => System.Text.RegularExpressions.Regex.Split(v, @"(?<!\\);");
+
+    /// <summary>"1990-05-01", "19900501", "--0501", "--05-01" (and a time after it) → "1990-05-01" or "--05-01"; "" when unreadable.</summary>
+    static string ReadBday(string v)
+    {
+        var d = v.Trim().Split('T')[0].Replace("-", "");
+        if (v.Trim().StartsWith("--") && d.Length == 4) return "--" + d[..2] + "-" + d[2..];
+        return d.Length == 8 && DateTime.TryParseExact(d, "yyyyMMdd", Inv, DateTimeStyles.None, out var b) ? b.ToString("yyyy-MM-dd", Inv) : "";
     }
 
     /// <summary>
@@ -138,6 +159,9 @@ public static class Pim
         card.SetValue("EMAIL", c.Email, v => v.Trim(), v => v, "EMAIL;TYPE=INTERNET:");
         card.SetValue("TEL", c.Phone, v => v.Replace("tel:", "").Trim(), v => v, "TEL:");
         card.SetValue("NOTE", c.Notes, Unescape, Escape, "NOTE:");
+        card.SetValue("ORG", c.Company, ReadOrg, Escape, "ORG:");
+        card.SetValue("ADR", c.Address.Replace("\r", ""), ReadAdr, v => ";;" + Escape(v) + ";;;;", "ADR:");
+        card.SetValue("BDAY", c.Birthday, ReadBday, v => v, "BDAY:");
         if (c.Uid.Length > 0 && card.Value("UID") is null) card.Set("UID", "UID:" + c.Uid);
         return card;
     }
@@ -304,6 +328,13 @@ public static class Pim
                     case "RECURRENCE-ID" when cur is not null && depth == 0: cur.OccurrenceStart = ParseTime(value, ps).When; break;
                     case "DTEND" when cur is not null && depth == 0: cur.End = ParseTime(value, ps).When; endSet = true; break;
                     case "DURATION" when cur is not null && depth == 0: duration = ParseDuration(value); break;
+                    case "SEQUENCE" when cur is not null && depth == 0: cur.Sequence = int.TryParse(value.Trim(), out var q) ? q : 0; break;
+                    case "ORGANIZER" when cur is not null && depth == 0: cur.Organizer = Mailto(value); break;
+                    case "ATTENDEE" when cur is not null && depth == 0: cur.Attendees.Add(ReadAttendee(ps, value)); break;
+                    // the first alarm before the start; one at a set time or after the end isn't shown
+                    case "TRIGGER" when cur is not null && depth == 1 && cur.Alarm is null && !ps.ContainsKey("VALUE") && !(ps.TryGetValue("RELATED", out var rel) && rel.Equals("END", StringComparison.OrdinalIgnoreCase)):
+                        cur.Alarm = Math.Max(0, (int)-ParseDuration(value.Trim()).TotalMinutes);
+                        break;
                 }
             }
             catch (FormatException) { }   // one malformed date doesn't lose the rest of the calendar
@@ -317,6 +348,14 @@ public static class Pim
         }
         return events;
     }
+
+    static string Mailto(string v) => (v.Trim().StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? v.Trim()[7..] : v.Trim());
+    static Attendee ReadAttendee(Dictionary<string, string> ps, string value) =>
+        new(Mailto(value), ps.GetValueOrDefault("CN", ""), ps.TryGetValue("PARTSTAT", out var st) ? st.ToUpperInvariant() : "NEEDS-ACTION");
+
+    /// <summary>An .ics's METHOD (RFC 5546: REQUEST an invitation, REPLY an answer, CANCEL, PUBLISH); "" for none.</summary>
+    public static string Method(string text) =>
+        Lines(text).FirstOrDefault(l => l.Name == "METHOD").Value?.Trim().ToUpperInvariant() ?? "";
 
     /// <summary>
     /// Events as one .ics (also the body of a CalDAV upload: one event with its changed occurrences). An event read
@@ -349,6 +388,8 @@ public static class Pim
                     case "DUE" when cur is not null && depth == 0: cur.Due = ParseTime(value, ps).When; break;
                     case "STATUS" when cur is not null && depth == 0: cur.Done = value.Trim().Equals("COMPLETED", StringComparison.OrdinalIgnoreCase); break;
                     case "COMPLETED" when cur is not null && depth == 0: cur.Done = true; break;
+                    case "PRIORITY" when cur is not null && depth == 0: cur.Priority = int.TryParse(value.Trim(), out var pr) && pr is >= 0 and <= 9 ? pr : 0; break;
+                    case "RRULE" when cur is not null && depth == 0: cur.Rule = value.Trim(); break;
                 }
             }
             catch (FormatException) { }   // a date that can't be read: the task without it
@@ -356,31 +397,40 @@ public static class Pim
         return list;
     }
 
-    /// <summary>One task as an .ics with a VTODO. ponytail: written fresh, so properties Mail Labs doesn't show (priority, alarms) aren't kept.</summary>
+    /// <summary>One task as an .ics with a VTODO: the one the server sent (<see cref="TaskItem.Raw"/>) with only what changed rewritten, so alarms and the rest survive.</summary>
     public static string WriteTodo(TaskItem t)
     {
+        var cal = t.Raw.Length > 0 ? Parse(t.Raw).FirstOrDefault(c => c.Name == "VCALENDAR") : null;
+        if (cal is null)
+        {
+            cal = new Comp("VCALENDAR");
+            cal.Props.Add("VERSION:2.0");
+            cal.Props.Add("PRODID:-//Protagonist Labs//Mail Labs//EN");
+        }
+        var todo = cal.Children.FirstOrDefault(c => c.Name == "VTODO");
+        if (todo is null) { todo = new Comp("VTODO"); todo.Props.Add("UID:" + t.Uid); cal.Children.Add(todo); }
+        todo.Set("DTSTAMP", "DTSTAMP:" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", Inv));
+        todo.SetValue("SUMMARY", t.Title, Unescape, Escape, "SUMMARY:");
+        todo.SetValue("DESCRIPTION", t.Notes, Unescape, Escape, "DESCRIPTION:");
+        if ((todo.Line("DUE") is { } due ? Read(due)?.When : null) != t.Due)
+            todo.Set("DUE", t.Due is { } d ? "DUE:" + Utc(d) : null);
+        todo.Set("STATUS", "STATUS:" + (t.Done ? "COMPLETED" : "NEEDS-ACTION"));
+        if (t.Done) { todo.Set("PERCENT-COMPLETE", "PERCENT-COMPLETE:100"); if (todo.Find("COMPLETED") < 0) todo.Props.Add("COMPLETED:" + Utc(DateTime.Now)); }
+        else { todo.Remove("COMPLETED"); todo.Remove("PERCENT-COMPLETE"); }
+        todo.SetValue("PRIORITY", t.Priority == 0 ? "" : t.Priority.ToString(Inv), v => v.Trim() == "0" ? "" : v.Trim(), v => v, "PRIORITY:");
+        todo.SetValue("RRULE", t.Rule, v => v.Trim(), v => v, "RRULE:");
         var sb = new StringBuilder();
-        var todo = new Comp("VTODO");
-        todo.Props.Add("UID:" + t.Uid);
-        todo.Props.Add("DTSTAMP:" + DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", Inv));
-        todo.Props.Add("SUMMARY:" + Escape(t.Title));
-        if (t.Notes.Length > 0) todo.Props.Add("DESCRIPTION:" + Escape(t.Notes));
-        if (t.Due is { } due) todo.Props.Add("DUE:" + due.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", Inv));
-        todo.Props.Add("STATUS:" + (t.Done ? "COMPLETED" : "NEEDS-ACTION"));
-        if (t.Done) todo.Props.Add("PERCENT-COMPLETE:100");
-        var cal = new Comp("VCALENDAR");
-        cal.Props.Add("VERSION:2.0");
-        cal.Props.Add("PRODID:-//Protagonist Labs//Mail Labs//EN");
-        cal.Children.Add(todo);
         Write(cal, sb);
         return sb.ToString();
     }
 
-    public static string WriteIcs(IEnumerable<CalEvent> events)
+    /// <param name="method">RFC 5546 METHOD for an invitation sent by mail (REQUEST, REPLY, CANCEL); null for a calendar file.</param>
+    public static string WriteIcs(IEnumerable<CalEvent> events, string? method = null)
     {
         var cal = new Comp("VCALENDAR");
         cal.Props.Add("VERSION:2.0");
         cal.Props.Add("PRODID:-//Protagonist Labs//Mail Labs//EN");
+        if (method is not null) cal.Props.Add("METHOD:" + method);
         var zones = new Dictionary<string, Comp>(StringComparer.OrdinalIgnoreCase);
         var vevents = new List<Comp>();
         foreach (var e in events) vevents.AddRange(EventComps(e, zones));
@@ -434,6 +484,28 @@ public static class Pim
             v.SetValue("LOCATION", ev.Location, Unescape, Escape, "LOCATION:");
             v.SetValue("DESCRIPTION", ev.Notes, Unescape, Escape, "DESCRIPTION:");
             if (recurrenceId is not null) return;
+            if (ev.Sequence > 0) v.Set("SEQUENCE", "SEQUENCE:" + ev.Sequence.ToString(Inv));
+            // the people: rewritten only when someone or an answer changed, so ROLE, RSVP and the rest stay otherwise
+            var people = v.Props.Select(Head).Where(h => h?.Name == "ATTENDEE").Select(h => ReadAttendee(h!.Value.Params, h.Value.Value)).ToList();
+            if (Mailto(v.Value("ORGANIZER") ?? "") != ev.Organizer || !people.SequenceEqual(ev.Attendees))
+            {
+                v.Remove("ORGANIZER"); v.Remove("ATTENDEE");
+                if (ev.Organizer.Length > 0) v.Props.Add("ORGANIZER:mailto:" + ev.Organizer);
+                foreach (var a in ev.Attendees)
+                    v.Props.Add("ATTENDEE;" + (a.Name.Length > 0 ? "CN=\"" + a.Name.Replace("\"", "") + "\";" : "") + "PARTSTAT=" + a.Status + ";RSVP=TRUE:mailto:" + a.Email);
+            }
+            if (ev.Alarm is { } alarm && Alarm(v) != alarm)
+            {
+                v.Children.RemoveAll(c => c.Name == "VALARM");
+                if (alarm >= 0)
+                {
+                    var al = new Comp("VALARM");
+                    al.Props.Add("ACTION:DISPLAY");
+                    al.Props.Add("DESCRIPTION:" + Escape(ev.Title));
+                    al.Props.Add("TRIGGER:-PT" + alarm.ToString(Inv) + "M");
+                    v.Children.Add(al);
+                }
+            }
             if (v.Value("RRULE")?.Trim() != ev.Rule) v.Set("RRULE", ev.Rule.Length > 0 ? "RRULE:" + Until(ev.Rule) : null);
             var old = v.Props.Select(Head).Where(h => h?.Name == "EXDATE")
                 .SelectMany(h => h!.Value.Value.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => Read((h.Value.Name, h.Value.Params, x))?.When)).ToHashSet();
@@ -462,6 +534,10 @@ public static class Pim
             return string.Join(";", parts);
         }
     }
+
+    /// <summary>The minutes before the start of a VEVENT's first alarm, -1 for none.</summary>
+    static int Alarm(Comp v) => v.Children.Where(c => c.Name == "VALARM").Select(c => c.Value("TRIGGER")).FirstOrDefault(t => t is not null) is { } t
+        ? Math.Max(0, (int)-ParseDuration(t.Trim()).TotalMinutes) : -1;
 
     static string Utc(DateTime local) => DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", Inv);
 

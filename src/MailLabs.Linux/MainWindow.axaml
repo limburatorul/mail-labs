@@ -420,7 +420,12 @@
               </Border>
               <Border x:Name="InviteBanner" Classes="notice" IsVisible="False">
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add to calendar'}" Click="AddInvite_Click" />
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button x:Name="InviteAccept" Classes="pill" Tag="ACCEPTED" Content="{local:T 'Accept'}" Click="InviteAnswer_Click" />
+                    <Button x:Name="InviteMaybe" Classes="pill" Tag="TENTATIVE" Content="{local:T 'Maybe'}" Click="InviteAnswer_Click" />
+                    <Button x:Name="InviteDecline" Classes="pill" Tag="DECLINED" Content="{local:T 'Decline'}" Click="InviteAnswer_Click" />
+                    <Button x:Name="InviteAdd" Classes="pill" Content="{local:T 'Add to calendar'}" Click="AddInvite_Click" />
+                  </StackPanel>
                   <TextBlock Classes="noticeIcon" Text="{x:Static local:Icons.Calendar}" />
                   <TextBlock x:Name="InviteText" Classes="noticeText" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
@@ -749,6 +754,9 @@
             <TextBlock Text="{local:T 'Name'}" Classes="label" /><TextBox x:Name="CName" Margin="0,0,0,14" />
             <TextBlock Text="{local:T 'Email'}" Classes="label" /><TextBox x:Name="CEmail" Margin="0,0,0,14" />
             <TextBlock Text="{local:T 'Phone'}" Classes="label" /><TextBox x:Name="CPhone" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Company'}" Classes="label" /><TextBox x:Name="CCompany" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Postal address'}" Classes="label" /><TextBox x:Name="CAddress" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" Margin="0,0,0,14" />
+            <TextBlock Text="{local:T 'Birthday'}" Classes="label" /><CalendarDatePicker x:Name="CBirthday" Width="200" Margin="0,0,0,14" AutomationProperties.Name="{local:T 'Birthday'}" />
             <TextBlock Text="{local:T 'Notes'}" Classes="label" /><TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button x:Name="CSave" Classes="pill primary" Content="{local:T 'Save'}" Click="ContactSave_Click" />
@@ -782,7 +790,10 @@
                           <TextBlock Text="{Binding DueText}" FontSize="12" Foreground="{Binding Overdue, Converter={x:Static local:Conv.OverdueFore}}" />
                         </Border>
                         <Button Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Cursor="Hand" Click="TaskOpen_Click">
-                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{Binding Done, Converter={x:Static local:Conv.DoneFore}}" TextDecorations="{Binding Done, Converter={x:Static local:Conv.DoneStrike}}" />
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PriorityText}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{Binding High, Converter={x:Static local:Conv.OverdueFore}}" />
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{Binding Done, Converter={x:Static local:Conv.DoneFore}}" TextDecorations="{Binding Done, Converter={x:Static local:Conv.DoneStrike}}" />
+                          </StackPanel>
                         </Button>
                       </DockPanel>
                     </Border>
@@ -803,6 +814,7 @@
             <Button Classes="icon" Content="{x:Static local:Icons.ChevronLeft}" Click="MonthPrev_Click" ToolTip.Tip="{local:T 'Previous month'}" />
             <Button Classes="icon" Content="{x:Static local:Icons.ChevronRight}" Click="MonthNext_Click" ToolTip.Tip="{local:T 'Next month'}" />
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <Button x:Name="CalAgendaButton" Classes="pill" Content="{local:T 'Agenda'}" Click="CalAgenda_Click" />
               <Button Classes="pill" Content="{local:T 'Today'}" Click="Today_Click" />
               <Button Classes="icon" Content="{x:Static local:Icons.Download}" ToolTip.Tip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
               <Button Classes="icon" Content="{x:Static local:Icons.Upload}" ToolTip.Tip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
@@ -810,8 +822,13 @@
             </StackPanel>
             <TextBlock x:Name="MonthTitle" Classes="largeTitle" VerticalAlignment="Center" Margin="10,0,0,0" />
           </DockPanel>
+          <TextBox x:Name="CalSearch" DockPanel.Dock="Top" PlaceholderText="{local:T 'Search events'}" Margin="4,0,4,10" IsVisible="False" TextChanged="CalSearch_TextChanged"
+                   AutomationProperties.Name="{local:T 'Search events'}" />
           <UniformGrid x:Name="WeekDays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4" />
-          <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />
+          <Grid>
+            <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />
+            <ScrollViewer x:Name="AgendaView" IsVisible="False"><StackPanel x:Name="AgendaList" Margin="4,0" /></ScrollViewer>
+          </Grid>
         </DockPanel>
       </Border>
       <Border Grid.Column="2" Classes="card" Padding="14">

@@ -86,7 +86,8 @@ public partial class MainWindow
         editing = c;
         ContactEmpty.Visibility = Visibility.Collapsed;
         ContactForm.Visibility = Visibility.Visible;
-        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes; CCompany.Text = c.Company; CAddress.Text = c.Address;
+        CBirthday.SelectedDate = BirthdayDate(c.Birthday);
         // Which address book: offered when there is more than this computer's. A read-only one opens to look at only.
         var books = DavSync.AddressBooks();
         if (!books.Any(b => b.Id == c.Book)) books.Add(DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) ?? DavSync.Local(true));
@@ -99,6 +100,10 @@ public partial class MainWindow
         ContactSaveButton.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
         ContactDeleteButton.Visibility = canEdit && c.Id > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>"1990-05-01" as a date; "--05-01" (no year) in this year.</summary>
+    static DateTime? BirthdayDate(string b) =>
+        DateTime.TryParseExact(b.StartsWith("--") ? DateTime.Today.Year + b[1..] : b, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     void ContactNew_Click(object sender, RoutedEventArgs e)
     {
@@ -120,6 +125,9 @@ public partial class MainWindow
         }
         if (email.Length == 0 && CName.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Give it a name.")); return; }
         editing.Name = CName.Text.Trim(); editing.Email = email; editing.Phone = CPhone.Text.Trim(); editing.Notes = CNotes.Text;
+        editing.Company = CCompany.Text.Trim(); editing.Address = CAddress.Text.Trim();
+        // one without the year keeps it that way unless the day itself is changed
+        editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         editing.Book = lastBook = book;
         try { Store.SaveContact(editing); }
         catch (Microsoft.Data.Sqlite.SqliteException) { Dialogs.Tell(this, T("Another contact already has this address.")); return; }
@@ -164,11 +172,24 @@ public partial class MainWindow
     {
         var culture = CultureInfo.CurrentCulture;
         string view = s.CalendarView;
-        foreach (var b in new[] { CalDayButton, CalWeekButton, CalMonthButton })
+        foreach (var b in new[] { CalDayButton, CalWeekButton, CalMonthButton, CalAgendaButton })
             b.Style = (Style)FindResource((string)b.Tag == view ? "PrimaryPill" : "Pill");
-        bool timeGrid = view is "day" or "week";
+        bool timeGrid = view is "day" or "week" or "agenda";
         MonthGrid.Visibility = WeekDays.Visibility = timeGrid ? Visibility.Collapsed : Visibility.Visible;
         TimeView.Visibility = timeGrid ? Visibility.Visible : Visibility.Collapsed;
+        CalSearchRow.Visibility = view == "agenda" ? Visibility.Visible : Visibility.Collapsed;
+        if (view == "agenda")
+        {
+            // What comes in the next two months; a search looks a year back and two ahead.
+            var q = CalSearch.Text.Trim();
+            var (from, to) = q.Length == 0 ? (DateTime.Today, DateTime.Today.AddDays(60)) : (DateTime.Today.AddYears(-1), DateTime.Today.AddYears(2));
+            MonthTitle.Text = q.Length == 0 ? T("Coming up") : T("Search");
+            var found = await Task.Run(() => Store.Occurrences(from, to).Where(ev => q.Length == 0 && ev.End > DateTime.Now
+                || q.Length > 0 && (Store.Fold(ev.Title + " " + ev.Location + " " + ev.Notes).Contains(Store.Fold(q), StringComparison.OrdinalIgnoreCase))).ToList());
+            DrawAgenda(found, culture);
+            ShowDay(await Task.Run(() => Store.Occurrences(day, day.AddDays(1))), culture);
+            return;
+        }
         if (timeGrid)
         {
             int days = view == "week" ? 7 : 1;
@@ -379,6 +400,38 @@ public partial class MainWindow
         scroll.ScrollChanged += (_, e) => { if (e.VerticalChange != 0 && scroll.IsLoaded) lastTimeOffset = scroll.VerticalOffset; };
     }
     double lastTimeOffset = 7 * HourHeight;
+
+    /// <summary>The agenda: the events as a list under their days.</summary>
+    void DrawAgenda(List<CalEvent> events, CultureInfo culture)
+    {
+        TimeView.Children.Clear();
+        var list = new StackPanel { Margin = new Thickness(4, 0, 4, 0) };
+        if (events.Count == 0) list.Children.Add(new TextBlock { Text = CalSearch.Text.Trim().Length > 0 ? T("No events found.") : T("Nothing in the next two months."), Style = (Style)FindResource("Hint") });
+        foreach (var g in events.GroupBy(ev => ev.Start.Date).OrderBy(g => g.Key))
+        {
+            list.Children.Add(new TextBlock
+            {
+                Text = culture.TextInfo.ToTitleCase(g.Key.ToString("D", culture)), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4),
+                Foreground = g.Key == DateTime.Today ? (Brush)FindResource("Accent") : (Brush)FindResource("Text1"),
+            });
+            foreach (var ev in g)
+            {
+                var text = (ev.AllDay ? T("All day") : ev.Start.ToString("t", culture) + " – " + ev.End.ToString("t", culture)) + "   " + ev.Title + (ev.Location.Length > 0 ? " · " + ev.Location : "");
+                var line = new DockPanel();
+                line.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = ColorBrush.Of(ev.Color) ?? (Brush)FindResource("Accent"), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = (Brush)FindResource("Text0") });
+                var row = new Border { Child = line, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8), Background = Brushes.Transparent, Cursor = Cursors.Hand, Tag = ev, ToolTip = text };
+                System.Windows.Automation.AutomationProperties.SetName(row, text);
+                row.MouseEnter += (_, _) => row.Background = (Brush)FindResource("RowHover");
+                row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
+                row.MouseLeftButtonUp += (_, e) => EventOpen_Click(row, e);
+                list.Children.Add(row);
+            }
+        }
+        TimeView.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+    }
+
+    void CalSearch_TextChanged(object sender, TextChangedEventArgs e) => RefreshCalendar();
     void Today_Click(object sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
     void EventNew_Click(object sender, RoutedEventArgs e) => NewEventOn(day);
 
@@ -386,33 +439,52 @@ public partial class MainWindow
     {
         var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
         var ev = new CalEvent { Start = start, End = start.AddHours(1), Calendar = DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local" };
-        if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); lastCalendar = ev.Calendar; RefreshCalendar(); }
+        if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); lastCalendar = ev.Calendar; RefreshCalendar(); OfferInvitation(ev.Id); }
     }
 
-    void EventOpen_Click(object sender, RoutedEventArgs e)
+    /// <summary>An event with people invited, saved by its organizer: the invitation (or its change) goes to them when the user says so.</summary>
+    async void OfferInvitation(long id)
+    {
+        if (Store.Event(id) is not { Attendees.Count: > 0 } ev || !Invites.Organizing(ev) || Invites.From(ev) is not { } a) return;
+        if (!Dialogs.Confirm(this, N(ev.Attendees.Count, "Send the invitation to {0} person?", "Send the invitation to {0} people?"), T("Send"))) return;
+        if (await Invites.SendInvitation(a, ev) is { } error) Dialogs.Tell(this, T("The invitation couldn't be sent: {0}", error));
+        RefreshCalendar();
+    }
+
+    /// <summary>A meeting we organize, about to be deleted: those invited are told when the user says so.</summary>
+    async Task OfferCancel(long id)
+    {
+        if (Store.Event(id) is not { Attendees.Count: > 0 } ev || !Invites.Organizing(ev) || Invites.From(ev) is not { } a) return;
+        if (!Dialogs.Confirm(this, N(ev.Attendees.Count, "Tell the {0} person invited that it's cancelled?", "Tell the {0} people invited that it's cancelled?"), T("Send"))) return;
+        if (await Invites.SendCancel(a, ev) is { } error) Dialogs.Tell(this, T("The cancellation couldn't be sent: {0}", error));
+    }
+
+    async void EventOpen_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not CalEvent ev) return;
+        if (ev.Calendar == Store.Birthday) { OpenBirthday(ev); return; }
         var (rule, calendar) = (ev.Rule, ev.Calendar);
         var result = Dialogs.EditEvent(this, ev);
         if (result is false) return;
         if (!ev.IsOccurrence)
         {
-            if (result is true) Store.SaveEvent(ev);
-            else Store.DeleteEvent(ev.Id);   // null: Delete was pressed
+            if (result is true) { Store.SaveEvent(ev); OfferInvitation(ev.Id); }
+            else { await OfferCancel(ev.Id); Store.DeleteEvent(ev.Id); }   // null: Delete was pressed
         }
         // One occurrence of a series: this one, or all of them. A new repeat or another calendar can only be the series'.
         else if (result is null)
         {
             var answer = Dialogs.Ask(this, T("Delete only this event, or the whole series?"), [T("This event"), T("All events"), T("Cancel")]);
             if (answer == 0) Store.DeleteOccurrence(ev);
-            else if (answer == 1) Store.DeleteEvent(ev.Id);
+            else if (answer == 1) { await OfferCancel(ev.Id); Store.DeleteEvent(ev.Id); }
         }
-        else if (ev.Rule != rule || ev.Calendar != calendar) Store.SaveSeries(ev);
+        else if (ev.Rule != rule || ev.Calendar != calendar) { Store.SaveSeries(ev); OfferInvitation(ev.Id); }
         else
         {
             var answer = Dialogs.Ask(this, T("Change only this event, or the whole series?"), [T("This event"), T("All events"), T("Cancel")]);
             if (answer == 0) Store.SaveOccurrence(ev);
             else if (answer == 1) Store.SaveSeries(ev);
+            if (answer is 0 or 1) OfferInvitation(ev.Id);
         }
         lastCalendar = ev.Calendar;
         RefreshCalendar();   // also puts back what a cancelled answer left changed in memory
@@ -434,15 +506,27 @@ public partial class MainWindow
         if (d.ShowDialog(this) == true) File.WriteAllText(d.FileName, Pim.WriteIcs(Store.Events(DateTime.MinValue, DateTime.MaxValue)));
     }
 
-    /// <summary>A notification 15 minutes before each event (and when an all-day event's day starts), once.</summary>
+    /// <summary>A birthday opens its contact.</summary>
+    void OpenBirthday(CalEvent ev)
+    {
+        if (!long.TryParse(ev.Uid["birthday-".Length..], out var id)) return;
+        RailContacts.IsChecked = true;
+        ContactSearch.Text = "";
+        Dispatcher.BeginInvoke(async () =>
+        {
+            var c = await Task.Run(() => Store.Contacts().FirstOrDefault(x => x.Id == id));
+            if (c is not null) { ContactList.SelectedItem = (ContactList.ItemsSource as List<Contact>)?.FirstOrDefault(x => x.Id == id); ShowContact(c); }
+        }, DispatcherPriority.Background);
+    }
+
+    /// <summary>A notification at each event's reminder (15 minutes before unless it says otherwise; an all-day event when its day starts), once.</summary>
     void Remind()
     {
         var now = DateTime.Now;
         RemindTasks(now);
-        foreach (var ev in Store.Occurrences(now, now.AddMinutes(16)))
+        foreach (var ev in Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)))
         {
-            if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
-            if (ev.AllDay && ev.Start.Date != now.Date) continue;
+            if (ev.Alarm == -1 || ev.RemindAt > now || ev.RemindAt < now.AddMinutes(-2) || ev.End < now) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
             tray?.ShowBalloonTip(8000, ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""), System.Windows.Forms.ToolTipIcon.None);
         }

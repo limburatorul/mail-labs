@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     PgpStatus? currentPgp;
     Action? pgpAction;          // what the OpenPGP banner's button does
     bool remoteAllowed;
-    List<CalEvent> invite = [];
+    Invites.Invite? invite;
     int listVersion;
     bool early;   // the inbox's list was asked for before the tree selected it
     readonly HashSet<long> dirty = [];
@@ -820,14 +820,7 @@ public partial class MainWindow : Window
         // Still encrypted (no key, no passphrase): its parts are the ciphertext, nothing to open.
         Attachments.ItemsSource = AttachmentIndex.Encrypted(mime) ? null : mime.Attachments.Where(a => !AttachmentIndex.CryptoPart(a)).Select(a => new AttachmentItem(Label(a), a)).ToList();
 
-        var cal = mime.BodyParts.OfType<TextPart>().FirstOrDefault(p => p.ContentType.IsMimeType("text", "calendar") || (p.FileName ?? "").EndsWith(".ics", StringComparison.OrdinalIgnoreCase));
-        invite = cal is null ? [] : Pim.ReadIcs(cal.Text);
-        if (invite.Count > 0)
-        {
-            var e = invite[0];
-            InviteText.Text = $"{e.Title} · {e.Start:f}" + (e.Location.Length > 0 ? " · " + e.Location : "");
-            InviteBanner.Visibility = Visibility.Visible;
-        }
+        ShowInvite(mime);
         ShowReceipt(m, mime);
         pageWanted = true;
         Web.CoreWebView2?.Navigate("https://mail.local/view?" + m.Id + (remoteAllowed ? "r" : ""));
@@ -924,10 +917,44 @@ public partial class MainWindow : Window
         Show(m);
     }
 
+    /// <summary>An invitation (Accept / Maybe / Decline), a calendar file (Add), a cancellation (Remove) or an answer (applied to our copy).</summary>
+    void ShowInvite(MimeKit.MimeMessage mime)
+    {
+        invite = Invites.Read(mime);
+        if (invite is null) return;
+        if (Invites.ApplyReply(invite)) RefreshCalendar();
+        var (text, buttons) = Invites.Describe(invite);
+        if (text.Length == 0) return;
+        InviteText.Text = text;
+        InviteAccept.Visibility = InviteMaybe.Visibility = InviteDecline.Visibility = buttons == "answer" ? Visibility.Visible : Visibility.Collapsed;
+        InviteAdd.Visibility = buttons is "add" or "remove" ? Visibility.Visible : Visibility.Collapsed;
+        InviteAdd.Content = buttons == "remove" ? T("Remove from calendar") : T("Add to calendar");
+        InviteBanner.Visibility = Visibility.Visible;
+    }
+
     void AddInvite_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var ev in invite) Store.SaveEvent(ev);
-        InviteText.Text = T("Added to your calendar.");
+        if (invite is null) return;
+        if (invite.Method == "CANCEL") { Invites.Remove(invite); InviteText.Text = T("Removed from your calendar."); }
+        else
+        {
+            invite.Event.Calendar = DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local";
+            Store.SaveEvent(invite.Event);
+            InviteText.Text = T("Added to your calendar.");
+        }
+        InviteAdd.Visibility = Visibility.Collapsed;
+        RefreshCalendar();
+    }
+
+    async void InviteAnswer_Click(object sender, RoutedEventArgs e)
+    {
+        if (invite is null) return;
+        var status = (string)((FrameworkElement)sender).Tag;
+        InviteAccept.IsEnabled = InviteMaybe.IsEnabled = InviteDecline.IsEnabled = false;
+        var error = await Invites.Answer(invite, status, DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local");
+        InviteAccept.IsEnabled = InviteMaybe.IsEnabled = InviteDecline.IsEnabled = true;
+        if (error is not null) { Dialogs.Tell(this, T("The answer couldn't be sent: {0}", error)); return; }
+        InviteText.Text = Invites.Describe(invite).Text;
         RefreshCalendar();
     }
 

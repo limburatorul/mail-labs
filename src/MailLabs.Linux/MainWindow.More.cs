@@ -412,7 +412,8 @@ public partial class MainWindow
         editing = c;
         ContactEmpty.IsVisible = false;
         ContactForm.IsVisible = true;
-        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes;
+        CName.Text = c.Name; CEmail.Text = c.Email; CPhone.Text = c.Phone; CNotes.Text = c.Notes; CCompany.Text = c.Company; CAddress.Text = c.Address;
+        CBirthday.SelectedDate = BirthdayDate(c.Birthday);
         // this computer's address book first, then the synced ones that are on; a read-only one opens for reading
         var books = DavSync.AddressBooks();
         if (books.All(b => b.Id != c.Book) && DavSync.Collections().FirstOrDefault(b => b.Id == c.Book) is { } other) books.Add(other);
@@ -420,11 +421,16 @@ public partial class MainWindow
         CBook.SelectedItem = books.FirstOrDefault(b => b.Id == c.Book) ?? books[0];
         CBookRow.IsVisible = books.Count > 1;
         bool readOnly = !DavSync.CanEdit(c.Book);
-        foreach (var box in new[] { CName, CEmail, CPhone, CNotes }) box.IsReadOnly = readOnly;
+        foreach (var box in new[] { CName, CEmail, CPhone, CNotes, CCompany, CAddress }) box.IsReadOnly = readOnly;
+        CBirthday.IsEnabled = !readOnly;
         CBook.IsHitTestVisible = CBook.Focusable = !readOnly;
         CSave.IsVisible = CDelete.IsVisible = !readOnly;
         CReadOnly.IsVisible = readOnly;
     }
+
+    /// <summary>"1990-05-01" as a date; "--05-01" (no year) in this year.</summary>
+    static DateTime? BirthdayDate(string b) =>
+        DateTime.TryParseExact(b.StartsWith("--") ? DateTime.Today.Year + b[1..] : b, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     void ContactNew_Click(object? sender, RoutedEventArgs e) { ContactList.SelectedItem = null; ShowContact(new Contact()); CName.Focus(); }
 
@@ -438,6 +444,9 @@ public partial class MainWindow
         if (needsAddress && (!MailboxAddress.TryParse(email, out _) || !email.Contains('@'))) { await Dialogs.Tell(this, T("That email address doesn't look right.")); return; }
         if (email.Length == 0 && (CName.Text ?? "").Trim().Length == 0 && (CPhone.Text ?? "").Trim().Length == 0) { CName.Focus(); return; }
         editing.Name = (CName.Text ?? "").Trim(); editing.Email = email; editing.Phone = (CPhone.Text ?? "").Trim(); editing.Notes = CNotes.Text ?? ""; editing.Book = book;
+        editing.Company = (CCompany.Text ?? "").Trim(); editing.Address = (CAddress.Text ?? "").Trim();
+        // one without the year keeps it that way unless the day itself is changed
+        editing.Birthday = CBirthday.SelectedDate is not { } bd ? "" : BirthdayDate(editing.Birthday) == bd.Date ? editing.Birthday : bd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var saving = editing;
         try { await Task.Run(() => Store.SaveContact(saving)); }
         catch (Microsoft.Data.Sqlite.SqliteException) { await Dialogs.Tell(this, T("Another contact already has this address.")); return; }
@@ -482,9 +491,57 @@ public partial class MainWindow
 
     IBrush? Res(string key) => Application.Current?.FindResource(Application.Current.ActualThemeVariant, key) as IBrush;
 
+    bool agenda;
+
+    void CalAgenda_Click(object? sender, RoutedEventArgs e) { agenda = !agenda; RefreshCalendar(); }
+    void CalSearch_TextChanged(object? sender, TextChangedEventArgs e) { if (agenda) RefreshCalendar(); }
+
+    /// <summary>The agenda: what comes in the next two months as a list under its days; a search looks a year back and two ahead.</summary>
+    async Task DrawAgenda(CultureInfo culture)
+    {
+        var q = (CalSearch.Text ?? "").Trim();
+        var (from, to) = q.Length == 0 ? (DateTime.Today, DateTime.Today.AddDays(60)) : (DateTime.Today.AddYears(-1), DateTime.Today.AddYears(2));
+        MonthTitle.Text = q.Length == 0 ? T("Coming up") : T("Search");
+        var found = await Task.Run(() => Store.Occurrences(from, to).Where(ev => q.Length == 0 && ev.End > DateTime.Now
+            || q.Length > 0 && Store.Fold(ev.Title + " " + ev.Location + " " + ev.Notes).Contains(Store.Fold(q), StringComparison.OrdinalIgnoreCase)).ToList());
+        AgendaList.Children.Clear();
+        if (found.Count == 0) AgendaList.Children.Add(new TextBlock { Text = q.Length > 0 ? T("No events found.") : T("Nothing in the next two months."), Classes = { "hint" } });
+        foreach (var g in found.GroupBy(ev => ev.Start.Date).OrderBy(g => g.Key))
+        {
+            AgendaList.Children.Add(new TextBlock
+            {
+                Text = culture.TextInfo.ToTitleCase(g.Key.ToString("D", culture)), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 4),
+                Foreground = g.Key == DateTime.Today ? Res("Accent") : Res("Text1"),
+            });
+            foreach (var ev in g)
+            {
+                var text = (ev.AllDay ? T("All day") : ev.Start.ToString("t", culture) + " – " + ev.End.ToString("t", culture)) + "   " + ev.Title + (ev.Location.Length > 0 ? " · " + ev.Location : "");
+                var line = new DockPanel();
+                line.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 8, Height = 8, Fill = Dialogs.CalendarBrush(ev.Color), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+                line.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Res("Text0") });
+                var row = new Button { Content = line, DataContext = ev, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(8, 6), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+                Avalonia.Automation.AutomationProperties.SetName(row, text);
+                row.Click += EventOpen_Click;
+                AgendaList.Children.Add(row);
+            }
+        }
+    }
+
     async void RefreshCalendar()
     {
         var culture = CultureInfo.CurrentCulture;
+        CalAgendaButton.Classes.Set("primary", agenda);
+        CalSearch.IsVisible = AgendaView.IsVisible = agenda;
+        MonthGrid.IsVisible = WeekDays.IsVisible = !agenda;
+        if (agenda)
+        {
+            await DrawAgenda(culture);
+            DayTitle.Text = culture.TextInfo.ToTitleCase(day.ToString("D", culture));
+            var todays = await Task.Run(() => Store.Occurrences(day, day.AddDays(1)));
+            DayEvents.ItemsSource = todays;
+            NoEvents.IsVisible = todays.Count == 0;
+            return;
+        }
         MonthTitle.Text = culture.TextInfo.ToTitleCase(month.ToString("MMMM yyyy", culture));
         int offset = ((int)month.DayOfWeek - (int)culture.DateTimeFormat.FirstDayOfWeek + 7) % 7;
         var start = month.AddDays(-offset);
@@ -554,11 +611,40 @@ public partial class MainWindow
         lastCalendar = ev.Calendar;
         await Task.Run(() => Store.SaveEvent(ev));
         RefreshCalendar();
+        await OfferInvitation(ev.Id);
+    }
+
+    /// <summary>An event with people invited, saved by its organizer: the invitation (or its change) goes to them when the user says so.</summary>
+    async Task OfferInvitation(long id)
+    {
+        if (Store.Event(id) is not { Attendees.Count: > 0 } ev || !Invites.Organizing(ev) || Invites.From(ev) is not { } a) return;
+        if (!await Dialogs.Confirm(this, N(ev.Attendees.Count, "Send the invitation to {0} person?", "Send the invitation to {0} people?"), T("Send"))) return;
+        if (await Invites.SendInvitation(a, ev) is { } error) await Dialogs.Tell(this, T("The invitation couldn't be sent: {0}", error));
+        RefreshCalendar();
+    }
+
+    /// <summary>A meeting we organize, about to be deleted: those invited are told when the user says so.</summary>
+    async Task OfferCancel(long id)
+    {
+        if (Store.Event(id) is not { Attendees.Count: > 0 } ev || !Invites.Organizing(ev) || Invites.From(ev) is not { } a) return;
+        if (!await Dialogs.Confirm(this, N(ev.Attendees.Count, "Tell the {0} person invited that it's cancelled?", "Tell the {0} people invited that it's cancelled?"), T("Send"))) return;
+        if (await Invites.SendCancel(a, ev) is { } error) await Dialogs.Tell(this, T("The cancellation couldn't be sent: {0}", error));
+    }
+
+    /// <summary>A birthday opens its contact.</summary>
+    async Task OpenBirthday(CalEvent ev)
+    {
+        if (!long.TryParse(ev.Uid["birthday-".Length..], out var id)) return;
+        RailContacts.IsChecked = true;
+        ContactSearch.Text = "";
+        var c = await Task.Run(() => Store.Contacts().FirstOrDefault(x => x.Id == id));
+        if (c is not null) ShowContact(c);
     }
 
     async void EventOpen_Click(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not CalEvent shown) return;
+        if (shown.Calendar == Store.Birthday) { await OpenBirthday(shown); return; }
         var ev = shown.Clone();   // the day list keeps what it shows until it reloads
         var result = await Dialogs.EditEvent(this, ev);
         if (result is false) return;
@@ -568,6 +654,7 @@ public partial class MainWindow
             int which = await Dialogs.Ask(this, result is true ? T("Change only this event, or the whole series?") : T("Delete only this event, or the whole series?"),
                 [T("This event"), T("All events"), T("Cancel")], danger: result is null);
             if (which is not (0 or 1)) return;
+            if (result is null && which == 1) await OfferCancel(ev.Id);
             await Task.Run(() =>
             {
                 if (result is true && which == 0) Store.SaveOccurrence(ev);
@@ -576,9 +663,14 @@ public partial class MainWindow
                 else Store.DeleteEvent(ev.Id);
             });
         }
-        else await Task.Run(() => { if (result is true) Store.SaveEvent(ev); else Store.DeleteEvent(ev.Id); });
+        else
+        {
+            if (result is null) await OfferCancel(ev.Id);
+            await Task.Run(() => { if (result is true) Store.SaveEvent(ev); else Store.DeleteEvent(ev.Id); });
+        }
         if (result is true) lastCalendar = ev.Calendar;
         RefreshCalendar();
+        if (result is true) await OfferInvitation(ev.Id);
     }
 
     async void IcsImport_Click(object? sender, RoutedEventArgs e)
@@ -599,10 +691,10 @@ public partial class MainWindow
     void Remind()
     {
         var now = DateTime.Now;
-        foreach (var ev in Store.Occurrences(now, now.AddMinutes(16)))
+        // at each event's reminder: 15 minutes before unless it says otherwise, an all-day one when its day starts
+        foreach (var ev in Store.Occurrences(now.AddMinutes(-2), now.AddDays(8)))
         {
-            if (ev.Start < now.AddMinutes(-1) && !ev.AllDay) continue;
-            if (ev.AllDay && ev.Start.Date != now.Date) continue;
+            if (ev.Alarm == -1 || ev.RemindAt > now || ev.RemindAt < now.AddMinutes(-2) || ev.End < now) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
             Desktop.Notify(ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""));
         }
@@ -633,6 +725,7 @@ public partial class MainWindow
     void TaskDone_Click(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not TaskItem t) return;
+        t.Advance();   // a repeating one comes back with its next due date
         Store.SaveTask(t);
         RefreshTasks();
     }
@@ -640,7 +733,7 @@ public partial class MainWindow
     async void TaskOpen_Click(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not TaskItem t) return;
-        var r = await Dialogs.EditTask(this, t);
+        var r = await Dialogs.EditTask(this, t, OpenByMsgId);
         if (r is true) Store.SaveTask(t);
         else if (r is null) Store.DeleteTask(t.Id);
         else return;
@@ -653,9 +746,11 @@ public partial class MainWindow
     {
         var m = Messages.SelectedItem as Msg ?? current;
         if (m is null) return;
-        var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()) };
+        var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()), MsgId = m.MessageId };
         if (await Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = T("Task added."); }
     }
+
+    void OpenByMsgId(string msgid) { if (Store.MessageByMsgId(msgid) is { } m) GoTo(m.Folder, m.Id); }
 
     // ---------- updates ----------
 

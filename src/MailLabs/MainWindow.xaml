@@ -944,7 +944,12 @@
                             </Border>
                             <Border x:Name="InviteBanner" Style="{StaticResource Notice}" Visibility="Collapsed">
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" VerticalAlignment="Center" Click="AddInvite_Click" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="InviteAccept" Content="{local:T 'Accept'}" Tag="ACCEPTED" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="0,0,4,0" Click="InviteAnswer_Click" />
+                                        <Button x:Name="InviteMaybe" Content="{local:T 'Maybe'}" Tag="TENTATIVE" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Margin="0,0,4,0" Click="InviteAnswer_Click" />
+                                        <Button x:Name="InviteDecline" Content="{local:T 'Decline'}" Tag="DECLINED" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="InviteAnswer_Click" />
+                                        <Button x:Name="InviteAdd" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="AddInvite_Click" />
+                                    </StackPanel>
                                     <TextBlock Text="&#xE787;" Style="{StaticResource NoticeIcon}" />
                                     <TextBlock x:Name="InviteText" Style="{StaticResource NoticeText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
@@ -1072,6 +1077,12 @@
                         <TextBox x:Name="CEmail" Margin="0,0,0,14" />
                         <TextBlock Text="{local:T 'Phone'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CPhone" Margin="0,0,0,14" />
+                        <TextBlock Text="{local:T 'Company'}" Style="{StaticResource Label}" />
+                        <TextBox x:Name="CCompany" Margin="0,0,0,14" />
+                        <TextBlock Text="{local:T 'Postal address'}" Style="{StaticResource Label}" />
+                        <TextBox x:Name="CAddress" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" Margin="0,0,0,14" />
+                        <TextBlock Text="{local:T 'Birthday'}" Style="{StaticResource Label}" />
+                        <DatePicker x:Name="CBirthday" Width="200" HorizontalAlignment="Left" Margin="0,0,0,14" AutomationProperties.Name="{local:T 'Birthday'}" />
                         <TextBlock Text="{local:T 'Notes'}" Style="{StaticResource Label}" />
                         <TextBox x:Name="CNotes" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90" Margin="0,0,0,18" />
                         </StackPanel>
@@ -1114,7 +1125,9 @@
                                                 </Border>
                                                 <Button Click="TaskOpen_Click" Cursor="Hand" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Background="Transparent">
                                                     <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter /></ControlTemplate></Button.Template>
-                                                    <TextBlock x:Name="Title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Text0}" />
+                                                    <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                                                        <Run x:Name="Mark" Text="{Binding PriorityText, Mode=OneWay}" FontWeight="Bold" Foreground="{DynamicResource Text2}" /><Run x:Name="Title" Text="{Binding Title, Mode=OneWay}" Foreground="{DynamicResource Text0}" />
+                                                    </TextBlock>
                                                 </Button>
                                             </DockPanel>
                                         </Border>
@@ -1125,6 +1138,7 @@
                                                 <Setter TargetName="DueChip" Property="Background" Value="{DynamicResource DangerTint}" />
                                                 <Setter TargetName="DueText" Property="Foreground" Value="{DynamicResource Danger}" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding High}" Value="True"><Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource Danger}" /></DataTrigger>
                                             <DataTrigger Binding="{Binding Done}" Value="True">
                                                 <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Text2}" />
                                                 <Setter TargetName="Title" Property="TextDecorations" Value="Strikethrough" />
@@ -1155,13 +1169,20 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="CalDayButton" Tag="day" Content="{local:T 'Day'}" Style="{StaticResource Pill}" Click="CalView_Click" />
                             <Button x:Name="CalWeekButton" Tag="week" Content="{local:T 'Week'}" Style="{StaticResource Pill}" Margin="4,0,0,0" Click="CalView_Click" />
-                            <Button x:Name="CalMonthButton" Tag="month" Content="{local:T 'Month'}" Style="{StaticResource Pill}" Margin="4,0,12,0" Click="CalView_Click" />
+                            <Button x:Name="CalMonthButton" Tag="month" Content="{local:T 'Month'}" Style="{StaticResource Pill}" Margin="4,0,0,0" Click="CalView_Click" />
+                            <Button x:Name="CalAgendaButton" Tag="agenda" Content="{local:T 'Agenda'}" Style="{StaticResource Pill}" Margin="4,0,12,0" Click="CalView_Click" />
                             <Button Content="{local:T 'Today'}" Style="{StaticResource Pill}" Click="Today_Click" />
                             <Button Content="&#xE896;" Style="{StaticResource ToolButton}" Margin="6,0,0,0" ToolTip="{local:T 'Import .ics'}" Click="IcsImport_Click" />
                             <Button Content="&#xE898;" Style="{StaticResource ToolButton}" ToolTip="{local:T 'Export all as .ics'}" Click="IcsExport_Click" />
                             <Button Content="{local:T 'New event'}" Style="{StaticResource PrimaryPill}" Margin="6,0,0,0" Click="EventNew_Click" />
                         </StackPanel>
                     </DockPanel>
+                    <Grid x:Name="CalSearchRow" DockPanel.Dock="Top" Margin="4,0,4,10" Visibility="Collapsed">
+                        <TextBox x:Name="CalSearch" Padding="34,7,10,7" TextChanged="CalSearch_TextChanged" ToolTip="{local:T 'Search events'}" AutomationProperties.Name="{local:T 'Search events'}" />
+                        <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" Foreground="{DynamicResource Text2}" IsHitTestVisible="False" HorizontalAlignment="Left" />
+                        <TextBlock Text="{local:T 'Search events'}" Margin="35,0,0,0" Foreground="{DynamicResource Text2}" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Text.IsEmpty, ElementName=CalSearch, Converter={StaticResource BoolVis}}" />
+                    </Grid>
                     <UniformGrid x:Name="WeekDays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,4" />
                     <Grid>
                         <UniformGrid x:Name="MonthGrid" Columns="7" Rows="6" />

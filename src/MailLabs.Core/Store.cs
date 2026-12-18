@@ -67,6 +67,40 @@ public sealed class TaskItem : Notify
     public string Href { get; set; } = "";
     public string ETag { get; set; } = "";
     public string Raw { get; set; } = "";
+    /// <summary>iCalendar PRIORITY: 0 none, 1–4 high, 5 medium, 6–9 low.</summary>
+    public int Priority { get; set; }
+    /// <summary>RRULE: done, a repeating task comes back with its next due date (<see cref="Advance"/>).</summary>
+    public string Rule { get; set; } = "";
+    /// <summary>The Message-ID of the mail it was made from; "" for none.</summary>
+    public string MsgId { get; set; } = "";
+    public string PriorityText => Priority switch { 0 => "", < 5 => "!! ", 5 => "! ", _ => "" };
+    public bool High => Priority is > 0 and < 5;
+
+    /// <summary>The priorities offered: none, high, medium, low (iCalendar 0, 1, 5, 9).</summary>
+    public static List<(int Value, string Text)> Priorities => [(0, T("None")), (1, T("High")), (5, T("Medium")), (9, T("Low"))];
+    /// <summary>The repeats offered (RRULE), with the task's own when it is another one ("Custom", kept as it is).</summary>
+    public static List<(string Rule, string Text)> Repeats(string current)
+    {
+        List<(string, string)> list = [("", T("Never")), ("FREQ=DAILY", T("Every day")), ("FREQ=WEEKLY", T("Every week")), ("FREQ=MONTHLY", T("Every month")), ("FREQ=YEARLY", T("Every year"))];
+        if (!list.Any(x => x.Item1 == current)) list.Add((current, T("Custom")));
+        return list;
+    }
+    public int PriorityChoice => Priority switch { 0 => 0, < 5 => 1, 5 => 5, _ => 9 };
+
+    /// <summary>A repeating task ticked done gets its next due date and stays to do: true when it did.</summary>
+    public bool Advance()
+    {
+        if (!done || Due is not { } d || RRule.Parse(Rule) is not { } r) return false;
+        int n = Math.Max(1, r.Interval);
+        var next = r.Freq switch
+        {
+            "DAILY" => d.AddDays(n), "WEEKLY" => d.AddDays(7 * n), "MONTHLY" => d.AddMonths(n), "YEARLY" => d.AddYears(n), _ => (DateTime?)null,
+        };
+        if (next is null) return false;
+        Due = next; Done = false;
+        return true;
+    }
+
     public string DueText => Due is { } d ? (d.Date == DateTime.Today ? T("Today, {0}", d.ToString("t")) : DayAndTime(d)) : "";
     public bool Overdue => !done && Due is { } d && d < DateTime.Now;
 }
@@ -558,7 +592,7 @@ public static partial class Store
 
     /// <summary>Contacts matching a name or address, most written-to first; <paramref name="book"/> limits them to one address book ("local" or a CardDAV collection).</summary>
     public static List<Contact> Contacts(string filter = "", string? book = null) => Query(
-        $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1) AND ($2 IS NULL OR book=$2) ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
+        $"SELECT {ContactCols} FROM contacts WHERE (name LIKE $1 OR email LIKE $1 OR company LIKE $1) AND ($2 IS NULL OR book=$2) ORDER BY uses DESC, name COLLATE NOCASE LIMIT 5000",
         ReadContact, "%" + filter + "%", book);
 
     /// <summary>The addresses (lower case) whose card has a picture in it, with the card (Avatars).</summary>
@@ -574,12 +608,13 @@ public static partial class Store
         bool local = k.Book == "local";
         if (!local && k.Uid.Length == 0) k.Uid = Guid.NewGuid().ToString();
         if (k.Id == 0 && local)
-            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, raw) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(email) WHERE book='local' DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END RETURNING id",
-                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Raw)[0];
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, raw, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(email) WHERE book='local' DO UPDATE SET name=CASE WHEN $1<>'' THEN $1 ELSE name END, phone=CASE WHEN $3<>'' THEN $3 ELSE phone END, notes=CASE WHEN $4<>'' THEN $4 ELSE notes END, company=CASE WHEN $7<>'' THEN $7 ELSE company END, address=CASE WHEN $8<>'' THEN $8 ELSE address END, birthday=CASE WHEN $9<>'' THEN $9 ELSE birthday END RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Raw, k.Company, k.Address, k.Birthday)[0];
         else if (k.Id == 0)
-            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, book, uid, raw, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1) RETURNING id",
-                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Book, k.Uid, k.Raw)[0];
-        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, dirty=CASE WHEN book='local' THEN 0 ELSE dirty+1 END WHERE id=$1", k.Id, k.Name, k.Email, k.Phone, k.Notes);
+            k.Id = Query(c, "INSERT INTO contacts(name, email, phone, notes, uses, book, uid, raw, dirty, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,$9,$10,$11) RETURNING id",
+                r => r.GetInt64(0), k.Name, k.Email, k.Phone, k.Notes, k.Uses, k.Book, k.Uid, k.Raw, k.Company, k.Address, k.Birthday)[0];
+        else Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, dirty=CASE WHEN book='local' THEN 0 ELSE dirty+1 END, company=$6, address=$7, birthday=$8 WHERE id=$1",
+            k.Id, k.Name, k.Email, k.Phone, k.Notes, k.Company, k.Address, k.Birthday);
         k.Dirty = !local;
         if (!local) DavDirty?.Invoke();
     }
@@ -621,12 +656,13 @@ public static partial class Store
         using var c = Open();
         LeaveCalendar(c, e);
         e.Id = Query(c, """
-            INSERT INTO events(uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, raw, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+            INSERT INTO events(uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, raw, dirty, alarm, organizer, attendees, seq)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
             ON CONFLICT(calendar, uid) DO UPDATE SET title=$2, start=$3, end=$4, allday=$5, location=$6, notes=$7, rrule=$9, exdates=$10, tzid=$11,
-                dirty=CASE WHEN $13 THEN dirty+1 ELSE 0 END
+                dirty=CASE WHEN $13 THEN dirty+1 ELSE 0 END, alarm=$14, organizer=$15, attendees=$16, seq=$17
             RETURNING id
             """, r => r.GetInt64(0), e.Uid, e.Title, e.Start.Ticks, e.End.Ticks, e.AllDay ? 1 : 0, e.Location, e.Notes, e.Calendar, e.Rule, Ticks(e.ExDates), e.TimeZone, e.Raw,
-            e.Calendar == "local" ? 0 : 1)[0];
+            e.Calendar == "local" ? 0 : 1, e.Alarm, e.Organizer, People(e.Attendees), e.Sequence)[0];
         if (e.Overrides is not null) SaveOverrides(c, e);
         e.Dirty = e.Calendar != "local";
         if (e.Dirty) DavDirty?.Invoke();
@@ -741,14 +777,15 @@ public static partial class Store
 
     // ---------- tasks ----------
 
-    const string TaskCols = "id, title, due, done, notes, list, uid, href, etag, raw";
+    const string TaskCols = "id, title, due, done, notes, list, uid, href, etag, raw, priority, rrule, msgid";
     static TaskItem ReadTask(SqliteDataReader r) => new()
     {
         Id = r.GetInt64(0), Title = r.GetString(1), Due = r.IsDBNull(2) ? null : new DateTime(r.GetInt64(2)), Done = r.GetInt64(3) != 0, Notes = r.GetString(4),
         List = r.GetString(5), Uid = r.GetString(6), Href = r.GetString(7), ETag = r.GetString(8), Raw = r.GetString(9),
+        Priority = r.GetInt32(10), Rule = r.GetString(11), MsgId = r.GetString(12),
     };
 
-    public static List<TaskItem> Tasks() => Query($"SELECT {TaskCols} FROM tasks ORDER BY done, due IS NULL, due, created DESC", ReadTask);
+    public static List<TaskItem> Tasks() => Query($"SELECT {TaskCols} FROM tasks ORDER BY done, due IS NULL, due, priority=0, priority, created DESC", ReadTask);
 
     /// <summary>A task on a server is marked changed, and uploaded at the next sync; moved to another list, the old one loses it.</summary>
     public static void SaveTask(TaskItem t)
@@ -766,9 +803,10 @@ public static partial class Store
             }
         }
         int dirty = t.List == "local" ? 0 : 1;
-        if (t.Id == 0) t.Id = Query(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, dirty) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-            r => r.GetInt64(0), t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, t.List, t.Uid, dirty)[0];
-        else Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, dirty=CASE WHEN $6 THEN dirty+1 ELSE 0 END WHERE id=$1", t.Id, t.Title, due, t.Done ? 1 : 0, t.Notes, dirty);
+        if (t.Id == 0) t.Id = Query(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, dirty, priority, rrule, msgid, raw) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id",
+            r => r.GetInt64(0), t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, t.List, t.Uid, dirty, t.Priority, t.Rule, t.MsgId, t.Raw)[0];
+        else Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, dirty=CASE WHEN $6 THEN dirty+1 ELSE 0 END, priority=$7, rrule=$8 WHERE id=$1",
+            t.Id, t.Title, due, t.Done ? 1 : 0, t.Notes, dirty, t.Priority, t.Rule);
         if (dirty > 0) DavDirty?.Invoke();
     }
 

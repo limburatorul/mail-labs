@@ -12,8 +12,8 @@ public static partial class Store
     /// <summary>A change was made to something on a server: <see cref="DavSync"/> uploads it soon.</summary>
     public static event Action? DavDirty;
 
-    const string EventCols = "id, uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, href, etag, raw, dirty";
-    const string ContactCols = "id, name, email, phone, notes, uses, book, uid, href, etag, raw, dirty";
+    const string EventCols = "id, uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, href, etag, raw, dirty, alarm, organizer, attendees, seq";
+    const string ContactCols = "id, name, email, phone, notes, uses, book, uid, href, etag, raw, dirty, company, address, birthday";
 
     static partial void InitDav(SqliteConnection c)
     {
@@ -53,7 +53,27 @@ public static partial class Store
             CREATE TABLE IF NOT EXISTS dav_deleted(collection TEXT NOT NULL, href TEXT NOT NULL, etag TEXT NOT NULL, PRIMARY KEY(collection, href)) WITHOUT ROWID;
             """);
         InitDavTasks(c);
+        // Reminders, meetings, task priority and repeat, contacts' company, address and birthday came later.
+        void Add(string table, string col, string type)
+        {
+            if (!Query(c, $"SELECT name FROM pragma_table_info('{table}')", r => r.GetString(0)).Contains(col)) Exec(c, $"ALTER TABLE {table} ADD COLUMN {col} {type}");
+        }
+        Add("events", "alarm", "INTEGER");
+        Add("events", "organizer", "TEXT NOT NULL DEFAULT ''");
+        Add("events", "attendees", "TEXT NOT NULL DEFAULT ''");
+        Add("events", "seq", "INTEGER NOT NULL DEFAULT 0");
+        Add("tasks", "priority", "INTEGER NOT NULL DEFAULT 0");
+        Add("tasks", "rrule", "TEXT NOT NULL DEFAULT ''");
+        Add("tasks", "msgid", "TEXT NOT NULL DEFAULT ''");
+        Add("contacts", "company", "TEXT NOT NULL DEFAULT ''");
+        Add("contacts", "address", "TEXT NOT NULL DEFAULT ''");
+        Add("contacts", "birthday", "TEXT NOT NULL DEFAULT ''");
     }
+
+    /// <summary>The people invited, one a line: status, address, name.</summary>
+    static string People(List<Attendee> list) => string.Join("\n", list.Select(a => a.Status + "\t" + a.Email + "\t" + a.Name.Replace("\n", " ").Replace("\t", " ")));
+    static List<Attendee> People(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        .Select(l => l.Split('\t')).Where(p => p.Length == 3).Select(p => new Attendee(p[1], p[2], p[0])).ToList();
 
     // Tasks came first as this computer's only; a CalDAV task list (VTODO) needs where each one is on the server.
     static void InitDavTasks(SqliteConnection c)
@@ -88,6 +108,7 @@ public static partial class Store
         AllDay = r.GetInt64(5) != 0, Location = r.GetString(6), Notes = r.GetString(7), Calendar = r.GetString(8), Rule = r.GetString(9),
         ExDates = r.GetString(10).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => new DateTime(long.Parse(t, System.Globalization.CultureInfo.InvariantCulture))).ToList(),
         TimeZone = r.GetString(11), Href = r.GetString(12), ETag = r.GetString(13), Raw = r.GetString(14), Dirty = r.GetInt64(15) > 0,
+        Alarm = r.IsDBNull(16) ? null : r.GetInt32(16), Organizer = r.GetString(17), Attendees = People(r.GetString(18)), Sequence = r.GetInt32(19),
     };
 
     static string Ticks(IEnumerable<DateTime> dates) => string.Join(' ', dates.Distinct().Order().Select(d => d.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -96,6 +117,7 @@ public static partial class Store
     {
         Id = r.GetInt64(0), Name = r.GetString(1), Email = r.GetString(2), Phone = r.GetString(3), Notes = r.GetString(4), Uses = r.GetInt32(5),
         Book = r.GetString(6), Uid = r.GetString(7), Href = r.GetString(8), ETag = r.GetString(9), Raw = r.GetString(10), Dirty = r.GetInt64(11) > 0,
+        Company = r.GetString(12), Address = r.GetString(13), Birthday = r.GetString(14),
     };
 
     // ---------- repeating events ----------
@@ -109,7 +131,35 @@ public static partial class Store
         var colors = Query(c, "SELECT id, color FROM dav_collections", r => (Id: r.GetString(0), Color: r.GetString(1))).ToDictionary(x => x.Id, x => x.Color);
         var shown = list.SelectMany(e => Recurrence.Occurrences(e, from, to)).ToList();
         foreach (var e in shown) e.Color = colors.GetValueOrDefault(e.Calendar, "");
+        shown.AddRange(Birthdays(c, from, to));
         return shown.OrderByDescending(e => e.AllDay).ThenBy(e => e.Start).ToList();
+    }
+
+    /// <summary>Contacts' birthdays as all-day events (read-only, in no calendar of their own).</summary>
+    static IEnumerable<CalEvent> Birthdays(SqliteConnection c, DateTime from, DateTime to)
+    {
+        foreach (var (id, name, bday) in Query(c, "SELECT id, CASE WHEN name<>'' THEN name ELSE email END, birthday FROM contacts WHERE birthday<>''", r => (r.GetInt64(0), r.GetString(1), r.GetString(2))))
+        {
+            if (!int.TryParse(bday[^5..^3], out var m) || !int.TryParse(bday[^2..], out var d) || m is < 1 or > 12 || d is < 1 or > 31) continue;
+            for (int y = from.Year; y <= to.Year; y++)
+            {
+                var at = new DateTime(y, m, Math.Min(d, DateTime.DaysInMonth(y, m)));
+                if (at < from.Date || at >= to) continue;
+                yield return new CalEvent { Uid = "birthday-" + id, Title = Strings.T("Birthday: {0}", name), Start = at, End = at.AddDays(1), AllDay = true, Calendar = Birthday };
+            }
+        }
+    }
+
+    /// <summary>The calendar birthdays are shown in: no one edits them there (the contact holds them).</summary>
+    public const string Birthday = "birthdays";
+
+    /// <summary>The event with that UID in any calendar (an invitation already answered, a meeting being replied to); null when there's none.</summary>
+    public static CalEvent? EventByUid(string uid)
+    {
+        using var c = Open();
+        var list = Query(c, $"SELECT {EventCols} FROM events WHERE uid=$1 LIMIT 1", ReadEvent, uid);
+        LoadOverrides(c, list);
+        return list.FirstOrDefault();
     }
 
     /// <summary>One event (a series as stored, with its changed occurrences), or null when it's gone.</summary>
@@ -157,6 +207,7 @@ public static partial class Store
         m.End = m.Start + (occurrence.End - occurrence.Start);
         m.Title = occurrence.Title; m.Location = occurrence.Location; m.Notes = occurrence.Notes; m.AllDay = occurrence.AllDay;
         m.Rule = occurrence.Rule; m.Calendar = occurrence.Calendar;
+        m.Alarm = occurrence.Alarm; m.Organizer = occurrence.Organizer; m.Attendees = occurrence.Attendees; m.Sequence = occurrence.Sequence;
         SaveEvent(m);
         occurrence.Id = m.Id;
     }
@@ -254,7 +305,7 @@ public static partial class Store
     internal static List<TaskItem> DirtyTasks(string list) => Query($"SELECT {TaskCols} FROM tasks WHERE list=$1 AND dirty > 0", ReadTask, list);
 
     internal static void KeepOnThisComputer(TaskItem t) =>
-        SaveTask(new TaskItem { Title = t.Title, Due = t.Due, Done = t.Done, Notes = t.Notes });
+        SaveTask(new TaskItem { Title = t.Title, Due = t.Due, Done = t.Done, Notes = t.Notes, Priority = t.Priority, Rule = t.Rule, MsgId = t.MsgId });
 
     /// <summary>A task as the server has it now; one changed here meanwhile is left for its upload.</summary>
     internal static void PutServerTask(string list, string href, string etag, string raw, TaskItem t)
@@ -264,10 +315,11 @@ public static partial class Store
         if (rows.Any(r => r.Dirty > 0)) return;
         object? due = t.Due?.Ticks;
         if (rows.Count > 0)
-            Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0 WHERE id=$1", rows[0].Id, t.Title, due, t.Done ? 1 : 0, t.Notes, t.Uid, etag, raw);
+            Exec(c, "UPDATE tasks SET title=$2, due=$3, done=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0, priority=$9, rrule=$10 WHERE id=$1",
+                rows[0].Id, t.Title, due, t.Done ? 1 : 0, t.Notes, t.Uid, etag, raw, t.Priority, t.Rule);
         else
-            Exec(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, href, etag, raw) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-                t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, list, t.Uid, href, etag, raw);
+            Exec(c, "INSERT INTO tasks(title, due, done, notes, created, list, uid, href, etag, raw, priority, rrule) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+                t.Title, due, t.Done ? 1 : 0, t.Notes, DateTime.Now.Ticks, list, t.Uid, href, etag, raw, t.Priority, t.Rule);
     }
 
     internal static List<Contact> DirtyContacts(string book) => Query($"SELECT {ContactCols} FROM contacts WHERE book=$1 AND dirty > 0", ReadContact, book);
@@ -296,7 +348,7 @@ public static partial class Store
     }
 
     internal static void KeepOnThisComputer(Contact k) =>
-        SaveContact(new Contact { Name = k.Name, Email = k.Email, Phone = k.Phone, Notes = k.Notes, Raw = k.Raw, Uid = Guid.NewGuid().ToString() });
+        SaveContact(new Contact { Name = k.Name, Email = k.Email, Phone = k.Phone, Notes = k.Notes, Company = k.Company, Address = k.Address, Birthday = k.Birthday, Raw = k.Raw, Uid = Guid.NewGuid().ToString() });
 
     /// <summary>A resource as the server has it now. A row changed here since (dirty) is left alone: its upload finds the clash.</summary>
     internal static void PutServerEvent(string calendar, string href, string etag, string raw, CalEvent e)
@@ -306,12 +358,13 @@ public static partial class Store
         if (rows.Any(r => r.Dirty > 0)) return;
         foreach (var r in rows.Where(r => r.Uid != e.Uid)) { Exec(c, "DELETE FROM event_overrides WHERE series=$1", r.Id); Exec(c, "DELETE FROM events WHERE id=$1", r.Id); }
         e.Id = Query(c, """
-            INSERT INTO events(uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, href, etag, raw, dirty)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0)
+            INSERT INTO events(uid, title, start, end, allday, location, notes, calendar, rrule, exdates, tzid, href, etag, raw, dirty, alarm, organizer, attendees, seq)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,0,$15,$16,$17,$18)
             ON CONFLICT(calendar, uid) DO UPDATE SET title=$2, start=$3, end=$4, allday=$5, location=$6, notes=$7, rrule=$9, exdates=$10, tzid=$11,
-                href=$12, etag=$13, raw=$14, dirty=0
+                href=$12, etag=$13, raw=$14, dirty=0, alarm=$15, organizer=$16, attendees=$17, seq=$18
             RETURNING id
-            """, r => r.GetInt64(0), e.Uid, e.Title, e.Start.Ticks, e.End.Ticks, e.AllDay ? 1 : 0, e.Location, e.Notes, calendar, e.Rule, Ticks(e.ExDates), e.TimeZone, href, etag, raw)[0];
+            """, r => r.GetInt64(0), e.Uid, e.Title, e.Start.Ticks, e.End.Ticks, e.AllDay ? 1 : 0, e.Location, e.Notes, calendar, e.Rule, Ticks(e.ExDates), e.TimeZone, href, etag, raw,
+            e.Alarm ?? -1, e.Organizer, People(e.Attendees), e.Sequence)[0];
         e.Overrides ??= [];
         SaveOverrides(c, e);
     }
@@ -322,9 +375,11 @@ public static partial class Store
         var rows = Query(c, "SELECT id, dirty FROM contacts WHERE book=$1 AND href=$2", r => (Id: r.GetInt64(0), Dirty: r.GetInt64(1)), book, href);
         if (rows.Any(r => r.Dirty > 0)) return;
         if (rows.Count > 0)
-            Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0 WHERE id=$1", rows[0].Id, k.Name, k.Email, k.Phone, k.Notes, k.Uid, etag, raw);
+            Exec(c, "UPDATE contacts SET name=$2, email=$3, phone=$4, notes=$5, uid=$6, etag=$7, raw=$8, dirty=0, company=$9, address=$10, birthday=$11 WHERE id=$1",
+                rows[0].Id, k.Name, k.Email, k.Phone, k.Notes, k.Uid, etag, raw, k.Company, k.Address, k.Birthday);
         else
-            Exec(c, "INSERT INTO contacts(name, email, phone, notes, book, uid, href, etag, raw) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)", k.Name, k.Email, k.Phone, k.Notes, book, k.Uid, href, etag, raw);
+            Exec(c, "INSERT INTO contacts(name, email, phone, notes, book, uid, href, etag, raw, company, address, birthday) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+                k.Name, k.Email, k.Phone, k.Notes, book, k.Uid, href, etag, raw, k.Company, k.Address, k.Birthday);
         Avatars.Forget();
     }
 

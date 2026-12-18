@@ -393,6 +393,7 @@ public partial class MainWindow
     void TaskDone_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not TaskItem t) return;
+        t.Advance();   // a repeating one comes back with its next due date
         Store.SaveTask(t);   // the check box already flipped Done
         RefreshTasks();
     }
@@ -400,7 +401,7 @@ public partial class MainWindow
     void TaskOpen_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not TaskItem t) return;
-        var r = Dialogs.EditTask(this, t);
+        var r = Dialogs.EditTask(this, t, OpenByMsgId);
         if (r is true) Store.SaveTask(t);
         else if (r is null) Store.DeleteTask(t.Id);
         else return;
@@ -413,9 +414,11 @@ public partial class MainWindow
     {
         var m = Messages.SelectedItem as Msg ?? current;
         if (m is null) return;
-        var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()) };
+        var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()), MsgId = m.MessageId };
         if (Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = T("Task added."); }
     }
+
+    void OpenByMsgId(string msgid) { if (Store.MessageByMsgId(msgid) is { } m) GoToMessage(m.Id); }
 
     void RemindTasks(DateTime now)
     {

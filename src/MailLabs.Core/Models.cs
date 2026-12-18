@@ -404,6 +404,11 @@ public sealed class Contact : Notify
     public string Email { get => email; set { email = value; Raise(); Raise(nameof(Shown)); } }
     public string Phone { get; set; } = "";
     public string Notes { get; set; } = "";
+    public string Company { get; set; } = "";
+    /// <summary>The postal address as one text (vCard ADR's parts joined).</summary>
+    public string Address { get; set; } = "";
+    /// <summary>"1990-05-01", or "--05-01" without the year; "" for none.</summary>
+    public string Birthday { get; set; } = "";
     public int Uses { get; set; }
     /// <summary>The address book it is in: "local" (this computer) or a CardDAV collection's id (<see cref="DavSync.AddressBooks"/>).</summary>
     public string Book { get; set; } = "local";
@@ -454,11 +459,42 @@ public sealed class CalEvent
     public string Raw { get; set; } = "";
     public bool Dirty { get; set; }
 
+    /// <summary>Minutes before the start a reminder shows: null the default (15, an all-day event when its day starts), -1 none.</summary>
+    public int? Alarm { get; set; }
+    /// <summary>A meeting's organizer (an address); "" for an event without people invited.</summary>
+    public string Organizer { get; set; } = "";
+    public List<Attendee> Attendees { get; set; } = [];
+    /// <summary>RFC 5546 SEQUENCE: goes up each time the organizer sends a changed invitation.</summary>
+    public int Sequence { get; set; }
+    /// <summary>The reminders offered, with <paramref name="current"/> among them (one set in another app stays as it is).</summary>
+    public static List<(int Minutes, string Text)> AlarmChoices(int current)
+    {
+        var list = new[] { -1, 0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080 }.ToList();
+        if (!list.Contains(current)) list.Add(current);
+        return list.Order().Select(m => (m, m switch
+        {
+            -1 => T("No reminder"), 0 => T("At the start"),
+            < 60 => N(m, "{0} minute before", "{0} minutes before"),
+            _ when m % 1440 == 0 => N(m / 1440, "{0} day before", "{0} days before"),
+            _ when m % 60 == 0 => N(m / 60, "{0} hour before", "{0} hours before"),
+            _ => N(m, "{0} minute before", "{0} minutes before"),
+        })).ToList();
+    }
+    public int AlarmOrDefault => Alarm ?? (AllDay ? 0 : 15);
+
+    public DateTime RemindAt => Start.AddMinutes(-(Alarm ?? (AllDay ? 0 : 15)));
+
     public bool Repeats => Rule.Length > 0;
     public bool IsOccurrence => OccurrenceStart is not null;
     /// <summary>"Every 2 weeks on Mon, Wed"; "" when it doesn't repeat.</summary>
     public string RepeatText => Repeats ? Repeat.Summary(Rule, Start) : "";
     public CalEvent Clone() => (CalEvent)MemberwiseClone();
+}
+
+/// <summary>Someone invited to a meeting: Status is the iCalendar PARTSTAT (NEEDS-ACTION, ACCEPTED, TENTATIVE, DECLINED).</summary>
+public sealed record Attendee(string Email, string Name, string Status)
+{
+    public string Shown => Name.Length > 0 ? Name : Email;
 }
 
 /// <summary>Thunderbird's five standard tags are IMAP keywords $label1…$label5; any other keyword is shown as it is.</summary>
