@@ -395,6 +395,20 @@ static class ToolsCheck
         check(Store.Occurrences(DateTime.Today, DateTime.Today.AddDays(7)).Any(e => e.Calendar == Store.Birthday && e.Start == DateTime.Today.AddDays(3) && e.Title.Contains("Bday Person")),
               "contacts: a birthday shows in the calendar as an all-day event");
 
+        // ---- notifications: VIP senders, VIP only, folders that notify ----
+        var boss = Store.Message(Put(inbox, Mail("Boss <boss@bigco.com>", "Now")))!;
+        var other = Store.Message(Put(inbox, Mail("Someone <x@else.org>", "Hi")))!;
+        var filed = Store.Message(Put(archive, Mail("Someone <x@else.org>", "Filed")))!;
+        check(MailTools.Announces(other) && !MailTools.Announces(filed), "notify: the inbox notifies, another folder doesn't");
+        s.VipSenders.Add("@bigco.com"); s.VipOnly = true;
+        check(MailTools.Announces(boss) && !MailTools.Announces(other), "notify: VIP only lets a VIP's mail through");
+        s.VipOnly = false;
+        MailTools.SetNotifies(Store.Folder(inbox)!, false); MailTools.SetNotifies(Store.Folder(archive)!, true);
+        check(!MailTools.Announces(other) && MailTools.Announces(boss) && MailTools.Announces(filed), "notify: a quiet inbox, a folder switched on, a VIP through both");
+        MailTools.SetNotifies(Store.Folder(inbox)!, true); MailTools.SetNotifies(Store.Folder(archive)!, false);
+        check(s.NotifyToggled.Count == 0, "notify: switched back to the default, nothing is kept");
+        s.VipSenders.Clear();
+
         // ---- backup: the parts asked for, passwords only under a passphrase ----
         var (saveSecret, loadSecret) = (Secrets.Save, Secrets.Load);
         Secrets.Save = (id, _, pw) => "enc:" + pw;   // stands for DPAPI or the keyring

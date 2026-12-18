@@ -33,6 +33,7 @@ public partial class SettingsWindow
         TemplateList.ItemsSource = s.MessageTemplates;
         SearchAccount.ItemsSource = new List<object> { new Account { Name = T("Every account"), Id = "" } }.Concat(s.Accounts).ToList();
         ScreenerOn.IsChecked = s.ScreenerOn;
+        VipOnly.IsChecked = s.VipOnly;
         BlockedToSpam.IsChecked = s.BlockedToSpam;
         ShowEntries();
         foreach (var (hex, name) in Swatches)
@@ -304,6 +305,7 @@ public partial class SettingsWindow
     {
         BlockedList.ItemsSource = s.Blocked.ToList();
         AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
+        VipList.ItemsSource = s.VipSenders.ToList();
     }
 
     void AddEntry_Click(object sender, RoutedEventArgs e) => AddEntry((string)((FrameworkElement)sender).Tag);
@@ -318,7 +320,7 @@ public partial class SettingsWindow
     /// <summary>An address, or "@domain" for everyone there. Blocking here keeps the mail already received where it is.</summary>
     void AddEntry(string which)
     {
-        var box = which == "blocked" ? BlockedEntry : AllowedEntry;
+        var box = which switch { "blocked" => BlockedEntry, "vip" => VipEntry, _ => AllowedEntry };
         var entry = box.Text.Trim();
         if (entry.Length == 0) return;
         bool ok = entry.StartsWith('@')
@@ -326,6 +328,7 @@ public partial class SettingsWindow
             : entry.Contains('@') && MimeKit.MailboxAddress.TryParse(entry, out _);
         if (!ok) { Dialogs.Tell(this, T("That email address doesn't look right.")); return; }
         if (which == "blocked") Senders.Block(entry, existing: false);
+        else if (which == "vip") { if (!s.VipSenders.Contains(entry, StringComparer.OrdinalIgnoreCase)) s.VipSenders.Add(entry); }
         else Screener.Approve(entry);
         box.Text = "";
         ShowEntries();
@@ -333,10 +336,11 @@ public partial class SettingsWindow
 
     void RemoveEntry_Click(object sender, RoutedEventArgs e)
     {
-        bool blocked = (string)((FrameworkElement)sender).Tag == "blocked";
-        foreach (var x in (blocked ? BlockedList : AllowedList).SelectedItems.Cast<string>().ToList())
+        var which = (string)((FrameworkElement)sender).Tag;
+        foreach (var x in (which switch { "blocked" => BlockedList, "vip" => VipList, _ => AllowedList }).SelectedItems.Cast<string>().ToList())
         {
-            if (blocked) Senders.Unblock(x);
+            if (which == "blocked") Senders.Unblock(x);
+            else if (which == "vip") s.VipSenders.Remove(x);
             else s.ScreenerAllowed.Remove(x);
         }
         ShowEntries();

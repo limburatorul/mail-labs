@@ -150,6 +150,8 @@ public partial class SettingsWindow : Window
         SearchAccount.ItemsSource = RAccount.ItemsSource;
         TemplateList.ItemsSource = s.MessageTemplates.ToList();
         ScreenerOn.IsChecked = s.ScreenerOn;
+        VipOnly.IsChecked = s.VipOnly;
+        VipList.ItemsSource = s.VipSenders.ToList();
         BlockedToSpam.IsChecked = s.BlockedToSpam;
         AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
         BlockedList.ItemsSource = s.Blocked.ToList();
@@ -1005,6 +1007,20 @@ public partial class SettingsWindow : Window
         AllowedList.ItemsSource = s.ScreenerAllowed.ToList();
     }
 
+    void AddVip_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Entry(VipNew) is not { } entry) { VipNew.SelectAll(); VipNew.Focus(); return; }
+        if (!s.VipSenders.Contains(entry, StringComparer.OrdinalIgnoreCase)) s.VipSenders.Add(entry);
+        VipNew.Text = "";
+        VipList.ItemsSource = s.VipSenders.ToList();
+    }
+
+    void RemoveVip_Click(object? sender, RoutedEventArgs e)
+    {
+        foreach (var t in VipList.SelectedItems?.Cast<string>().ToList() ?? []) s.VipSenders.Remove(t);
+        VipList.ItemsSource = s.VipSenders.ToList();
+    }
+
     void RemoveAllowed_Click(object? sender, RoutedEventArgs e)
     {
         foreach (var t in AllowedList.SelectedItems?.Cast<string>().ToList() ?? []) s.ScreenerAllowed.Remove(t);
@@ -1757,6 +1773,7 @@ public partial class SettingsWindow : Window
         s.Templates.RemoveAll(t => t.Text.Trim().Length == 0);
         foreach (var x in s.Signatures.Where(x => x.Name.Trim().Length == 0)) x.Name = Sig.UniqueName(s, "");
         s.ScreenerOn = ScreenerOn.IsChecked == true;
+        s.VipOnly = VipOnly.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && !IsFlag(c.Field));

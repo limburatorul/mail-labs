@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "Bu yedeğin parolaları okunamıyor.",
   "This file isn't a Mail Labs backup.": "Bu dosya bir Mail Labs yedeği değil.",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "Geri getirdikleriniz burada aynı adı taşıyanların yerini alır; posta veritabanı tümüyle değiştirilir.",
-  "Without it the accounts come back without their passwords.": "Olmadan hesaplar parolasız geri gelir."
+  "Without it the accounts come back without their passwords.": "Olmadan hesaplar parolasız geri gelir.",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP'lerin yeni postası, sessiz bir klasörde de her zaman bildirilir. Hangi klasörlerin bildireceği: klasöre sağ tıklayın, Buradaki yeni postayı bildir.",
+  "Notify of new mail here": "Buradaki yeni postayı bildir",
+  "Notify only for VIP senders": "Yalnızca VIP gönderenler için bildir",
+  "VIP senders": "VIP gönderenler"
 }

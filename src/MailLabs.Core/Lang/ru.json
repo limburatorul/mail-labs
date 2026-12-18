@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "Не удаётся прочитать пароли из этой копии.",
   "This file isn't a Mail Labs backup.": "Этот файл не является резервной копией Mail Labs.",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "Восстановленное заменяет то, что здесь называется так же; база почты заменяется целиком.",
-  "Without it the accounts come back without their passwords.": "Без неё учётные записи вернутся без паролей."
+  "Without it the accounts come back without their passwords.": "Без неё учётные записи вернутся без паролей.",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "Новая почта от VIP всегда приходит с уведомлением, даже в тихой папке. Какие папки уведомляют: щёлкните папку правой кнопкой, «Уведомлять о новой почте здесь».",
+  "Notify of new mail here": "Уведомлять о новой почте здесь",
+  "Notify only for VIP senders": "Уведомлять только о VIP-отправителях",
+  "VIP senders": "VIP-отправители"
 }

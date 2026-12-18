@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "No se pueden leer las contraseñas de esta copia.",
   "This file isn't a Mail Labs backup.": "Este archivo no es una copia de seguridad de Mail Labs.",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "Lo que recuperes sustituye lo que haya aquí con el mismo nombre; la base de datos del correo se sustituye entera.",
-  "Without it the accounts come back without their passwords.": "Sin ella, las cuentas vuelven sin contraseñas."
+  "Without it the accounts come back without their passwords.": "Sin ella, las cuentas vuelven sin contraseñas.",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "El correo nuevo de un VIP siempre avisa, también en una carpeta silenciada. Qué carpetas avisan: clic derecho en una carpeta, Avisar del correo nuevo aquí.",
+  "Notify of new mail here": "Avisar del correo nuevo aquí",
+  "Notify only for VIP senders": "Avisar solo de remitentes VIP",
+  "VIP senders": "Remitentes VIP"
 }

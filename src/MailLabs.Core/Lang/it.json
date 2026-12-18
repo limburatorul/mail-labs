@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "Impossibile leggere le password di questo backup.",
   "This file isn't a Mail Labs backup.": "Questo file non è un backup di Mail Labs.",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "Ciò che ripristini sostituisce quanto c'è qui con lo stesso nome; il database della posta viene sostituito per intero.",
-  "Without it the accounts come back without their passwords.": "Senza di essa gli account tornano senza password."
+  "Without it the accounts come back without their passwords.": "Senza di essa gli account tornano senza password.",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "La nuova posta di un VIP notifica sempre, anche in una cartella silenziosa. Quali cartelle notificano: clic destro su una cartella, Notifica la nuova posta qui.",
+  "Notify of new mail here": "Notifica la nuova posta qui",
+  "Notify only for VIP senders": "Notifica solo per i mittenti VIP",
+  "VIP senders": "Mittenti VIP"
 }

@@ -1030,6 +1030,15 @@ public partial class MainWindow : Window
         EmptyMenu.IsVisible = !search && !account && menuFolder.Role is "trash" or "spam";
         DeleteFolderMenu.IsVisible = RenameFolderMenu.IsVisible = !search && !account && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         EmptyMenu.Header = T("Empty {0}", menuFolder.Name);
+        NotifyMenu.IsVisible = !search && !account && Store.Folder(menuFolder.Id) is { Role: not ("trash" or "spam" or "sent" or "drafts") };
+        NotifyMenu.IsChecked = !search && !account && Store.Folder(menuFolder.Id) is { } nf && MailTools.Notifies(nf);
+    }
+
+    void NotifyFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null || Store.Folder(menuFolder.Id) is not { } f) return;
+        MailTools.SetNotifies(f, !MailTools.Notifies(f));
+        s.Save();
     }
 
     async void MarkFolderRead_Click(object? sender, RoutedEventArgs e)

@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "無法讀取此備份中的密碼。",
   "This file isn't a Mail Labs backup.": "此檔案不是 Mail Labs 備份。",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "還原的內容會取代此處同名的項目；郵件資料庫將被整個取代。",
-  "Without it the accounts come back without their passwords.": "不提供時，帳戶還原後沒有密碼。"
+  "Without it the accounts come back without their passwords.": "不提供時，帳戶還原後沒有密碼。",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP 的新郵件一律會通知，即使在靜音資料夾中。哪些資料夾通知：以右鍵按一下資料夾，選擇「此處有新郵件時通知」。",
+  "Notify of new mail here": "此處有新郵件時通知",
+  "Notify only for VIP senders": "僅通知 VIP 寄件者的郵件",
+  "VIP senders": "VIP 寄件者"
 }

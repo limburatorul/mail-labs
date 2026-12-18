@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "このバックアップのパスワードを読み取れません。",
   "This file isn't a Mail Labs backup.": "このファイルは Mail Labs のバックアップではありません。",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "復元した項目は同じ名前のものを置き換えます。メール データベースは丸ごと置き換えられます。",
-  "Without it the accounts come back without their passwords.": "入力しない場合、アカウントはパスワードなしで復元されます。"
+  "Without it the accounts come back without their passwords.": "入力しない場合、アカウントはパスワードなしで復元されます。",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP からの新着メールは、通知オフのフォルダーでも常に通知されます。通知するフォルダー: フォルダーを右クリックして「ここの新着メールを通知」。",
+  "Notify of new mail here": "ここの新着メールを通知",
+  "Notify only for VIP senders": "VIP 差出人のみ通知",
+  "VIP senders": "VIP 差出人"
 }

@@ -1239,6 +1239,13 @@ public partial class MainWindow : Window
 
     FolderNode? menuFolder;
 
+    void NotifyFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null || Store.Folder(menuFolder.Id) is not { } f) return;
+        MailTools.SetNotifies(f, NotifyMenu.IsChecked);
+        s.Save();
+    }
+
     void Folders_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
         var tvi = Ancestor<TreeViewItem>(e.OriginalSource as DependencyObject);
@@ -1253,6 +1260,8 @@ public partial class MainWindow : Window
         MarkReadMenu.Visibility = Visibility.Visible;
         NewFolderMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
         RunFiltersMenu.Visibility = ImportMenu.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+        NotifyMenu.Visibility = !saved && Store.Folder(menuFolder.Id) is { Role: not ("trash" or "spam" or "sent" or "drafts") } ? Visibility.Visible : Visibility.Collapsed;
+        NotifyMenu.IsChecked = Store.Folder(menuFolder.Id) is { } nf && MailTools.Notifies(nf);
         RenameSearchMenu.Visibility = DeleteSearchMenu.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
         bool mine = !saved && Mailer.CanDeleteFolder(Store.Folder(menuFolder.Id));   // a folder of the user's own making
         DeleteFolderMenu.Visibility = RenameFolderMenu.Visibility = mine ? Visibility.Visible : Visibility.Collapsed;

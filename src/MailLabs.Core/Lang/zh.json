@@ -1099,5 +1099,9 @@
   "This backup's passwords can't be read.": "无法读取此备份中的密码。",
   "This file isn't a Mail Labs backup.": "此文件不是 Mail Labs 备份。",
   "What you bring back replaces what is here with the same name; the mail database is replaced whole.": "恢复的内容会替换此处同名的项目；邮件数据库将被整体替换。",
-  "Without it the accounts come back without their passwords.": "不提供时，账户恢复后没有密码。"
+  "Without it the accounts come back without their passwords.": "不提供时，账户恢复后没有密码。",
+  "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP 的新邮件始终会通知，即使在静音文件夹中。哪些文件夹通知：右键单击文件夹，选择“此处有新邮件时通知”。",
+  "Notify of new mail here": "此处有新邮件时通知",
+  "Notify only for VIP senders": "仅通知 VIP 发件人的邮件",
+  "VIP senders": "VIP 发件人"
 }

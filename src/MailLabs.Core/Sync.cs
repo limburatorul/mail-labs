@@ -1234,7 +1234,7 @@ public sealed class AccountSync(Account account)
             var ids = Store.Insert(row.Id, rows);
             Store.Touch(row.Id); Store.Touch(0);
             bodiesTotal = -1;   // more to download: counted again
-            if (!fresh && row.Role == "inbox")
+            if (!fresh && (row.Role == "inbox" || MailTools.Notifies(row)))
                 for (int k = 0; k < rows.Count; k++)
                     if (ids[k] > 0 && !rows[k].Flags.HasFlag(MF.Seen)) arrived.Add((Store.Message(ids[k])!, (uint)rows[k].Uid));
             // Let a click on a message (or any other job) in between, then carry on where we were.
@@ -1288,7 +1288,9 @@ public sealed class AccountSync(Account account)
             foreach (var (msg, uid) in arrived)
             {
                 var raw = await Fetch(c, row.Path, msg.Id, uid, ct);
-                if (Mailer.Process(Account, msg, Html.Parse(raw)) && msg.Unread) notify.Add(msg);
+                // Filters run on the inbox only; mail the server filed elsewhere is just announced where it is.
+                bool stayed = row.Role != "inbox" || Mailer.Process(Account, msg, Html.Parse(raw));
+                if (Store.Message(msg.Id) is { } now && (stayed || now.Folder != msg.Folder) && MailTools.Announces(now)) notify.Add(now);   // where a filter moved it, too
             }
             Mailer.Announce(Account, notify);
         }
@@ -1342,7 +1344,8 @@ public sealed class AccountSync(Account account)
             if (uidl is not null) Store.AddPopSeen(Account.Id, uidl);
             if (!Account.LeaveOnServer || uidl is null) await p.DeleteMessageAsync(i, ct);   // without UIDL the only way not to download it twice
             Store.Touch(inbox.Id); Store.Touch(0);
-            if (id > 0 && Store.Message(id) is { } msg && Mailer.Process(Account, msg, mime, feed: !firstTime)) notify.Add(msg);
+            if (id > 0 && Store.Message(id) is { } msg && (Mailer.Process(Account, msg, mime, feed: !firstTime) || Store.Message(id)?.Folder != msg.Folder)
+                && Store.Message(id) is { } now && MailTools.Announces(now)) notify.Add(now);
         }
         await p.DisconnectAsync(true, ct);
         Mailer.Announce(Account, notify);

@@ -944,6 +944,7 @@ public partial class SettingsWindow : Window
         s.McpEnabled = McpEnabled.IsChecked == true;
         s.McpSendUnasked = McpSendUnasked.IsChecked == true;
         s.ScreenerOn = ScreenerOn.IsChecked == true;
+        s.VipOnly = VipOnly.IsChecked == true;
         s.BlockedToSpam = BlockedToSpam.IsChecked == true;
         foreach (var r in s.ColorRules) r.Conds.RemoveAll(c => c.Value.Length == 0 && c.Field is not (Field.HasAttachment or Field.Unread or Field.Flagged));
         foreach (var q in s.QuickSteps) q.Actions.RemoveAll(a => a.Kind is Act.Move or Act.Copy or Act.Tag or Act.CronJob && a.Value.Length == 0);

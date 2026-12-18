@@ -15,6 +15,12 @@ public sealed partial class Settings
     /// <summary>Senders (addresses or @domains) whose new mail goes straight to Trash (or Spam).</summary>
     public List<string> Blocked { get; set; } = [];
     public bool BlockedToSpam { get; set; }
+    /// <summary>VIP senders (addresses or @domains): their new mail always notifies, in a quiet folder too.</summary>
+    public List<string> VipSenders { get; set; } = [];
+    /// <summary>Notify only for VIP senders.</summary>
+    public bool VipOnly { get; set; }
+    /// <summary>Folders ("account|path") whose own setting differs from the default: an inbox here is quiet, any other folder notifies.</summary>
+    public List<string> NotifyToggled { get; set; } = [];
     public List<SavedSearch> SavedSearches { get; set; } = [];
     /// <summary>Whole messages to start from; <see cref="Templates"/> keeps the Quick text snippets.</summary>
     public List<MessageTemplate> MessageTemplates { get; set; } = [];
@@ -94,6 +100,27 @@ public static class MailTools
 
     public static bool IsBlocked(string addr) => Listed(Mailer.S.Blocked, addr);
     public static bool IsAllowed(string addr) => Listed(Mailer.S.ScreenerAllowed, addr);
+    public static bool IsVip(string addr) => Listed(Mailer.S.VipSenders, addr);
+
+    static string Key(Store.FolderRow f) => f.Account + "|" + f.Path;
+    /// <summary>Whether new mail in a folder notifies: inboxes do, other folders (where filters or the server file mail) don't, unless switched.</summary>
+    public static bool Notifies(Store.FolderRow f) => (f.Role == "inbox") != Mailer.S.NotifyToggled.Contains(Key(f));
+    public static void SetNotifies(Store.FolderRow f, bool on)
+    {
+        Mailer.S.NotifyToggled.Remove(Key(f));
+        if (on != (f.Role == "inbox")) Mailer.S.NotifyToggled.Add(Key(f));
+    }
+
+    /// <summary>
+    /// Whether a new unread message gets a notification: a VIP's always; otherwise not with "VIP only", and only in a
+    /// folder that notifies. Muted conversations and held mail never do (<see cref="Arrived"/> already kept them quiet).
+    /// </summary>
+    public static bool Announces(Msg m)
+    {
+        if (!m.Unread || Store.Folder(m.Folder) is not { } f || f.Role is "spam" or "trash" || Quiet(m)) return false;
+        if (IsVip(m.FromAddr)) return true;
+        return !Mailer.S.VipOnly && Notifies(f);
+    }
 
     /// <summary>Mail from a blocked sender: marked read and moved to Trash (or Spam, as set; the other when one is missing). True when it was.</summary>
     public static bool Blocked(Account a, Msg msg)

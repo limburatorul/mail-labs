@@ -346,6 +346,20 @@
               <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="AddAllowed_Click" />
               <TextBox x:Name="AllowedNew" PlaceholderText="{local:T 'name@example.com or @example.com'}" />
             </DockPanel>
+            <TextBlock Text="{local:T 'Notifications'}" Classes="title" Margin="0,0,0,8" />
+            <CheckBox x:Name="VipOnly" Content="{local:T 'Notify only for VIP senders'}" Margin="0,0,0,4" />
+            <TextBlock Classes="hint" Margin="0,0,0,12" TextWrapping="Wrap" Text="{local:T 'A VIP\'s new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.'}" />
+            <TextBlock Text="{local:T 'VIP senders'}" Classes="label" />
+            <DockPanel Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Remove'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="RemoveVip_Click" />
+              <Border CornerRadius="10" Background="{DynamicResource Well}">
+                <ListBox x:Name="VipList" Classes="rows" Height="120" SelectionMode="Multiple" />
+              </Border>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,24">
+              <Button DockPanel.Dock="Right" Classes="pill" Content="{local:T 'Add'}" VerticalAlignment="Top" Margin="8,0,0,0" Click="AddVip_Click" />
+              <TextBox x:Name="VipNew" PlaceholderText="{local:T 'name@example.com or @example.com'}" />
+            </DockPanel>
             <TextBlock Text="{local:T 'Blocked senders'}" Classes="title" Margin="0,0,0,6" />
             <TextBlock Classes="hint" Margin="0,0,0,10" Text="{local:T 'Their new mail is marked as read and moved out of the inbox.'}" />
             <DockPanel Margin="0,0,0,8">
