@@ -1172,6 +1172,18 @@ public partial class MainWindow : Window
             item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
             TagMenu.Items.Add(item);
         }
+        // A Gmail account's labels, ticked where every selected message carries one; one account at a time.
+        LabelMenu.Items.Clear();
+        var labels = accs.Count == 1 && accs[0] is { } gacc && Mailer.IsGmail(gacc) ? Mailer.GmailLabels(gacc) : [];
+        LabelMenu.Visibility = labels.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var carried = sel.Select(Mailer.LabelsOf).ToList();
+        foreach (var l in labels)
+        {
+            var on = carried.All(c => c.Contains(l.Id));
+            var item = new MenuItem { Header = l.Path, IsCheckable = true, IsChecked = on };
+            item.Click += (_, _) => Mailer.SetLabel(Selected(), l, !on);
+            LabelMenu.Items.Add(item);
+        }
         SnoozeMenu_Opening(SnoozeMenu, sel);
         FillRemindMenu(RemindMenu, sel);
         PinMenu.Header = sel.All(m => m.Pinned) ? T("Unpin") : T("Pin to top");

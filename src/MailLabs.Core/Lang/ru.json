@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "Новая почта от VIP всегда приходит с уведомлением, даже в тихой папке. Какие папки уведомляют: щёлкните папку правой кнопкой, «Уведомлять о новой почте здесь».",
   "Notify of new mail here": "Уведомлять о новой почте здесь",
   "Notify only for VIP senders": "Уведомлять только о VIP-отправителях",
-  "VIP senders": "VIP-отправители"
+  "VIP senders": "VIP-отправители",
+  "Gmail labels": "Ярлыки Gmail"
 }

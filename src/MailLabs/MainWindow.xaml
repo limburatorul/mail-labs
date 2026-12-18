@@ -588,6 +588,7 @@
                                     <MenuItem x:Name="ReadMenu" Header="{local:T 'Mark as read / unread'}" InputGestureText="M" Click="ToggleRead_Click" />
                                     <MenuItem Header="{local:T 'Star / unstar'}" InputGestureText="S" Click="ToggleStar_Click" />
                                     <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
+                                    <MenuItem x:Name="LabelMenu" Header="{local:T 'Gmail labels'}" />
                                     <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
                                     <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
                                     <MenuItem x:Name="RemindMenu" Header="{local:T 'Remind me'}" />

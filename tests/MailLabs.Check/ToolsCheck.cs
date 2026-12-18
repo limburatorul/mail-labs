@@ -409,6 +409,15 @@ static class ToolsCheck
         check(s.NotifyToggled.Count == 0, "notify: switched back to the default, nothing is kept");
         s.VipSenders.Clear();
 
+        // ---- Gmail labels: a copy in the label folder puts it on, removing that copy takes it off ----
+        long work = Store.EnsureFolder("T1", "Work", "Work", "");
+        var planned = Store.Message(Put(inbox, Mail("Ana Pop <ana@friend.org>", "Plan")))!;
+        Mailer.SetLabel([planned], Store.Folder(work)!, true);
+        check(Mailer.LabelsOf(planned).SetEquals([inbox, work]), "labels: put on, the message is in its folder and the label");
+        Mailer.SetLabel([planned], Store.Folder(work)!, false);
+        check(Mailer.LabelsOf(planned).SetEquals([inbox]) && Store.Message(planned.Id) is not null, "labels: taken off, the message itself stays");
+        check(!Mailer.IsGmail("T1"), "labels: a local account isn't Gmail");
+
         // ---- backup: the parts asked for, passwords only under a passphrase ----
         var (saveSecret, loadSecret) = (Secrets.Save, Secrets.Load);
         Secrets.Save = (id, _, pw) => "enc:" + pw;   // stands for DPAPI or the keyring

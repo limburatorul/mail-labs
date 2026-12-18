@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP からの新着メールは、通知オフのフォルダーでも常に通知されます。通知するフォルダー: フォルダーを右クリックして「ここの新着メールを通知」。",
   "Notify of new mail here": "ここの新着メールを通知",
   "Notify only for VIP senders": "VIP 差出人のみ通知",
-  "VIP senders": "VIP 差出人"
+  "VIP senders": "VIP 差出人",
+  "Gmail labels": "Gmail ラベル"
 }

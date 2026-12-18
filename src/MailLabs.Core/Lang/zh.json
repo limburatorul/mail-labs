@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP 的新邮件始终会通知，即使在静音文件夹中。哪些文件夹通知：右键单击文件夹，选择“此处有新邮件时通知”。",
   "Notify of new mail here": "此处有新邮件时通知",
   "Notify only for VIP senders": "仅通知 VIP 发件人的邮件",
-  "VIP senders": "VIP 发件人"
+  "VIP senders": "VIP 发件人",
+  "Gmail labels": "Gmail 标签"
 }

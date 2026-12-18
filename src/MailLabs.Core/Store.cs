@@ -697,6 +697,10 @@ public static partial class Store
         foreach (var id in ids) Exec(c, "UPDATE messages SET pinned=$2 WHERE id=$1", id, on ? 1 : 0);
     }
 
+    /// <summary>The copies in one folder of messages with these Message-IDs.</summary>
+    public static List<Msg> CopiesIn(long folder, IReadOnlyCollection<string> msgids) =>
+        [.. msgids.Distinct().SelectMany(id => Query($"SELECT {MsgCols} FROM messages WHERE folder=$1 AND msgid=$2", ReadMsg, folder, id))];
+
     public static Msg? MessageByMsgId(string msgid) => Query($"SELECT {MsgCols} FROM messages WHERE msgid=$1 ORDER BY id DESC LIMIT 1", ReadMsg, msgid).FirstOrDefault();
 
     public static void SetCategories(IEnumerable<(long Id, int Kind)> rows)

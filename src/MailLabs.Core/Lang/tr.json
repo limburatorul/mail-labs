@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "VIP'lerin yeni postası, sessiz bir klasörde de her zaman bildirilir. Hangi klasörlerin bildireceği: klasöre sağ tıklayın, Buradaki yeni postayı bildir.",
   "Notify of new mail here": "Buradaki yeni postayı bildir",
   "Notify only for VIP senders": "Yalnızca VIP gönderenler için bildir",
-  "VIP senders": "VIP gönderenler"
+  "VIP senders": "VIP gönderenler",
+  "Gmail labels": "Gmail etiketleri"
 }

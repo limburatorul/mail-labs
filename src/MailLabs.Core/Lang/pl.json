@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "Nowa poczta od VIP-a zawsze powiadamia, także w wyciszonym folderze. Które foldery powiadamiają: kliknij folder prawym przyciskiem, Powiadamiaj o nowej poczcie tutaj.",
   "Notify of new mail here": "Powiadamiaj o nowej poczcie tutaj",
   "Notify only for VIP senders": "Powiadamiaj tylko o nadawcach VIP",
-  "VIP senders": "Nadawcy VIP"
+  "VIP senders": "Nadawcy VIP",
+  "Gmail labels": "Etykiety Gmail"
 }

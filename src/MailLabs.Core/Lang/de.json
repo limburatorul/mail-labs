@@ -1103,5 +1103,6 @@
   "A VIP's new mail always notifies, in a quiet folder too. Which folders notify: right-click a folder, Notify of new mail here.": "Neue E-Mails von VIPs melden sich immer, auch in einem stummen Ordner. Welche Ordner melden: Rechtsklick auf einen Ordner, Bei neuen E-Mails hier benachrichtigen.",
   "Notify of new mail here": "Bei neuen E-Mails hier benachrichtigen",
   "Notify only for VIP senders": "Nur bei VIP-Absendern benachrichtigen",
-  "VIP senders": "VIP-Absender"
+  "VIP senders": "VIP-Absender",
+  "Gmail labels": "Gmail-Labels"
 }

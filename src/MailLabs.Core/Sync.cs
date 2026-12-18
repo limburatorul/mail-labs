@@ -629,6 +629,43 @@ public static class Mailer
         return Store.Folders(account).FirstOrDefault(f => f.Path.Replace(delim, "/").Equals(path, StringComparison.OrdinalIgnoreCase));
     }
 
+    // ---------- Gmail labels ----------
+
+    /// <summary>A Gmail account: its folders are labels, and one message can carry several.</summary>
+    public static bool IsGmail(string accountId) => S.Accounts.FirstOrDefault(a => a.Id == accountId) is { Kind: "imap" } a
+        && (a.Auth == "google" || a.InHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase) || a.InHost.EndsWith("googlemail.com", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The labels the user made (Gmail's own [Gmail]/… views and the special folders left out).</summary>
+    public static List<Store.FolderRow> GmailLabels(string accountId) =>
+        [.. Store.Folders(accountId).Where(f => f.Role == "" && !f.Path.StartsWith("[Gmail]", StringComparison.Ordinal) && !f.Path.StartsWith("[Google Mail]", StringComparison.Ordinal)).OrderBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase)];
+
+    /// <summary>The labels a message carries here: those of its account's labels that hold a copy with its Message-ID.</summary>
+    public static HashSet<long> LabelsOf(Msg m) => m.MessageId.Length == 0 ? [] :
+        [.. Store.Query("SELECT DISTINCT folder FROM messages WHERE msgid=$1", r => r.GetInt64(0), m.MessageId)];
+
+    /// <summary>
+    /// Puts a label on messages, or takes it off, without moving them: on adds a copy there (Gmail's way of labelling
+    /// over IMAP); off expunges only the copy in that label, which in Gmail takes off the label and nothing else.
+    /// </summary>
+    public static void SetLabel(IReadOnlyList<Msg> msgs, Store.FolderRow label, bool on)
+    {
+        if (on) { Copy([.. msgs.Where(m => m.Folder != label.Id)], label); return; }
+        var copies = Store.CopiesIn(label.Id, [.. msgs.Select(m => m.MessageId).Where(id => id.Length > 0)]);
+        if (copies.Count == 0) return;
+        Store.DeleteMessages(copies.Select(x => x.Id));
+        Store.Touch(label.Id);
+        if (!IsImap(label.Id, out var sync, out var row)) return;
+        var uids = copies.Where(x => x.Uid > 0).Select(x => new UniqueId((uint)x.Uid)).ToList();
+        foreach (var x in copies) Leaving[(row.Id, x.Uid)] = 0;   // a sync in between mustn't bring them back
+        sync.Enqueue(async (c, ct) =>
+        {
+            var f = await sync.Open(c, row.Path, FolderAccess.ReadWrite, ct);
+            await f.AddFlagsAsync(uids, MessageFlags.Deleted, true, ct);
+            await f.ExpungeAsync(uids, ct);
+            foreach (var x in copies) Leaving.TryRemove((row.Id, x.Uid), out _);
+        });
+    }
+
     static void Copy(IReadOnlyList<Msg> msgs, Store.FolderRow dest)
     {
         foreach (var g in msgs.GroupBy(m => m.Folder))
