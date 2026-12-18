@@ -490,6 +490,9 @@
             <TextBlock x:Name="AutocryptTitle" Text="{local:T 'Send my public key with my mail (Autocrypt)'}" Classes="title" Margin="0,26,0,4" />
             <TextBlock x:Name="AutocryptHint" Classes="hint" Margin="0,0,0,10" Text="{local:T 'Mail apps that read it can then write to you encrypted. Only for addresses that have a key of yours.'}" />
             <StackPanel x:Name="AutocryptList" Spacing="6" />
+            <TextBlock Text="S/MIME" Classes="title" Margin="0,26,0,4" />
+            <TextBlock Classes="hint" Margin="0,0,0,10" TextWrapping="Wrap" Text="{local:T 'With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.'}" />
+            <StackPanel x:Name="SmimeList" Spacing="6" />
           </StackPanel>
         </ScrollViewer>
 

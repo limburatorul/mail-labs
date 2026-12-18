@@ -54,7 +54,39 @@ public partial class SettingsWindow
         var senders = s.Accounts.Where(a => a.Kind != "local").ToList();
         AutocryptList.ItemsSource = senders;
         AutocryptBox.Visibility = senders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BuildSmime(senders);
         KeyList_SelectionChanged(KeyList, null);
+    }
+
+    /// <summary>Per sending account: its S/MIME certificate (import or remove) and whether Sign / Encrypt use it.</summary>
+    void BuildSmime(List<Account> senders)
+    {
+        SmimeList.Children.Clear();
+        foreach (var a in senders)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+            bool has = Smime.HasOwn(a);
+            var button = new Button { Content = has ? T("Remove certificate") : T("Import certificate…"), Style = (Style)FindResource("Pill"), Margin = new Thickness(8, 0, 0, 0) };
+            DockPanel.SetDock(button, Dock.Right);
+            var use = new CheckBox { Content = T("Use S/MIME for {0}", a.Title), IsChecked = a.UseSmime, IsEnabled = has, VerticalAlignment = VerticalAlignment.Center };
+            use.Click += (_, _) => { a.UseSmime = use.IsChecked == true; s.Save(); };
+            button.Click += (_, _) =>
+            {
+                if (has) Smime.Remove(a);
+                else
+                {
+                    var d = new OpenFileDialog { Title = T("Import certificate…"), Filter = T("Certificates") + "|*.p12;*.pfx|" + T("All files") + "|*.*" };
+                    if (d.ShowDialog(this) != true || Dialogs.Input(this, T("Import certificate…"), T("Password of the certificate"), password: true) is not { } pass) return;
+                    if (Smime.Import(a, File.ReadAllBytes(d.FileName), pass) is null) { Dialogs.Tell(this, T("That certificate couldn't be opened: a wrong password, or no private key in it.")); return; }
+                    a.UseSmime = true;
+                }
+                s.Save();
+                BuildSmime(senders);
+            };
+            row.Children.Add(button);
+            row.Children.Add(use);
+            SmimeList.Children.Add(row);
+        }
     }
 
     /// <summary>The UI's own note that a secret key was saved to a file (the core doesn't track it).</summary>

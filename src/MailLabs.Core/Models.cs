@@ -47,6 +47,11 @@ public sealed partial class Account
         set => Secret = string.IsNullOrEmpty(value) ? null : Secrets.Save(Id, Email, value);
     }
 
+    /// <summary>Sign and encrypt with S/MIME (this account's certificate, <see cref="Smime"/>) instead of OpenPGP.</summary>
+    public bool UseSmime { get; set; }
+    /// <summary>The password of this account's .p12 certificate, as <see cref="Secrets.Save"/> kept it.</summary>
+    public string? SmimeSecret { get; set; }
+
     [JsonIgnore] public string Title => Name.Length > 0 ? Name : Email;
     [JsonIgnore] public string Where => Kind == "local" ? T("On this computer") : $"{Kind.ToUpperInvariant()} · {InHost}";
 }

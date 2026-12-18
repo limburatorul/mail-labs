@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "此处有新邮件时通知",
   "Notify only for VIP senders": "仅通知 VIP 发件人的邮件",
   "VIP senders": "VIP 发件人",
-  "Gmail labels": "Gmail 标签"
+  "Gmail labels": "Gmail 标签",
+  "Certificates": "证书",
+  "Import certificate…": "导入证书…",
+  "Password of the certificate": "证书密码",
+  "Remove certificate": "删除证书",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "无法打开证书：密码错误，或其中没有私钥。",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "没有 {0} 的 S/MIME 证书，因此无法加密邮件。",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "没有 {0} 的 S/MIME 证书，因此无法签名或加密邮件。",
+  "Use S/MIME for {0}": "对 {0} 使用 S/MIME",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "有了你自己的证书 (.p12)，该账户的签名和加密将使用 S/MIME。其他人的证书随其签名邮件而来。"
 }

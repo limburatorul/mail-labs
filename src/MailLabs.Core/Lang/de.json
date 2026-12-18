@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "Bei neuen E-Mails hier benachrichtigen",
   "Notify only for VIP senders": "Nur bei VIP-Absendern benachrichtigen",
   "VIP senders": "VIP-Absender",
-  "Gmail labels": "Gmail-Labels"
+  "Gmail labels": "Gmail-Labels",
+  "Certificates": "Zertifikate",
+  "Import certificate…": "Zertifikat importieren…",
+  "Password of the certificate": "Kennwort des Zertifikats",
+  "Remove certificate": "Zertifikat entfernen",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "Das Zertifikat konnte nicht geöffnet werden: falsches Kennwort oder kein privater Schlüssel darin.",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Für {0} gibt es kein S/MIME-Zertifikat, daher kann die Nachricht nicht verschlüsselt werden.",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Für {0} gibt es kein S/MIME-Zertifikat, daher kann die Nachricht nicht signiert oder verschlüsselt werden.",
+  "Use S/MIME for {0}": "S/MIME für {0} verwenden",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Mit einem eigenen Zertifikat (.p12) verwenden Signieren und Verschlüsseln S/MIME für dieses Konto. Zertifikate anderer kommen mit ihren signierten E-Mails."
 }

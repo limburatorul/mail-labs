@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "ここの新着メールを通知",
   "Notify only for VIP senders": "VIP 差出人のみ通知",
   "VIP senders": "VIP 差出人",
-  "Gmail labels": "Gmail ラベル"
+  "Gmail labels": "Gmail ラベル",
+  "Certificates": "証明書",
+  "Import certificate…": "証明書のインポート…",
+  "Password of the certificate": "証明書のパスワード",
+  "Remove certificate": "証明書の削除",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "証明書を開けませんでした: パスワードが違うか、秘密キーが含まれていません。",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "{0} の S/MIME 証明書がないため、メッセージを暗号化できません。",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "{0} の S/MIME 証明書がないため、メッセージに署名または暗号化できません。",
+  "Use S/MIME for {0}": "{0} で S/MIME を使う",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "自分の証明書 (.p12) があると、そのアカウントの署名と暗号化に S/MIME が使われます。他の人の証明書は、署名付きメールと一緒に届きます。"
 }

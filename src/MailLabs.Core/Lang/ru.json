@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "Уведомлять о новой почте здесь",
   "Notify only for VIP senders": "Уведомлять только о VIP-отправителях",
   "VIP senders": "VIP-отправители",
-  "Gmail labels": "Ярлыки Gmail"
+  "Gmail labels": "Ярлыки Gmail",
+  "Certificates": "Сертификаты",
+  "Import certificate…": "Импортировать сертификат…",
+  "Password of the certificate": "Пароль сертификата",
+  "Remove certificate": "Удалить сертификат",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "Не удалось открыть сертификат: неверный пароль или в нём нет закрытого ключа.",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Нет сертификата S/MIME для {0}, поэтому сообщение нельзя зашифровать.",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Нет сертификата S/MIME для {0}, поэтому сообщение нельзя подписать или зашифровать.",
+  "Use S/MIME for {0}": "Использовать S/MIME для {0}",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "С вашим сертификатом (.p12) подпись и шифрование для этой учётной записи идут через S/MIME. Сертификаты других приходят с их подписанной почтой."
 }

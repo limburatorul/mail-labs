@@ -134,11 +134,23 @@ public sealed partial class Pgp
             .OrderByDescending(r => r.GetPublicKey().CreationTime).FirstOrDefault();
 
     /// <summary>True when you have a secret key for this address: Sign can be offered, Autocrypt sends it.</summary>
-    public bool HasOwnKey(string address) { lock (gate) return SecretFor(address) is not null; }
+    public bool HasOwnKey(string address)
+    {
+        if (SmimeAccount(address) is { } a) return Smime.HasOwn(a);
+        lock (gate) return SecretFor(address) is not null;
+    }
+
+    /// <summary>The account sending as this address with S/MIME instead of OpenPGP, or null.</summary>
+    public static Account? SmimeAccount(string address) => Mailer.S.Accounts.FirstOrDefault(a => a.UseSmime && a.Email.Equals(address, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether Sign and Encrypt are offered at all: an OpenPGP key or an S/MIME certificate of yours.</summary>
+    public bool AnyOwn() => Mailer.S.Accounts.Any(a => a.UseSmime && Smime.HasOwn(a)) || Keys().Any(k => k.IsOwn);
 
     /// <summary>The addresses (recipients, and the sender, so Sent stays readable) with no key to encrypt to.</summary>
     public List<MailboxAddress> MissingKeys(IEnumerable<MailboxAddress> people)
     {
+        // The callers put the sender in the list: an S/MIME sender asks for certificates instead of keys.
+        if (people.Any(p => SmimeAccount(p.Address) is not null)) return Smime.Missing(people.DistinctBy(p => p.Address.ToLowerInvariant()).Where(p => SmimeAccount(p.Address) is null));
         lock (gate) return people.DistinctBy(p => p.Address.ToLowerInvariant()).Where(p => RingFor(p.Address) is null).ToList();
     }
 
@@ -386,6 +398,7 @@ public sealed partial class Pgp
     {
         var (sign, encrypt) = Requested(m);
         m.Headers.Remove(Request);
+        if (a.UseSmime) return await Task.Run(() => Smime.Outgoing(a, m, sign, encrypt), ct);
         if (m.From.Mailboxes.FirstOrDefault() is not { } from) return m;
         PgpSecretKeyRing? own;
         lock (gate) own = SecretFor(from.Address);
@@ -476,6 +489,13 @@ public sealed partial class Pgp
     public async Task<(MimeMessage Message, PgpStatus Status)> Open(MimeMessage m, CancellationToken ct = default)
     {
         Collect(m);
+        if (Smime.Is(m))
+        {
+            var to = m.To.Mailboxes.Concat(m.Cc.Mailboxes).Select(x => x.Address).ToList();
+            var acc = Mailer.S.Accounts.FirstOrDefault(x => x.UseSmime && to.Contains(x.Email, StringComparer.OrdinalIgnoreCase))
+                ?? Mailer.S.Accounts.FirstOrDefault(Smime.HasOwn);
+            return await Task.Run(() => Smime.Open(m, acc), ct);
+        }
         try
         {
             if (m.Body is MultipartEncrypted enc && enc.Count == 2 && enc[1] is MimePart { Content: not null } cipher)

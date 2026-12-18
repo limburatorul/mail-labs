@@ -1619,6 +1619,43 @@ public partial class SettingsWindow : Window
             box.IsCheckedChanged += (_, _) => { a.Autocrypt = box.IsChecked == true; s.Save(); };
             AutocryptList.Children.Add(box);
         }
+        BuildSmime(senders);
+    }
+
+    /// <summary>Per sending account: its S/MIME certificate (import or remove) and whether Sign / Encrypt use it.</summary>
+    void BuildSmime(List<Account> senders)
+    {
+        SmimeList.Children.Clear();
+        foreach (var a in senders)
+        {
+            bool has = Smime.HasOwn(a);
+            var button = new Button { Content = has ? T("Remove certificate") : T("Import certificate…"), Margin = new Thickness(8, 0, 0, 0) };
+            button.Classes.Add("pill");
+            DockPanel.SetDock(button, Dock.Right);
+            var use = new CheckBox { Content = T("Use S/MIME for {0}", a.Title), IsChecked = a.UseSmime, IsEnabled = has };
+            use.IsCheckedChanged += (_, _) => { a.UseSmime = use.IsChecked == true; s.Save(); };
+            button.Click += async (_, _) =>
+            {
+                if (has) Smime.Remove(a);
+                else
+                {
+                    var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                    {
+                        Title = T("Import certificate…"),
+                        FileTypeFilter = [new FilePickerFileType(T("Certificates")) { Patterns = ["*.p12", "*.pfx"] }, FilePickerFileTypes.All],
+                    });
+                    if (picked.FirstOrDefault()?.TryGetLocalPath() is not { } file || await Dialogs.Input(this, T("Import certificate…"), T("Password of the certificate"), password: true) is not { } pass) return;
+                    if (Smime.Import(a, File.ReadAllBytes(file), pass) is null) { await Dialogs.Tell(this, T("That certificate couldn't be opened: a wrong password, or no private key in it.")); return; }
+                    a.UseSmime = true;
+                }
+                s.Save();
+                BuildSmime(senders);
+            };
+            var row = new DockPanel();
+            row.Children.Add(button);
+            row.Children.Add(use);
+            SmimeList.Children.Add(row);
+        }
     }
 
     // ---------- appearance ----------

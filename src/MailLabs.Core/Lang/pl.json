@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "Powiadamiaj o nowej poczcie tutaj",
   "Notify only for VIP senders": "Powiadamiaj tylko o nadawcach VIP",
   "VIP senders": "Nadawcy VIP",
-  "Gmail labels": "Etykiety Gmail"
+  "Gmail labels": "Etykiety Gmail",
+  "Certificates": "Certyfikaty",
+  "Import certificate…": "Importuj certyfikat…",
+  "Password of the certificate": "Hasło certyfikatu",
+  "Remove certificate": "Usuń certyfikat",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "Nie udało się otworzyć certyfikatu: złe hasło lub brak klucza prywatnego.",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "Brak certyfikatu S/MIME dla {0}, więc wiadomości nie można zaszyfrować.",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "Brak certyfikatu S/MIME dla {0}, więc wiadomości nie można podpisać ani zaszyfrować.",
+  "Use S/MIME for {0}": "Używaj S/MIME dla {0}",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Z własnym certyfikatem (.p12) Podpisz i Szyfruj używają S/MIME dla tego konta. Certyfikaty innych przychodzą z ich podpisaną pocztą."
 }

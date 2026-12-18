@@ -421,7 +421,7 @@ public partial class ComposeWindow : Window
     async Task ShowPgp(bool start)
     {
         var email = Identity?.Email ?? "";
-        var (any, own) = await Task.Run(() => (Pgp.Shared.Keys().Any(k => k.IsOwn), email.Length > 0 && Pgp.Shared.HasOwnKey(email)));
+        var (any, own) = await Task.Run(() => (Pgp.Shared.AnyOwn(), email.Length > 0 && Pgp.Shared.HasOwnKey(email)));
         PgpChips.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         SignToggle.IsEnabled = EncryptToggle.IsEnabled = own;
         AttachKeyMenu.Visibility = AttachKeySeparator.Visibility = own ? Visibility.Visible : Visibility.Collapsed;

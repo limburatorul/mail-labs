@@ -1104,5 +1104,14 @@
   "Notify of new mail here": "Buradaki yeni postayı bildir",
   "Notify only for VIP senders": "Yalnızca VIP gönderenler için bildir",
   "VIP senders": "VIP gönderenler",
-  "Gmail labels": "Gmail etiketleri"
+  "Gmail labels": "Gmail etiketleri",
+  "Certificates": "Sertifikalar",
+  "Import certificate…": "Sertifika içeri aktar…",
+  "Password of the certificate": "Sertifikanın parolası",
+  "Remove certificate": "Sertifikayı kaldır",
+  "That certificate couldn't be opened: a wrong password, or no private key in it.": "Sertifika açılamadı: parola yanlış veya içinde özel anahtar yok.",
+  "There is no S/MIME certificate for {0}, so the message can't be encrypted.": "{0} için S/MIME sertifikası yok, bu yüzden ileti şifrelenemiyor.",
+  "There is no S/MIME certificate for {0}, so the message can't be signed or encrypted.": "{0} için S/MIME sertifikası yok, bu yüzden ileti imzalanamıyor veya şifrelenemiyor.",
+  "Use S/MIME for {0}": "{0} için S/MIME kullan",
+  "With a certificate of yours (.p12), Sign and Encrypt use S/MIME for that account. Certificates of others come with their signed mail.": "Kendi sertifikanızla (.p12) İmzala ve Şifrele o hesap için S/MIME kullanır. Başkalarının sertifikaları imzalı postalarıyla gelir."
 }

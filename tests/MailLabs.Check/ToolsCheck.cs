@@ -422,6 +422,32 @@ static class ToolsCheck
         var (saveSecret, loadSecret) = (Secrets.Save, Secrets.Load);
         Secrets.Save = (id, _, pw) => "enc:" + pw;   // stands for DPAPI or the keyring
         Secrets.Load = (_, secret) => secret.StartsWith("enc:") ? secret[4..] : null;
+        // ---- S/MIME: a certificate of yours signs and encrypts; the message opens decrypted with a good signature ----
+        using (var rsa = System.Security.Cryptography.RSA.Create(2048))
+        {
+            var req = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=Me, E=me@acme-corp.com", rsa, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+            var san = new System.Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder(); san.AddEmailAddress("me@acme-corp.com");
+            req.CertificateExtensions.Add(san.Build());
+            using var mine = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+            var p12 = mine.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pkcs12, "pw");
+            Smime.Remove(acc);   // a run stopped half-way leaves one
+            check(Smime.Import(acc, p12, "wrong") is null && !Smime.HasOwn(acc), "smime: a wrong password imports nothing");
+            check(Smime.Import(acc, p12, "pw") is not null && Smime.HasOwn(acc), "smime: the certificate is imported");
+            acc.UseSmime = true;
+            var outgoing = Mail("Me <me@acme-corp.com>", "Secret plan");
+            outgoing.To.Add(new MimeKit.MailboxAddress("Me", "me@acme-corp.com"));
+            Smime.Outgoing(acc, outgoing, sign: true, encrypt: true);
+            var round = MimeKit.MimeMessage.Load(new MemoryStream(MailLabs.Html.Bytes(outgoing)));
+            var (opened, st) = Smime.Open(round, acc);
+            check(Smime.Is(round) && st.Encryption == PgpEncryption.Decrypted && st.Signature == PgpSignature.Valid && opened.Body is not MimeKit.Cryptography.ApplicationPkcs7Mime,
+                "smime: signed and encrypted to itself, it opens decrypted with a good signature");
+            var stranger = Mail("Me <me@acme-corp.com>", "x"); stranger.To.Add(new MimeKit.MailboxAddress("Bob", "bob@nowhere.example"));
+            bool refused = false;
+            try { Smime.Outgoing(acc, stranger, sign: false, encrypt: true); } catch (PgpSendException) { refused = true; }
+            check(refused, "smime: no certificate for a recipient, the message isn't sent unencrypted");
+            Smime.Remove(acc);
+        }
+
         var bs = new Settings();
         var acct = new Account { Kind = "imap", Name = "Work", Email = "me@work.example", InHost = "imap.work.example", OutHost = "smtp.work.example", Password = "s3cret" };
         bs.Accounts.Add(acct);
