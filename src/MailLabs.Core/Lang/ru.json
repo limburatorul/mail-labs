@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "Каталог отклонил вход ({0}).",
   "The directory's address should start with ldaps://": "Адрес каталога должен начинаться с ldaps://",
   "The directory's answer couldn't be read.": "Не удалось прочитать ответ каталога.",
-  "The password is only sent over ldaps://": "Пароль отправляется только через ldaps://"
+  "The password is only sent over ldaps://": "Пароль отправляется только через ldaps://",
+  "Create event…": "Создать событие…",
+  "Quick reply…": "Быстрый ответ…"
 }

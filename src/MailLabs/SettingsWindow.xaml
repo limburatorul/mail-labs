@@ -571,6 +571,16 @@
                 </TabControl>
             </TabItem>
 
+            <!-- ============ Filters: one tab, its parts one level down ============ -->
+            <TabItem Header="{local:T 'Filters'}">
+                <TabControl x:Name="RuleTabs" Margin="0,10,0,0">
+                    <TabControl.Resources>
+                        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                            <Setter Property="HeaderTemplate">
+                                <Setter.Value><DataTemplate><TextBlock Text="{Binding}" FontSize="12" /></DataTemplate></Setter.Value>
+                            </Setter>
+                        </Style>
+                    </TabControl.Resources>
             <!-- ============ Filters ============ -->
             <TabItem Header="{local:T 'Filters'}">
                 <Grid Margin="0,12,0,0">
@@ -744,6 +754,9 @@
                 </Grid>
             </TabItem>
 
+                </TabControl>
+            </TabItem>
+
             <!-- ============ Spam & privacy ============ -->
             <TabItem Header="{local:T 'Privacy'}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -884,31 +897,16 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ============ Quick text ============ -->
-            <TabItem x:Name="QuickTextTab" Header="{local:T 'Quick text'}">
-                <Grid Margin="0,12,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="250" />
-                        <ColumnDefinition Width="20" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                            <Button Content="{local:T 'New quick text'}" Style="{StaticResource PrimaryPill}" Click="AddQuickText_Click" />
-                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Delete'}" Click="RemoveQuickText_Click" />
-                        </StackPanel>
-                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'Inserted from the compose window\'s toolbar.'}" />
-                        <ListBox x:Name="QuickTextList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="QuickTextList_SelectionChanged" />
-                    </DockPanel>
-                    <StackPanel x:Name="QuickTextForm" Grid.Column="2" Visibility="Hidden">
-                        <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
-                        <TextBox x:Name="QName" TextChanged="QuickText_Changed" />
-                        <TextBlock Text="{local:T 'Text'}" Style="{StaticResource Label}" />
-                        <TextBox x:Name="QText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220" VerticalScrollBarVisibility="Auto" TextChanged="QuickText_Changed" />
-                    </StackPanel>
-                </Grid>
-            </TabItem>
-
+            <!-- ============ Templates: one tab, its parts one level down ============ -->
+            <TabItem Header="{local:T 'Templates'}">
+                <TabControl x:Name="TextTabs" Margin="0,10,0,0">
+                    <TabControl.Resources>
+                        <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                            <Setter Property="HeaderTemplate">
+                                <Setter.Value><DataTemplate><TextBlock Text="{Binding}" FontSize="12" /></DataTemplate></Setter.Value>
+                            </Setter>
+                        </Style>
+                    </TabControl.Resources>
             <!-- ============ Templates: whole messages ============ -->
             <TabItem Header="{local:T 'Templates'}">
                 <Grid Margin="0,12,0,0">
@@ -962,6 +960,34 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+            </TabItem>
+
+            <!-- ============ Quick text ============ -->
+            <TabItem x:Name="QuickTextTab" Header="{local:T 'Quick text'}">
+                <Grid Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="250" />
+                        <ColumnDefinition Width="20" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="{local:T 'New quick text'}" Style="{StaticResource PrimaryPill}" Click="AddQuickText_Click" />
+                            <Button Content="&#xE74D;" Style="{StaticResource IconButton}" Margin="8,0,0,0" ToolTip="{local:T 'Delete'}" Click="RemoveQuickText_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,8" Text="{local:T 'Inserted from the compose window\'s toolbar.'}" />
+                        <ListBox x:Name="QuickTextList" Style="{StaticResource Side}" DisplayMemberPath="Name" SelectionChanged="QuickTextList_SelectionChanged" />
+                    </DockPanel>
+                    <StackPanel x:Name="QuickTextForm" Grid.Column="2" Visibility="Hidden">
+                        <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
+                        <TextBox x:Name="QName" TextChanged="QuickText_Changed" />
+                        <TextBlock Text="{local:T 'Text'}" Style="{StaticResource Label}" />
+                        <TextBox x:Name="QText" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="220" VerticalScrollBarVisibility="Auto" TextChanged="QuickText_Changed" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+                </TabControl>
             </TabItem>
 
             <!-- ============ Appearance ============ -->

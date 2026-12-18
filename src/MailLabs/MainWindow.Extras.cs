@@ -418,6 +418,11 @@ public partial class MainWindow
         if (Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = T("Task added."); }
     }
 
+    void EventFromMessage_Click(object sender, RoutedEventArgs e)
+    {
+        if ((Messages.SelectedItem as Msg ?? current) is { } m) NewEventOn(DateTime.Today, m.ShownSubject, T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()));
+    }
+
     void OpenByMsgId(string msgid) { if (Store.MessageByMsgId(msgid) is { } m) GoToMessage(m.Id); }
 
     void RemindTasks(DateTime now, List<TaskItem> tasks)

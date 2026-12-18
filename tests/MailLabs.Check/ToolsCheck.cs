@@ -405,6 +405,19 @@ static class ToolsCheck
         s.VipOnly = false;
         MailTools.SetNotifies(Store.Folder(inbox)!, false); MailTools.SetNotifies(Store.Folder(archive)!, true);
         check(!MailTools.Announces(other) && MailTools.Announces(boss) && MailTools.Announces(filed), "notify: a quiet inbox, a folder switched on, a VIP through both");
+
+        {
+            var me = new Account { DisplayName = "Ana", Email = "ana@work.example" }.Identities[0];
+            var om = new MimeKit.MimeMessage { Subject = "Lunch?", MessageId = "q1@x" };
+            om.From.Add(new MimeKit.MailboxAddress("Bob", "bob@x.example"));
+            om.ReplyTo.Add(new MimeKit.MailboxAddress("", "list@x.example"));
+            om.References.Add("q0@x");
+            var r = MailTools.QuickReply(me, om, "Yes");
+            check(r.Subject == "Re: Lunch?" && r.To.Mailboxes.Single().Address == "list@x.example" && r.From.Mailboxes.Single().Address == "ana@work.example",
+                "quick reply: Re:, to Reply-To, from the identity");
+            check(r.InReplyTo == "q1@x" && r.References.SequenceEqual(["q0@x", "q1@x"]) && r.TextBody == "Yes"
+                && MailTools.QuickReply(me, r, "ok").Subject == "Re: Lunch?", "quick reply: in the thread, one Re: only");
+        }
         MailTools.SetNotifies(Store.Folder(inbox)!, true); MailTools.SetNotifies(Store.Folder(archive)!, false);
         check(s.NotifyToggled.Count == 0, "notify: switched back to the default, nothing is kept");
         s.VipSenders.Clear();

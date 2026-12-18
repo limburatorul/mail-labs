@@ -186,14 +186,8 @@
                   <MenuItem x:Name="TagMenu" Header="{local:T 'Tag'}" />
                   <MenuItem x:Name="LabelMenu" Header="{local:T 'Gmail labels'}" />
                   <MenuItem x:Name="MoveMenu" Header="{local:T 'Move to'}" />
-                  <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
-                  <MenuItem x:Name="RemindMenu" Header="{local:T 'Remind me'}" />
-                  <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGesture="P" Click="Pin_Click" />
                   <MenuItem x:Name="EditScheduledMenu" Header="{local:T 'Edit before it goes'}" Click="EditScheduled_Click" />
                   <MenuItem x:Name="StopWaitingMenu" Header="{local:T 'Stop waiting for a reply'}" Click="StopWaiting_Click" />
-                  <MenuItem x:Name="NoteMenu" Header="{local:T 'Add note…'}" Click="Note_Click" />
-                  <MenuItem x:Name="MuteMenu" Header="{local:T 'Mute conversation'}" Click="Mute_Click" />
-                  <MenuItem x:Name="QuickStepsMenu" Header="{local:T 'Quick steps'}" />
                   <Separator />
                   <MenuItem Header="{local:T 'Archive'}" InputGesture="A" Click="Archive_Click" />
                   <MenuItem Header="{local:T 'Spam'}" InputGesture="J" Click="Spam_Click" />
@@ -201,10 +195,21 @@
                   <MenuItem Header="{local:T 'Delete'}" InputGesture="Delete" Click="Delete_Click" />
                   <Separator />
                   <MenuItem x:Name="BlockMenu" Header="{local:T 'Block sender'}" Click="Block_Click" />
-                  <MenuItem x:Name="BlockDomainMenu" IsVisible="False" Click="BlockDomain_Click" />
-                  <MenuItem Header="{local:T 'Create task…'}" Click="TaskFromMessage_Click" />
-                  <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
-                  <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
+                  <Separator />
+                  <MenuItem Header="{local:T 'More'}">
+                      <MenuItem x:Name="SnoozeMenu" Header="{local:T 'Snooze'}" />
+                      <MenuItem x:Name="RemindMenu" Header="{local:T 'Remind me'}" />
+                      <MenuItem x:Name="PinMenu" Header="{local:T 'Pin to top'}" InputGesture="P" Click="Pin_Click" />
+                      <MenuItem x:Name="QuickStepsMenu" Header="{local:T 'Quick steps'}" />
+                      <MenuItem x:Name="NoteMenu" Header="{local:T 'Add note…'}" Click="Note_Click" />
+                      <MenuItem x:Name="MuteMenu" Header="{local:T 'Mute conversation'}" Click="Mute_Click" />
+                      <Separator />
+                      <MenuItem x:Name="BlockDomainMenu" IsVisible="False" Click="BlockDomain_Click" />
+                      <MenuItem Header="{local:T 'Create task…'}" Click="TaskFromMessage_Click" />
+                      <MenuItem Header="{local:T 'Create event…'}" Click="EventFromMessage_Click" />
+                      <MenuItem Header="{local:T 'Filter messages like this…'}" Click="FilterLikeThis_Click" />
+                      <MenuItem Header="{local:T 'Save as .eml…'}" Click="SaveEml_Click" />
+                  </MenuItem>
                 </ContextMenu>
               </ListBox.ContextMenu>
               <ListBox.ItemTemplate>
@@ -486,6 +491,13 @@
             <!-- The page is a native window over the card (WebKitGTK), which the card's rounded clip cannot cut: it stops a
                  radius short of the bottom, over a white backing whose own rounded corners are what shows there. Nothing
                  can be drawn over it: a slow message's skeleton is on the backing until the web view exists, a page after. -->
+            <!-- A short answer without opening the reply window: plain text, sent after the Undo seconds. -->
+            <DockPanel x:Name="QuickReplyBar" DockPanel.Dock="Bottom" Margin="16,8,16,10" IsVisible="False">
+              <Button DockPanel.Dock="Right" Classes="pill primary" Content="{local:T 'Send'}" Margin="8,0,0,0" VerticalAlignment="Bottom"
+                      ToolTip.Tip="{local:T 'Send (Ctrl+Enter)'}" Click="QuickReply_Click" />
+              <TextBox x:Name="QuickReplyBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="120" Watermark="{local:T 'Quick reply…'}"
+                       AutomationProperties.Name="{local:T 'Quick reply'}" />
+            </DockPanel>
             <Grid>
               <Border CornerRadius="0,0,16,16" Background="White" />
               <local:Skeleton x:Name="ReaderSkeleton" Kind="Page" />
@@ -780,6 +792,21 @@
               <Button x:Name="CSave" Classes="pill primary" Content="{local:T 'Save'}" Click="ContactSave_Click" />
               <Button Classes="pill" Content="{local:T 'Write email'}" Click="ContactWrite_Click" />
               <Button x:Name="CDelete" Classes="pill danger" Content="{local:T 'Delete'}" Click="ContactDelete_Click" />
+            </StackPanel>
+            <!-- The mail you have with them: the sender card's counts and recent conversations. -->
+            <StackPanel x:Name="CMail" Margin="0,22,0,0" IsVisible="False">
+              <TextBlock x:Name="CMailCounts" Classes="hint" />
+              <ListBox x:Name="CMailRecent" Classes="rows compact" Margin="0,8,0,0" SelectionChanged="ContactRecent_SelectionChanged">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="local:Msg">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding When}" FontSize="11.5" Foreground="{DynamicResource Text2}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding ShownSubject}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Button x:Name="CMailAll" Classes="pill" Padding="12,4" Margin="0,8,0,0" Click="ContactAllMail_Click" />
             </StackPanel>
           </StackPanel>
         </Grid>

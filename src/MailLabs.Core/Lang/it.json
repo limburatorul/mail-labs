@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "La rubrica ha rifiutato l'accesso ({0}).",
   "The directory's address should start with ldaps://": "L'indirizzo della rubrica deve iniziare con ldaps://",
   "The directory's answer couldn't be read.": "Impossibile leggere la risposta della rubrica.",
-  "The password is only sent over ldaps://": "La password viene inviata solo tramite ldaps://"
+  "The password is only sent over ldaps://": "La password viene inviata solo tramite ldaps://",
+  "Create event…": "Crea evento…",
+  "Quick reply…": "Risposta rapida…"
 }

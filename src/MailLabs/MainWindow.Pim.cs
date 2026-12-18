@@ -157,6 +157,15 @@ public partial class MainWindow
         ContactReadOnly.Visibility = canEdit ? Visibility.Collapsed : Visibility.Visible;
         ContactSaveButton.Visibility = canEdit ? Visibility.Visible : Visibility.Collapsed;
         ContactDeleteButton.Visibility = canEdit && c.Id > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowContactMail(c);
+    }
+
+    async void ShowContactMail(Contact c)
+    {
+        ContactMail.Content = null;
+        if (!c.Email.Contains('@')) return;
+        var p = await Task.Run(() => Senders.Profile(c.Email.Trim()));
+        if (editing == c) ContactMail.Content = new PersonView(p, null);
     }
 
     /// <summary>"1990-05-01" as a date; "--05-01" (no year) in this year.</summary>
@@ -496,10 +505,10 @@ public partial class MainWindow
     void Today_Click(object sender, RoutedEventArgs e) { day = DateTime.Today; month = new(day.Year, day.Month, 1); RefreshCalendar(); }
     void EventNew_Click(object sender, RoutedEventArgs e) => NewEventOn(day);
 
-    void NewEventOn(DateTime d)
+    void NewEventOn(DateTime d, string title = "", string notes = "")
     {
         var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
-        var ev = new CalEvent { Start = start, End = start.AddHours(1), Calendar = DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local" };
+        var ev = new CalEvent { Title = title, Notes = notes, Start = start, End = start.AddHours(1), Calendar = DavSync.Calendars().Any(c => c.Id == lastCalendar) ? lastCalendar : "local" };
         if (Dialogs.EditEvent(this, ev) is true) { Store.SaveEvent(ev); lastCalendar = ev.Calendar; RefreshCalendar(); OfferInvitation(ev.Id); }
     }
 

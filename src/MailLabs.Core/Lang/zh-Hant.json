@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "目錄拒絕登入 ({0})。",
   "The directory's address should start with ldaps://": "目錄位址應以 ldaps:// 開頭",
   "The directory's answer couldn't be read.": "無法讀取目錄的回應。",
-  "The password is only sent over ldaps://": "密碼僅透過 ldaps:// 傳送"
+  "The password is only sent over ldaps://": "密碼僅透過 ldaps:// 傳送",
+  "Create event…": "建立事件…",
+  "Quick reply…": "快速回覆…"
 }

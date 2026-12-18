@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "Katalog odrzucił logowanie ({0}).",
   "The directory's address should start with ldaps://": "Adres katalogu powinien zaczynać się od ldaps://",
   "The directory's answer couldn't be read.": "Nie udało się odczytać odpowiedzi katalogu.",
-  "The password is only sent over ldaps://": "Hasło jest wysyłane tylko przez ldaps://"
+  "The password is only sent over ldaps://": "Hasło jest wysyłane tylko przez ldaps://",
+  "Create event…": "Utwórz wydarzenie…",
+  "Quick reply…": "Szybka odpowiedź…"
 }

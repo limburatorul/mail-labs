@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "Das Verzeichnis hat die Anmeldung abgelehnt ({0}).",
   "The directory's address should start with ldaps://": "Die Adresse des Verzeichnisses sollte mit ldaps:// beginnen",
   "The directory's answer couldn't be read.": "Die Antwort des Verzeichnisses konnte nicht gelesen werden.",
-  "The password is only sent over ldaps://": "Das Kennwort wird nur über ldaps:// gesendet"
+  "The password is only sent over ldaps://": "Das Kennwort wird nur über ldaps:// gesendet",
+  "Create event…": "Termin erstellen…",
+  "Quick reply…": "Schnellantwort…"
 }

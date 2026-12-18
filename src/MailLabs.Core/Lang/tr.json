@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "Dizin oturum açmayı reddetti ({0}).",
   "The directory's address should start with ldaps://": "Dizinin adresi ldaps:// ile başlamalı",
   "The directory's answer couldn't be read.": "Dizinin yanıtı okunamadı.",
-  "The password is only sent over ldaps://": "Parola yalnızca ldaps:// üzerinden gönderilir"
+  "The password is only sent over ldaps://": "Parola yalnızca ldaps:// üzerinden gönderilir",
+  "Create event…": "Etkinlik oluştur…",
+  "Quick reply…": "Hızlı yanıt…"
 }

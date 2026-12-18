@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "ディレクトリがサインインを拒否しました ({0})。",
   "The directory's address should start with ldaps://": "ディレクトリのアドレスは ldaps:// で始めてください",
   "The directory's answer couldn't be read.": "ディレクトリの応答を読み取れませんでした。",
-  "The password is only sent over ldaps://": "パスワードは ldaps:// でのみ送信されます"
+  "The password is only sent over ldaps://": "パスワードは ldaps:// でのみ送信されます",
+  "Create event…": "予定を作成…",
+  "Quick reply…": "クイック返信…"
 }

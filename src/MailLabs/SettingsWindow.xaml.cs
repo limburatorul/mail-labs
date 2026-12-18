@@ -112,8 +112,13 @@ public partial class SettingsWindow : Window
         }
         if (UndoSeconds.SelectedIndex < 0) UndoSeconds.SelectedIndex = 2;
         QuickTextList.ItemsSource = s.Templates;
-        if (tab == "Signatures") AccountTabs.SelectedItem = SignaturesTab;   // under Accounts, the tab that is open
-        else if (tab is not null) Tabs.SelectedItem = Tabs.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == T(tab));
+        if (tab is not null)   // a tab, or a tab one level down (Signatures under Accounts, Quick steps under Filters)
+            foreach (TabItem top in Tabs.Items)
+            {
+                if ((string)top.Header == T(tab)) { Tabs.SelectedItem = top; break; }
+                if (top.Content is TabControl inner && inner.Items.Cast<TabItem>().FirstOrDefault(t => (string)t.Header == T(tab)) is { } sub)
+                { Tabs.SelectedItem = top; inner.SelectedItem = sub; break; }
+            }
         if (s.Accounts.Count > 0) AccountList.SelectedIndex = 0;
         if (newRule is not null)
         {

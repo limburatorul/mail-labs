@@ -1148,5 +1148,7 @@
   "The directory refused the sign-in ({0}).": "目录拒绝登录 ({0})。",
   "The directory's address should start with ldaps://": "目录地址应以 ldaps:// 开头",
   "The directory's answer couldn't be read.": "无法读取目录的响应。",
-  "The password is only sent over ldaps://": "密码仅通过 ldaps:// 发送"
+  "The password is only sent over ldaps://": "密码仅通过 ldaps:// 发送",
+  "Create event…": "创建事件…",
+  "Quick reply…": "快速回复…"
 }

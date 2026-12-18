@@ -493,7 +493,31 @@ public partial class MainWindow
         CBook.IsHitTestVisible = CBook.Focusable = !readOnly;
         CSave.IsVisible = CDelete.IsVisible = !readOnly;
         CReadOnly.IsVisible = readOnly;
+        ShowContactMail(c);
     }
+
+    async void ShowContactMail(Contact c)
+    {
+        CMail.IsVisible = false;
+        if (!c.Email.Contains('@')) return;
+        var p = await Task.Run(() => Senders.Profile(c.Email.Trim()));
+        if (editing != c) return;
+        CMailCounts.Text = T("{0} received · {1} sent", p.Received, p.Sent);
+        CMailRecent.ItemsSource = p.Recent;
+        CMailAll.Content = T("All mail from {0}", p.Name.Length > 0 ? p.Name : p.Address);
+        CMailAll.Tag = p.Address;
+        CMailAll.IsVisible = p.Recent.Count > 0;
+        CMail.IsVisible = true;
+    }
+
+    void ContactRecent_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (CMailRecent.SelectedItem is not Msg m) return;
+        CMailRecent.SelectedItem = null;
+        GoTo(m.Folder, m.Id);
+    }
+
+    void ContactAllMail_Click(object? sender, RoutedEventArgs e) { if (CMailAll.Tag is string addr) ShowSearch("from:" + addr); }
 
     /// <summary>"1990-05-01" as a date; "--05-01" (no year) in this year.</summary>
     static DateTime? BirthdayDate(string b) =>
@@ -673,10 +697,10 @@ public partial class MainWindow
 
     string lastCalendar = "local";   // a new event goes where the last one went
 
-    async Task NewEventOn(DateTime d)
+    async Task NewEventOn(DateTime d, string title = "", string notes = "")
     {
         var start = d.Date.AddHours(d.Date == DateTime.Today ? Math.Min(23, DateTime.Now.Hour + 1) : 9);
-        var ev = new CalEvent { Start = start, End = start.AddHours(1), Calendar = lastCalendar };
+        var ev = new CalEvent { Title = title, Notes = notes, Start = start, End = start.AddHours(1), Calendar = lastCalendar };
         if (await Dialogs.EditEvent(this, ev) is not true) return;
         lastCalendar = ev.Calendar;
         await Task.Run(() => Store.SaveEvent(ev));
@@ -820,6 +844,11 @@ public partial class MainWindow
         if (m is null) return;
         var t = new TaskItem { Title = m.ShownSubject, Notes = T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()), MsgId = m.MessageId };
         if (await Dialogs.EditTask(this, t) is true) { Store.SaveTask(t); SyncStatus.Text = T("Task added."); }
+    }
+
+    async void EventFromMessage_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((Messages.SelectedItem as Msg ?? current) is { } m) await NewEventOn(DateTime.Today, m.ShownSubject, T("From {0}, {1:f}", m.Sender, m.Date.ToLocalTime()));
     }
 
     void OpenByMsgId(string msgid) { if (Store.MessageByMsgId(msgid) is { } m) GoTo(m.Folder, m.Id); }

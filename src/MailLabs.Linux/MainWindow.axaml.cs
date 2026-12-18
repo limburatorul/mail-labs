@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     {
         s = settings;
         InitializeComponent();
+        QuickReplyBox.AddHandler(KeyDownEvent, QuickReplyBox_KeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);   // before the box takes Enter as a new line
         // Opened subfolders come in under their folder (closing them is at once: the template hides them by a binding).
         Folders.AddHandler(TreeViewItem.ExpandedEvent, (_, e) => { if (e.Source is TreeViewItem t && Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(t).OfType<Avalonia.Controls.Presenters.ItemsPresenter>().FirstOrDefault() is { } kids) Motion.Enter(kids, dy: -6); });
         ReaderSkeleton.Appeared += ReaderSkeleton_Appeared;
@@ -483,6 +484,8 @@ public partial class MainWindow : Window
     async void Show(Msg m)
     {
         current = m;
+        QuickReplyBar.IsVisible = false;
+        QuickReplyBox.Text = "";
         ReaderEmpty.IsVisible = false;
         Reader.IsVisible = true;
         pageWanted = skeletonPage = false;
@@ -546,6 +549,7 @@ public partial class MainWindow : Window
             if (current != m) return;
             mime = shown;
             pgp = status;
+            QuickReplyBar.IsVisible = !status.Encrypted && m.OutboxId == 0 && Store.Folder(m.Folder)?.Role is not ("drafts" or "sent") && AccountFor(m) is { Kind: not "local" };
         }
         if (mime is not null && row?.Role is not ("sent" or "drafts"))
         {
@@ -830,6 +834,22 @@ public partial class MainWindow : Window
     void ReplyAll_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.ReplyAll);
     void Forward_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.Forward);
     public void NewMessage() => Compose(ComposeMode.New);
+
+    void QuickReply_Click(object? sender, RoutedEventArgs e)
+    {
+        var text = (QuickReplyBox.Text ?? "").Trim();
+        if (text.Length == 0 || current is not { } m || currentMime is not { } om || AccountFor(m) is not { } acc) return;
+        var me = Identity.ForReply(s.Accounts, acc, om);
+        var reply = MailTools.QuickReply(me, om, text);
+        var at = DateTime.Now.AddSeconds(s.UndoSeconds);
+        Queued(Outbox.Queue(me.Account, reply, at, m, MF.Answered, 0), me.Account, reply, m, MF.Answered, at);
+        QuickReplyBox.Text = "";
+    }
+
+    void QuickReplyBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control) { e.Handled = true; QuickReply_Click(sender, e); }
+    }
 
     async void Compose(ComposeMode mode, string? to = null, MessageTemplate? template = null)
     {

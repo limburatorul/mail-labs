@@ -680,6 +680,8 @@ public partial class MainWindow : Window
     async void Show(Msg m)
     {
         current = m;
+        QuickReplyBar.Visibility = Visibility.Collapsed;
+        QuickReplyBox.Clear();
         ReaderEmpty.Visibility = Visibility.Collapsed;
         Reader.Visibility = Visibility.Visible;
         pageWanted = skeletonPage = false;
@@ -744,6 +746,8 @@ public partial class MainWindow : Window
         var (shown, pgp) = await Task.Run(() => Pgp.Shared.Open(mime));
         if (current != m) return;
         currentPgp = pgp;
+        QuickReplyBar.Visibility = !pgp.Encrypted && m.OutboxId == 0 && Store.Folder(m.Folder)?.Role is not ("drafts" or "sent") && AccountFor(m) is { Kind: not "local" }
+            ? Visibility.Visible : Visibility.Collapsed;
         await CheckSafety(m, shown);
         if (current != m) return;
         ShowPgp(shown, pgp);
@@ -998,6 +1002,24 @@ public partial class MainWindow : Window
     void Reply_Click(object sender, RoutedEventArgs e) => Compose(ComposeMode.Reply);
     void ReplyAll_Click(object sender, RoutedEventArgs e) => Compose(ComposeMode.ReplyAll);
     void Forward_Click(object sender, RoutedEventArgs e) => Compose(ComposeMode.Forward);
+
+    void QuickReply_Click(object sender, RoutedEventArgs e)
+    {
+        var text = QuickReplyBox.Text.Trim();
+        if (text.Length == 0 || current is not { } m || currentMime is not { } om || AccountFor(m) is not { } acc) return;
+        var me = Identity.ForReply(s.Accounts, acc, om);
+        var reply = MailTools.QuickReply(me, om, text);
+        var at = DateTime.Now.AddSeconds(s.UndoSeconds);
+        Queued(Outbox.Queue(me.Account, reply, at, m, MF.Answered, 0), me.Account, reply, m, MF.Answered, at);
+        QuickReplyBox.Clear();
+    }
+
+    void QuickReplyBox_TextChanged(object sender, TextChangedEventArgs e) => QuickReplyHint.Visibility = QuickReplyBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    void QuickReplyBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; QuickReply_Click(sender, e); }
+    }
 
     async void Compose(ComposeMode mode, string? to = null)
     {

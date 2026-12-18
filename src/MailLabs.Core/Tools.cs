@@ -95,6 +95,29 @@ public sealed class ReadMarker(Func<TimeSpan, CancellationToken, Task>? delay = 
 /// <summary>What new mail goes through besides spam and filters; called from Mailer.Process.</summary>
 public static class MailTools
 {
+    /// <summary>
+    /// The short answer written under a message: to whoever its replies go to, plain text, in its thread.
+    /// ponytail: no quote and no signature; the full reply window has both.
+    /// </summary>
+    public static MimeMessage QuickReply(Identity me, MimeMessage om, string text)
+    {
+        var subject = om.Subject ?? "";
+        var m = new MimeMessage
+        {
+            Subject = Regex.IsMatch(subject, @"^\s*re\s*:", RegexOptions.IgnoreCase) ? subject : "Re: " + subject,
+            Date = DateTimeOffset.Now,
+            Body = new TextPart("plain") { Text = text },
+        };
+        me.ApplyTo(m);
+        var to = (om.ReplyTo.Mailboxes.Any() ? om.ReplyTo.Mailboxes : om.From.Mailboxes).ToList();
+        if (to.All(x => x.Address.Equals(me.Email, StringComparison.OrdinalIgnoreCase)) && om.To.Mailboxes.Any()) to = [.. om.To.Mailboxes];   // an answer to your own mail
+        m.To.AddRange(to);
+        m.InReplyTo = om.MessageId;
+        foreach (var r in om.References) m.References.Add(r);
+        if (om.MessageId is not null) m.References.Add(om.MessageId);
+        return m;
+    }
+
     /// <summary>A list entry covers an address: the same address, or "@domain" for everyone there.</summary>
     public static bool Covers(string entry, string addr) => addr.Length > 0 && entry.Length > 0 &&
         (entry.StartsWith('@') ? addr.EndsWith(entry, StringComparison.OrdinalIgnoreCase) : addr.Equals(entry, StringComparison.OrdinalIgnoreCase));
