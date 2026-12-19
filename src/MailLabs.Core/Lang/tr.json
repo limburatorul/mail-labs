@@ -1159,5 +1159,7 @@
   "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "Sunucu zaten kendi filtrelerini çalıştırıyor ({0}); onlar çalışmaya devam etsin diye bizimkiler oraya konmadı.",
   "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Bu bilgisayar kapalıyken de çalışırlar. Gövde, etiket veya istenmeyen posta içeren filtreler yalnızca burada kalır.",
   "{0}'s filters now run on its server too.": "{0} filtreleri artık sunucusunda da çalışıyor.",
-  "{0}'s filters run on this computer only.": "{0} filtreleri yalnızca bu bilgisayarda çalışıyor."
+  "{0}'s filters run on this computer only.": "{0} filtreleri yalnızca bu bilgisayarda çalışıyor.",
+  "Otherwise, the icon of the company's website": "Aksi halde şirketin web sitesinin simgesi",
+  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Bu da yalnızca doğrulanmış postalar için. Simgeler twenty-icons.com'dan gelir; bu hizmet posta aldığınız etki alanlarını öğrenir."
 }

@@ -40,7 +40,7 @@ public sealed class ColorBrush : System.Windows.Data.IValueConverter
 public sealed class AvatarBrush : System.Windows.Data.IValueConverter
 {
     public static readonly AvatarBrush Instance = new();
-    static readonly Dictionary<string, System.Windows.Media.ImageBrush?> made = [];
+    static readonly Dictionary<string, System.Windows.Media.TileBrush?> made = [];
     public object? Convert(object? value, Type t, object p, CultureInfo c)
     {
         if (value is not string file) return null;
@@ -62,6 +62,10 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
             img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             img.EndInit();
             b = new System.Windows.Media.ImageBrush(img) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+            if (file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase))   // a site's icon (Bimi): often see-through, drawn smaller on white
+                b = new System.Windows.Media.DrawingBrush(new System.Windows.Media.DrawingGroup { Children = {
+                    new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100))),
+                    new System.Windows.Media.ImageDrawing(img, new(22, 22, 56, 56)) } });
             b.Freeze();
         }
         catch (Exception e) when (e is System.IO.IOException or NotSupportedException or ArgumentException or System.Xml.XmlException or InvalidOperationException or FormatException)

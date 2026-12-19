@@ -1588,10 +1588,10 @@ public partial class MainWindow : Window
             Html.Dark = s.ReaderDark;
             if (IsLoaded && current is not null && currentMime is not null) Render(current, currentMime);
         }
-        if (bimiShown != s.BimiLogos) { bimiShown = s.BimiLogos; if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
+        if (bimiShown != (s.BimiLogos, s.SiteIcons)) { bimiShown = (s.BimiLogos, s.SiteIcons); Bimi.Forget(); if (IsLoaded) Reload(keep: true); }   // the rows learn which mail is verified
     }
 
-    bool bimiShown;
+    (bool, bool) bimiShown;
 
     void ReaderDark_Click(object sender, RoutedEventArgs e)
     {

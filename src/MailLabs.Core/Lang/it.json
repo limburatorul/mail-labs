@@ -1159,5 +1159,7 @@
   "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "Il server esegue già i propri filtri ({0}); i nostri non sono stati caricati, così quelli continuano a funzionare.",
   "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Funzionano anche a computer spento. I filtri sul corpo, su un'etichetta o sullo spam restano solo qui.",
   "{0}'s filters now run on its server too.": "I filtri di {0} ora vengono eseguiti anche sul suo server.",
-  "{0}'s filters run on this computer only.": "I filtri di {0} vengono eseguiti solo su questo computer."
+  "{0}'s filters run on this computer only.": "I filtri di {0} vengono eseguiti solo su questo computer.",
+  "Otherwise, the icon of the company's website": "Altrimenti, l'icona del sito web dell'azienda",
+  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Anche questa solo per la posta verificata. Le icone arrivano da twenty-icons.com, che così conosce i domini da cui ricevi posta."
 }

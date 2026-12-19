@@ -49,7 +49,11 @@ static class Conv
             var picture = file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? Svg.ToPng(file, 96) : file;
             if (picture is null) return avatars[file] = null;
             using var s = File.OpenRead(picture);
-            b = new ImageBrush(Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96)) { Stretch = Stretch.UniformToFill };
+            var bmp = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96);
+            b = !file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase) ? new ImageBrush(bmp) { Stretch = Stretch.UniformToFill }
+                : new DrawingBrush(new DrawingGroup { Children = {   // a site's icon (Bimi): often see-through, drawn smaller on white
+                    new GeometryDrawing { Brush = Brushes.White, Geometry = new RectangleGeometry(new Rect(0, 0, 100, 100)) },
+                    new ImageDrawing { ImageSource = bmp, Rect = new Rect(22, 22, 56, 56) } } });
         }
         catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { b = null; }   // not a picture it reads: initials
         return avatars[file] = b;

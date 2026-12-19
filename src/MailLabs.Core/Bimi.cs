@@ -11,6 +11,8 @@ namespace MailLabs;
 /// passed DMARC (Msg.Verified). A domain's record (default._bimi.&lt;domain&gt; in DNS, else its base domain's) names
 /// an SVG on the company's server: fetched once, kept under avatars\bimi\ for a month (a domain without one is asked
 /// again after a week). The windows draw the SVG; one that could reach outside itself (scripts, links, images) is refused.
+/// With Settings.SiteIcons, a domain without a BIMI logo gets its site's icon instead (a PNG from twenty-icons.com, for
+/// the base domain: mail.github.com → github.com), kept as &lt;domain&gt;.site.png and drawn on a white plate.
 /// </summary>
 public static class Bimi
 {
@@ -26,18 +28,24 @@ public static class Bimi
     /// <summary>The logo file for this sender's domain, or null (none, or not here yet: Arrived says when).</summary>
     public static string? Logo(string address)
     {
-        if (!Mailer.S.BimiLogos) return null;
+        if (!Mailer.S.Logos) return null;
         int at = address.LastIndexOf('@');
         var domain = at < 0 ? "" : address[(at + 1)..].Trim().ToLowerInvariant();
         if (domain.Length == 0 || domain.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))) return null;
         if (known.TryGetValue(domain, out var file)) return file;
-        var svg = Path.Combine(Dir, domain + ".svg");
         var none = Path.Combine(Dir, domain + ".none");
-        bool haveSvg = File.Exists(svg), fresh = haveSvg ? Age(svg) < TimeSpan.FromDays(30) : File.Exists(none) && Age(none) < TimeSpan.FromDays(7);
-        if (fresh) return known[domain] = haveSvg ? svg : null;
+        var have = new[] { domain + ".svg", domain + ".site.png" }.Select(f => Path.Combine(Dir, f)).FirstOrDefault(File.Exists);
+        if (have is not null && !Wanted(have)) have = null;   // its setting was turned off since
+        bool fresh = have is not null ? Age(have) < TimeSpan.FromDays(30) : File.Exists(none) && Age(none) < TimeSpan.FromDays(7);
+        if (fresh) return known[domain] = have;
         if (asked.TryAdd(domain, 0)) _ = Task.Run(() => Fetch(domain));
-        return haveSvg ? svg : null;   // an old logo until the new answer comes
+        return have;   // an old logo until the new answer comes
     }
+
+    static bool Wanted(string file) => file.EndsWith(".svg") ? Mailer.S.BimiLogos : Mailer.S.SiteIcons;
+
+    /// <summary>The settings changed: look again, with the ones now on.</summary>
+    public static void Forget() { known.Clear(); asked.Clear(); }
 
     static TimeSpan Age(string file) => DateTime.UtcNow - File.GetLastWriteTimeUtc(file);
 
@@ -46,7 +54,7 @@ public static class Bimi
         try
         {
             Uri? url = null;
-            foreach (var d in new[] { domain, Safety.BaseDomain(domain) }.Distinct())
+            foreach (var d in Mailer.S.BimiLogos ? new[] { domain, Safety.BaseDomain(domain) }.Distinct() : [])
             {
                 if (await DnsTxt.Ask("default._bimi." + d) is not { } answer) return;   // no DNS server answered (offline): ask again next start
                 var record = answer.FirstOrDefault(t => t.TrimStart().StartsWith("v=BIMI1", StringComparison.OrdinalIgnoreCase));
@@ -55,20 +63,15 @@ public static class Bimi
                 break;
             }
             Directory.CreateDirectory(Dir);
-            var svg = Path.Combine(Dir, domain + ".svg");
+            string svg = Path.Combine(Dir, domain + ".svg"), site = Path.Combine(Dir, domain + ".site.png");
             string? got = null;
-            if (url is not null && await Download(url) is { } text && Clean(text) is { } safe)
-            {
-                text = safe;
-                await File.WriteAllTextAsync(svg, text);
-                File.Delete(Path.Combine(Dir, domain + ".none"));
-                got = svg;
-            }
-            else
-            {
-                await File.WriteAllTextAsync(Path.Combine(Dir, domain + ".none"), "");
-                File.Delete(svg);
-            }
+            if (url is not null && await Download(url, MaxSvg) is { } bytes && Clean(Encoding.UTF8.GetString(bytes)) is { } safe)
+                await File.WriteAllTextAsync(got = svg, safe);
+            else if (Mailer.S.SiteIcons && await Download(new Uri($"https://twenty-icons.com/{Safety.BaseDomain(domain)}/64"), MaxIcon) is { } png && IsPng(png))
+                await File.WriteAllBytesAsync(got = site, png);
+            foreach (var f in new[] { svg, site }) if (f != got) File.Delete(f);
+            if (got is null) await File.WriteAllTextAsync(Path.Combine(Dir, domain + ".none"), "");
+            else File.Delete(Path.Combine(Dir, domain + ".none"));
             known[domain] = got;
             if (got is not null) Arrived?.Invoke(domain);
         }
@@ -90,16 +93,21 @@ public static class Bimi
         return null;
     }
 
-    static async Task<string?> Download(Uri url)
+    const int MaxIcon = 256 * 1024;
+
+    static async Task<byte[]?> Download(Uri url, int max)
     {
         using var r = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
-        if (!r.IsSuccessStatusCode || r.Content.Headers.ContentLength > MaxSvg) return null;
+        if (!r.IsSuccessStatusCode || r.Content.Headers.ContentLength > max) return null;
         await using var s = await r.Content.ReadAsStreamAsync();
-        var buf = new byte[MaxSvg + 1];
+        var buf = new byte[max + 1];
         int n = 0, k;
         while (n < buf.Length && (k = await s.ReadAsync(buf.AsMemory(n))) > 0) n += k;
-        return n > MaxSvg ? null : Encoding.UTF8.GetString(buf, 0, n);
+        return n > max ? null : buf[..n];
     }
+
+    /// <summary>Only a PNG is kept: anything else the service answers (a page, an error) is no icon.</summary>
+    internal static bool IsPng(byte[] b) => b.Length > 8 && b.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
 
     /// <summary>
     /// An SVG to draw, not a page: BIMI's profile (SVG Tiny PS) has no scripts, links, outside images or styles, so one

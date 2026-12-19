@@ -1159,5 +1159,7 @@
   "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "伺服器已在執行自己的篩選器 ({0})；為了讓它們繼續運作，我們的篩選器未放到伺服器上。",
   "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "即使這台電腦關機也會生效。涉及內文、標記或垃圾郵件的篩選器只在本機執行。",
   "{0}'s filters now run on its server too.": "{0} 的篩選器現在也在其伺服器上執行。",
-  "{0}'s filters run on this computer only.": "{0} 的篩選器僅在這台電腦上執行。"
+  "{0}'s filters run on this computer only.": "{0} 的篩選器僅在這台電腦上執行。",
+  "Otherwise, the icon of the company's website": "否則使用公司網站的圖示",
+  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "同樣僅用於已驗證的郵件。圖示來自 twenty-icons.com，該服務會因此得知你收到郵件的網域。"
 }

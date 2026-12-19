@@ -1159,5 +1159,7 @@
   "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "На сервере уже работают свои фильтры ({0}); наши туда не помещены, чтобы те продолжали работать.",
   "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Они работают, даже когда этот компьютер выключен. Фильтры с текстом письма, тегом или спамом остаются только здесь.",
   "{0}'s filters now run on its server too.": "Фильтры {0} теперь работают и на его сервере.",
-  "{0}'s filters run on this computer only.": "Фильтры {0} работают только на этом компьютере."
+  "{0}'s filters run on this computer only.": "Фильтры {0} работают только на этом компьютере.",
+  "Otherwise, the icon of the company's website": "Иначе — значок веб-сайта компании",
+  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Тоже только для проверенной почты. Значки берутся с twenty-icons.com, который так узнаёт домены, с которых вам приходят письма."
 }

@@ -104,6 +104,7 @@ public partial class SettingsWindow : Window
         glassReady = true;
         ShowGlass();
         BimiBox.IsChecked = s.BimiLogos;
+        SiteIconsBox.IsChecked = s.SiteIcons;
         AnimationsBox.IsChecked = s.Animations;
         foreach (var (box, value) in new[] { (FolderZoomBox, s.FolderZoom), (ListZoomBox, s.ListZoom), (ReaderZoomBox, s.ReaderZoom) })
         {
@@ -749,6 +750,7 @@ public partial class SettingsWindow : Window
         s.ListDensity = d;
         s.ShowAvatars = AvatarsBox.IsChecked == true;
         s.BimiLogos = BimiBox.IsChecked == true;
+        s.SiteIcons = SiteIconsBox.IsChecked == true;
         s.Animations = AnimationsBox.IsChecked == true;
         Motion.Use(s.Animations);
         if (FolderZoomBox.SelectedValue is int f) s.FolderZoom = f;

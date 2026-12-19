@@ -147,6 +147,10 @@ public sealed partial class Settings
     public int GlassBrightness { get; set; }          // −100 darker … +100 lighter
     /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
     public bool BimiLogos { get; set; }
+    /// <summary>For verified mail without a BIMI logo, the company site's own icon, from twenty-icons.com (a third party learns the domain), once a month.</summary>
+    public bool SiteIcons { get; set; }
+    /// <summary>Some logo is wanted, so the rows need to know which mail is verified.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Logos => BimiLogos || SiteIcons;
     /// <summary>Views, folders, messages and pages come in with a short fade and slide; off: they change at once. The desktop's own "animations off" turns them off too.</summary>
     public bool Animations { get; set; } = true;
     /// <summary>Text size, in percent, of the folders and accounts, the message list and the message itself.</summary>

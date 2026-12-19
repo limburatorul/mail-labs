@@ -118,7 +118,7 @@ public static partial class Store
             notes = [.. Query(c, "SELECT msgid FROM notes", r => r.GetString(0))];
             muted = [.. Query(c, "SELECT thread FROM muted", r => r.GetString(0))];
             reminders = Query(c, "SELECT msgid, at FROM reminders", r => (r.GetString(0), r.GetInt64(1))).ToDictionary(x => x.Item1, x => x.Item2);
-            if (Mailer.S.BimiLogos)   // only the logos need it; a table of numbers, read whole (a list can be every message)
+            if (Mailer.S.Logos)   // only the logos need it; a table of numbers, read whole (a list can be every message)
                 verified = [.. Query(c, "SELECT id FROM verified", r => r.GetInt64(0))];
         }
         var colors = Mailer.S.ColorRules.Where(r => r.Enabled && r.Conds.Count > 0).ToArray();

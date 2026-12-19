@@ -136,6 +136,8 @@ static class ToolsCheck
         check(Bimi.LogoUrl("v=BIMI1; l=https://cdn.example.com/logo.svg; a=https://x/vmc.pem")?.Host == "cdn.example.com"
               && Bimi.LogoUrl("v=BIMI1; l=http://cdn.example.com/logo.svg") is null && Bimi.LogoUrl("v=BIMI1; l=;") is null,
             "bimi: the record's l= is the logo, https only; an empty l= declines one");
+        check(Bimi.IsPng([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]) && !Bimi.IsPng("<html>not an icon"u8.ToArray()) && Safety.BaseDomain("mail.github.com") == "github.com",
+            "site icons: only a PNG is kept, asked for the base domain");
         const string Logo = "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" baseProfile=\"tiny-ps\" viewBox=\"0 0 10 10\"><title>X</title><rect width=\"10\" height=\"10\" fill=\"#003087\"/></svg>";
         check(Bimi.Clean(Logo) == Logo
               && Bimi.Clean("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">" + Logo) == Logo

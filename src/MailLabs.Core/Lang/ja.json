@@ -1159,5 +1159,7 @@
   "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "サーバーは既に独自のフィルター ({0}) を実行しています。それらが動作し続けるよう、こちらのフィルターは配置しませんでした。",
   "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "このコンピューターの電源が切れていても動作します。本文・タグ・迷惑メールを使うフィルターはここでのみ実行されます。",
   "{0}'s filters now run on its server too.": "{0} のフィルターはサーバーでも実行されるようになりました。",
-  "{0}'s filters run on this computer only.": "{0} のフィルターはこのコンピューターでのみ実行されます。"
+  "{0}'s filters run on this computer only.": "{0} のフィルターはこのコンピューターでのみ実行されます。",
+  "Otherwise, the icon of the company's website": "それ以外は会社の Web サイトのアイコン",
+  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "こちらも検証済みのメールのみ。アイコンは twenty-icons.com から取得するため、メールを受け取るドメインがこのサービスに伝わります。"
 }
