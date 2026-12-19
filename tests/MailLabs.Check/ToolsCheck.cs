@@ -138,6 +138,11 @@ static class ToolsCheck
             "bimi: the record's l= is the logo, https only; an empty l= declines one");
         check(Bimi.IsPng([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]) && !Bimi.IsPng("<html>not an icon"u8.ToArray()) && Safety.BaseDomain("mail.github.com") == "github.com",
             "site icons: only a PNG is kept, asked for the base domain");
+        {
+            var px = new byte[10 * 10 * 4];   // see-through, with a 2×4 dark mark at x 3–4, y 2–5
+            for (int y = 2; y < 6; y++) for (int x = 3; x < 5; x++) px[(y * 10 + x) * 4 + 3] = 255;
+            check(Bimi.Mark(px, 10, 10) == (2, 2, 4) && Bimi.Mark(new byte[16], 2, 2) == (0, 0, 2), "site icons: the square around the mark, margins left out; all margin is the whole picture");
+        }
         const string Logo = "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" baseProfile=\"tiny-ps\" viewBox=\"0 0 10 10\"><title>X</title><rect width=\"10\" height=\"10\" fill=\"#003087\"/></svg>";
         check(Bimi.Clean(Logo) == Logo
               && Bimi.Clean("<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">" + Logo) == Logo

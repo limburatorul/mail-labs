@@ -50,10 +50,20 @@ static class Conv
             if (picture is null) return avatars[file] = null;
             using var s = File.OpenRead(picture);
             var bmp = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96);
-            b = !file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase) ? new ImageBrush(bmp) { Stretch = Stretch.UniformToFill }
-                : new DrawingBrush(new DrawingGroup { Children = {   // a site's icon (Bimi): often see-through, drawn smaller on white
+            if (!file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase)) b = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
+            else   // a site's icon (Bimi): its mark, on white
+            {
+                int w = bmp.PixelSize.Width, h = bmp.PixelSize.Height;
+                var px = new byte[w * h * 4];
+                var buf = System.Runtime.InteropServices.Marshal.AllocHGlobal(px.Length);
+                try { bmp.CopyPixels(new PixelRect(0, 0, w, h), buf, px.Length, w * 4); System.Runtime.InteropServices.Marshal.Copy(buf, px, 0, px.Length); }
+                finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
+                var (x, y, side) = Bimi.Mark(px, w, h);
+                double k = 70 / side;   // the mark fills 70 of the circle's 100
+                b = new DrawingBrush(new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 100, 100)), Children = {
                     new GeometryDrawing { Brush = Brushes.White, Geometry = new RectangleGeometry(new Rect(0, 0, 100, 100)) },
-                    new ImageDrawing { ImageSource = bmp, Rect = new Rect(22, 22, 56, 56) } } });
+                    new ImageDrawing { ImageSource = bmp, Rect = new Rect(15 - x * k, 15 - y * k, w * k, h * k) } } });
+            }
         }
         catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { b = null; }   // not a picture it reads: initials
         return avatars[file] = b;

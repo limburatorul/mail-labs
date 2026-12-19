@@ -62,10 +62,18 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
             img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             img.EndInit();
             b = new System.Windows.Media.ImageBrush(img) { Stretch = System.Windows.Media.Stretch.UniformToFill };
-            if (file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase))   // a site's icon (Bimi): often see-through, drawn smaller on white
-                b = new System.Windows.Media.DrawingBrush(new System.Windows.Media.DrawingGroup { Children = {
+            if (file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase))   // a site's icon (Bimi): its mark, on white
+            {
+                var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(img, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+                int w = bgra.PixelWidth, h = bgra.PixelHeight;
+                var px = new byte[w * h * 4];
+                bgra.CopyPixels(px, w * 4, 0);
+                var (x, y, side) = Bimi.Mark(px, w, h);
+                double k = 70 / side;   // the mark fills 70 of the circle's 100
+                b = new System.Windows.Media.DrawingBrush(new System.Windows.Media.DrawingGroup { ClipGeometry = new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100)), Children = {
                     new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100))),
-                    new System.Windows.Media.ImageDrawing(img, new(22, 22, 56, 56)) } });
+                    new System.Windows.Media.ImageDrawing(img, new(15 - x * k, 15 - y * k, w * k, h * k)) } });
+            }
             b.Freeze();
         }
         catch (Exception e) when (e is System.IO.IOException or NotSupportedException or ArgumentException or System.Xml.XmlException or InvalidOperationException or FormatException)

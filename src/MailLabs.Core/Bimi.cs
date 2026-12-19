@@ -113,6 +113,25 @@ public static class Bimi
         return n > max ? null : buf[..n];
     }
 
+    /// <summary>
+    /// Where a site icon's mark is in its pixels (4 bytes each, alpha last): the square around what isn't see-through or
+    /// near white, so an icon with its own wide margins isn't drawn tiny. The whole picture when it is all margin.
+    /// </summary>
+    public static (double X, double Y, double Side) Mark(byte[] px, int w, int h)
+    {
+        int x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                if (px[i + 3] < 32 || (px[i] > 235 && px[i + 1] > 235 && px[i + 2] > 235)) continue;
+                x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+            }
+        if (x1 < 0) return (0, 0, Math.Max(w, h));
+        double side = Math.Max(x1 - x0 + 1, y1 - y0 + 1);
+        return ((x0 + x1 + 1) / 2.0 - side / 2, (y0 + y1 + 1) / 2.0 - side / 2, side);
+    }
+
     /// <summary>Only a PNG is kept: anything else the service answers (a page, an error) is no icon.</summary>
     internal static bool IsPng(byte[] b) => b.Length > 8 && b.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
 
