@@ -314,8 +314,10 @@ public partial class SettingsWindow
         if (on && VacationText.Text.Trim().Length == 0) { Dialogs.Tell(this, T("Write the reply first.")); return; }
         s.VacationSubject = VacationSubject.Text.Trim();
         s.VacationText = VacationText.Text;
-        var addresses = a.Aliases.Select(x => x.Email).Prepend(a.Email);
-        var why = await Sieve.Set(a, on ? Sieve.Vacation(s.VacationSubject, s.VacationText, 7, addresses) : null);
+        s.VacationOn.Remove(a.Id);
+        if (on) s.VacationOn.Add(a.Id);
+        var why = await Sieve.Update(s, a);
+        if (why is not null) { s.VacationOn.Remove(a.Id); if (!on) s.VacationOn.Add(a.Id); }   // as it still is on the server
         Dialogs.Tell(this, why ?? (on ? T("The out-of-office reply is on for {0}.", a.Email) : T("The out-of-office reply is off for {0}.", a.Email)));
     }
 

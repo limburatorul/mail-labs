@@ -536,12 +536,20 @@ public static partial class Store
         if (quick.HasFlag(Quick.Unread)) where.Append(" AND (m.flags & 1)=0");
         if (quick.HasFlag(Quick.Flagged)) where.Append(" AND (m.flags & 2)<>0");
         if (quick.HasFlag(Quick.Attachments)) where.Append(" AND m.attach<>0");
-        var match = FtsQuery(search);
+        var (terms, ops) = Operators(search);
+        where.Append(ops);
+        var match = FtsQuery(string.Join(' ', terms.Where(w => !IsExclusion(w))));
         if (match.Length > 0)
         {
             args.Add(match);
-            where.Append(" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH $1)");
+            where.Append($" AND m.id IN (SELECT rowid FROM fts WHERE fts MATCH ${args.Count})");
         }
+        foreach (var w in terms.Where(IsExclusion))
+            if (FtsQuery(w[1..]) is { Length: > 0 } not)
+            {
+                args.Add(not);
+                where.Append($" AND m.id NOT IN (SELECT rowid FROM fts WHERE fts MATCH ${args.Count})");
+            }
         args.Add(limit);
         List<Msg> rows;
         using (var c = Open())
@@ -556,12 +564,50 @@ public static partial class Store
         return Marked(rows);   // notes, muted, colours (StoreTools.cs)
     }
 
-    /// <summary>"from:ana invoice" → every word must appear, as a prefix; from:/to:/subject: pick the column.</summary>
-    public static string FtsQuery(string text)
+    static bool IsExclusion(string w) => w.Length > 1 && w[0] == '-';
+
+    /// <summary>
+    /// The search's operators that aren't words, as SQL on messages m: is:unread / read / starred / pinned, has:attachment,
+    /// after: / before: a date (yyyy-mm-dd, this computer's day), larger: / smaller: a size (5M, 200K). The rest are words.
+    /// </summary>
+    public static (List<string> Words, string Sql) Operators(string text)
     {
-        var parts = new List<string>();
+        var words = new List<string>();
+        var sql = new StringBuilder();
         foreach (var raw in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
+            int colon = raw.IndexOf(':');
+            var (key, value) = colon > 0 ? (raw[..colon].ToLowerInvariant(), raw[(colon + 1)..].ToLowerInvariant()) : ("", "");
+            string? cond = key switch
+            {
+                "is" => value switch { "unread" => "(m.flags & 1)=0", "read" => "(m.flags & 1)<>0", "starred" or "flagged" => "(m.flags & 2)<>0", "pinned" => "m.pinned<>0", _ => null },
+                "has" when value is "attachment" or "attachments" => "m.attach<>0",
+                "after" or "before" when DateTime.TryParseExact(value, ["yyyy-MM-dd", "yyyy/MM/dd", "yyyy-M-d", "yyyy/M/d"], System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeLocal, out var day) => $"m.date{(key == "after" ? ">=" : "<")}{new DateTimeOffset(day).ToUnixTimeSeconds()}",
+                "larger" or "smaller" when Bytes(value) is { } n => $"m.size{(key == "larger" ? ">" : "<")}{n}",
+                _ => null,
+            };
+            if (cond is null) words.Add(raw); else sql.Append(" AND ").Append(cond);
+        }
+        return (words, sql.ToString());
+    }
+
+    /// <summary>"5m" → 5 MB, "200k", "1g", "1500": null when it isn't a size.</summary>
+    static long? Bytes(string v)
+    {
+        long unit = v.EndsWith('k') ? 1L << 10 : v.EndsWith('m') ? 1L << 20 : v.EndsWith('g') ? 1L << 30 : 1;
+        return long.TryParse(unit == 1 ? v : v[..^1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) && n < 1L << 40 ? n * unit : null;
+    }
+
+    /// <summary>"from:ana invoice" → every word must appear, as a prefix; from:/to:/subject: pick the column; OR between two words takes either.</summary>
+    public static string FtsQuery(string text)
+    {
+        var sb = new StringBuilder();
+        bool or = false;
+        foreach (var raw in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (raw == "OR") { or = sb.Length > 0; continue; }
+            var parts = new List<string>();
             string col = "", word = raw;
             int colon = raw.IndexOf(':');
             if (colon > 0)
@@ -572,8 +618,12 @@ public static partial class Store
             word = new string(Fold(word).Where(ch => char.IsLetterOrDigit(ch) || ch is '@' or '.' or '-' or '_').ToArray());
             var tokens = word.Split(['@', '.', '-', '_'], StringSplitOptions.RemoveEmptyEntries);
             foreach (var tk in tokens) parts.Add((col.Length > 0 ? col + ":" : "") + "\"" + tk + "\"*");
+            if (parts.Count == 0) continue;
+            if (sb.Length > 0) sb.Append(or ? " OR " : " AND ");
+            sb.Append(parts.Count == 1 ? parts[0] : "(" + string.Join(" AND ", parts) + ")");
+            or = false;
         }
-        return string.Join(" AND ", parts);
+        return sb.ToString();
     }
 
     /// <summary>

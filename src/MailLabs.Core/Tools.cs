@@ -22,6 +22,10 @@ public sealed partial class Settings
     /// <summary>The last out-of-office reply written (<see cref="Sieve"/>), to start from next time.</summary>
     public string VacationSubject { get; set; } = "";
     public string VacationText { get; set; } = "";
+    /// <summary>Accounts whose out-of-office reply is on (on their server, <see cref="Sieve"/>).</summary>
+    public List<string> VacationOn { get; set; } = [];
+    /// <summary>Accounts whose filters also run on their server (Sieve), so they work while this computer is off.</summary>
+    public List<string> ServerFilters { get; set; } = [];
     /// <summary>Folders ("account|path") whose own setting differs from the default: an inbox here is quiet, any other folder notifies.</summary>
     public List<string> NotifyToggled { get; set; } = [];
     public List<SavedSearch> SavedSearches { get; set; } = [];

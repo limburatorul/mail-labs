@@ -249,6 +249,7 @@ public partial class SettingsWindow : Window
         ALeave.IsChecked = a.LeaveOnServer;
         AEvery.Text = a.SyncMinutes > 0 ? a.SyncMinutes.ToString() : "";
         SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
+        AAutoCc.Text = a.AutoCc; AAutoBcc.Text = a.AutoBcc;
         AccountStatus.Text = DetectStatus.Text = "";
         aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply, ReplyTo = x.ReplyTo })];
         BuildAliases();
@@ -417,8 +418,13 @@ public partial class SettingsWindow : Window
         var identities = kind == "local" ? account.Aliases : ReadAliases();
         if (identities is null) return null;
         var user = (AUser.Text ?? "").Trim();
+        foreach (var box in new[] { AAutoCc, AAutoBcc })
+            if ((box.Text ?? "").Trim() is { Length: > 0 } list && (!MimeKit.InternetAddressList.TryParse(list.Replace(';', ','), out var parsed) || parsed.Mailboxes.Any(x => !x.Address.Contains('@'))))
+            { AccountStatus.Text = T("This address doesn't look right: {0}", list); return null; }
         var a = new Account
         {
+            UseSmime = account.UseSmime, SmimeSecret = account.SmimeSecret, Paused = account.Paused, Color = account.Color,   // set elsewhere, kept
+            AutoCc = (AAutoCc.Text ?? "").Trim(), AutoBcc = (AAutoBcc.Text ?? "").Trim(),
             Id = account.Id, Kind = kind, Email = email, DisplayName = (ADisplay.Text ?? "").Trim(), Name = (AName.Text ?? "").Trim(),
             InHost = (AInHost.Text ?? "").Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = Chosen(AInSec, Sec.Ssl), User = user.Length > 0 ? user : email,
             OutHost = (AOutHost.Text ?? "").Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = Chosen(AOutSec, Sec.Ssl), OutUser = (AOutUser.Text ?? "").Trim(),
@@ -1036,7 +1042,10 @@ public partial class SettingsWindow : Window
         if (on && (VacationText.Text ?? "").Trim().Length == 0) { await Dialogs.Tell(this, T("Write the reply first.")); return; }
         s.VacationSubject = (VacationSubject.Text ?? "").Trim();
         s.VacationText = VacationText.Text ?? "";
-        var why = await Sieve.Set(a, on ? Sieve.Vacation(s.VacationSubject, s.VacationText, 7, a.Aliases.Select(x => x.Email).Prepend(a.Email)) : null);
+        s.VacationOn.Remove(a.Id);
+        if (on) s.VacationOn.Add(a.Id);
+        var why = await Sieve.Update(s, a);
+        if (why is not null) { s.VacationOn.Remove(a.Id); if (!on) s.VacationOn.Add(a.Id); }   // as it still is on the server
         await Dialogs.Tell(this, why ?? (on ? T("The out-of-office reply is on for {0}.", a.Email) : T("The out-of-office reply is off for {0}.", a.Email)));
     }
 

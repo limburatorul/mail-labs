@@ -1121,8 +1121,6 @@
   "The connection closed.": "接続が閉じられました。",
   "The out-of-office reply is off for {0}.": "{0} の自動応答はオフです。",
   "The out-of-office reply is on for {0}.": "{0} の自動応答はオンです。",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "自動応答には、パスワードでサインインした IMAP アカウントが必要です。",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "サーバーは既に独自のフィルター ({0}) を実行しています。それらが動作し続けるよう、自動応答は設定されませんでした。",
   "The server refused: {0}": "サーバーが拒否しました: {0}",
   "Turn on": "オンにする",
   "Write the reply first.": "先に返信を書いてください。",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "ディレクトリの応答を読み取れませんでした。",
   "The password is only sent over ldaps://": "パスワードは ldaps:// でのみ送信されます",
   "Create event…": "予定を作成…",
-  "Quick reply…": "クイック返信…"
+  "Quick reply…": "クイック返信…",
+  "Show {0} hidden folders": "非表示のフォルダー {0} 個を表示",
+  "Always Bcc": "常に BCC",
+  "Always Cc": "常に CC",
+  "For example your own address, for a copy of everything you send": "たとえば自分のアドレス。送信したすべてのメールのコピーが届きます",
+  "Hide this folder": "このフォルダーを非表示",
+  "Run filters on the server too": "サーバーでもフィルターを実行",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "サーバーのフィルターと自動応答には、パスワードでサインインする IMAP アカウントが必要です。",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "サーバーは既に独自のフィルター ({0}) を実行しています。それらが動作し続けるよう、こちらのフィルターは配置しませんでした。",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "このコンピューターの電源が切れていても動作します。本文・タグ・迷惑メールを使うフィルターはここでのみ実行されます。",
+  "{0}'s filters now run on its server too.": "{0} のフィルターはサーバーでも実行されるようになりました。",
+  "{0}'s filters run on this computer only.": "{0} のフィルターはこのコンピューターでのみ実行されます。"
 }

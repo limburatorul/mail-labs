@@ -150,6 +150,7 @@ public partial class SettingsWindow : Window
         ALeave.IsChecked = a.LeaveOnServer;
         AEvery.Text = a.SyncMinutes > 0 ? a.SyncMinutes.ToString() : "";
         SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
+        AAutoCc.Text = a.AutoCc; AAutoBcc.Text = a.AutoBcc;
         aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, ReplyTo = x.ReplyTo, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply })];
         ShowIdentities();
         AccountStatus.Text = DetectStatus.Text = "";
@@ -304,8 +305,13 @@ public partial class SettingsWindow : Window
             if (!x.Email.Contains('@') || !MimeKit.MailboxAddress.TryParse(x.Email, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", x.Email); return null; }
             if (x.ReplyTo.Length > 0 && !MimeKit.InternetAddressList.TryParse(x.ReplyTo, out _)) { AccountStatus.Text = T("This address doesn't look right: {0}", x.ReplyTo); return null; }
         }
+        foreach (var box in new[] { AAutoCc, AAutoBcc })
+            if (box.Text.Trim() is { Length: > 0 } list && (!MimeKit.InternetAddressList.TryParse(list.Replace(';', ','), out var parsed) || parsed.Mailboxes.Any(x => !x.Address.Contains('@'))))
+            { AccountStatus.Text = T("This address doesn't look right: {0}", list); return null; }
         var a = new Account
         {
+            UseSmime = account.UseSmime, SmimeSecret = account.SmimeSecret, Paused = account.Paused, Color = account.Color,   // set elsewhere, kept
+            AutoCc = AAutoCc.Text.Trim(), AutoBcc = AAutoBcc.Text.Trim(),
             Id = account.Id, Kind = kind, Email = email, DisplayName = ADisplay.Text.Trim(), Name = AName.Text.Trim(),
             InHost = AInHost.Text.Trim(), InPort = int.TryParse(AInPort.Text, out var p1) ? p1 : 993, InSec = (Sec)(AInSec.SelectedValue ?? Sec.Ssl), User = AUser.Text.Trim().Length > 0 ? AUser.Text.Trim() : email,
             OutHost = AOutHost.Text.Trim(), OutPort = int.TryParse(AOutPort.Text, out var p2) ? p2 : 465, OutSec = (Sec)(AOutSec.SelectedValue ?? Sec.Ssl), OutUser = AOutUser.Text.Trim(),

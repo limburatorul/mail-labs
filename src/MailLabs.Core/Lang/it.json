@@ -1121,8 +1121,6 @@
   "The connection closed.": "La connessione è stata chiusa.",
   "The out-of-office reply is off for {0}.": "La risposta automatica è disattivata per {0}.",
   "The out-of-office reply is on for {0}.": "La risposta automatica è attiva per {0}.",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "La risposta automatica richiede un account IMAP con password.",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Il server esegue già i propri filtri ({0}); la risposta automatica non è stata impostata perché continuino a funzionare.",
   "The server refused: {0}": "Il server ha rifiutato: {0}",
   "Turn on": "Attiva",
   "Write the reply first.": "Scrivi prima la risposta.",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "Impossibile leggere la risposta della rubrica.",
   "The password is only sent over ldaps://": "La password viene inviata solo tramite ldaps://",
   "Create event…": "Crea evento…",
-  "Quick reply…": "Risposta rapida…"
+  "Quick reply…": "Risposta rapida…",
+  "Show {0} hidden folders": "Mostra {0} cartella nascosta|Mostra {0} cartelle nascoste",
+  "Always Bcc": "Sempre Ccn",
+  "Always Cc": "Sempre Cc",
+  "For example your own address, for a copy of everything you send": "Ad esempio il tuo indirizzo, per avere una copia di tutto ciò che invii",
+  "Hide this folder": "Nascondi questa cartella",
+  "Run filters on the server too": "Esegui i filtri anche sul server",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "I filtri del server e la risposta automatica richiedono un account IMAP con accesso tramite password.",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "Il server esegue già i propri filtri ({0}); i nostri non sono stati caricati, così quelli continuano a funzionare.",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Funzionano anche a computer spento. I filtri sul corpo, su un'etichetta o sullo spam restano solo qui.",
+  "{0}'s filters now run on its server too.": "I filtri di {0} ora vengono eseguiti anche sul suo server.",
+  "{0}'s filters run on this computer only.": "I filtri di {0} vengono eseguiti solo su questo computer."
 }

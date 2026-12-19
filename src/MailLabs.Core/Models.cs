@@ -55,6 +55,9 @@ public sealed partial class Account
     public string Color { get; set; } = "";
     /// <summary>The password of this account's .p12 certificate, as <see cref="Secrets.Save"/> kept it.</summary>
     public string? SmimeSecret { get; set; }
+    /// <summary>Addresses every new message, reply and forward from this account starts with in Cc / Bcc ("" for none).</summary>
+    public string AutoCc { get; set; } = "";
+    public string AutoBcc { get; set; } = "";
 
     [JsonIgnore] public string Title => Name.Length > 0 ? Name : Email;
     [JsonIgnore] public string Where => Kind == "local" ? T("On this computer") : $"{Kind.ToUpperInvariant()} · {InHost}";
@@ -117,6 +120,8 @@ public sealed partial class Settings
     public bool ShowAvatars { get; set; }
     /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "senders", "attachments".</summary>
     public List<string> HiddenViews { get; set; } = [];
+    /// <summary>Folders taken out of the sidebar, as "accountId|path" (FolderNode.Key); their subfolders go with them.</summary>
+    public List<string> HiddenFolders { get; set; } = [];
     public string CalendarView { get; set; } = "month";   // day, week, month
     /// <summary>Accounts gathered under one name in the sidebar (Work, Personal): their inboxes shown together.</summary>
     /// <summary>The user's own theme (Settings > Appearance), shown after the built-in ones as "custom"; null until made.</summary>

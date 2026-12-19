@@ -88,9 +88,13 @@
                 <MenuItem x:Name="StartMenu" Header="{local:T 'Open at start'}" ToggleType="CheckBox" Click="StartFolder_Click" />
                 <MenuItem x:Name="AccountColorMenu" Header="{local:T 'Colour'}" />
                 <MenuItem x:Name="PauseMenu" Header="{local:T 'Pause this account'}" ToggleType="CheckBox" Click="PauseAccount_Click" />
+                <MenuItem x:Name="ServerFiltersMenu" Header="{local:T 'Run filters on the server too'}" ToggleType="CheckBox" Click="ServerFilters_Click"
+                          ToolTip.Tip="{local:T 'They work while this computer is off. Filters with a body, a tag or spam stay here only.'}" />
                 <MenuItem x:Name="NotifyMenu" Header="{local:T 'Notify of new mail here'}" ToggleType="CheckBox" Click="NotifyFolder_Click" />
                 <MenuItem x:Name="FolderImportMenu" Header="{local:T 'Import .eml / .mbox into this folder…'}" Click="ImportIntoFolder_Click" />
                 <MenuItem x:Name="NewFolderMenu" Header="{local:T 'New folder…'}" Click="NewFolder_Click" />
+                <MenuItem x:Name="HideFolderMenu" Header="{local:T 'Hide this folder'}" Click="HideFolder_Click" />
+                <MenuItem x:Name="ShowHiddenMenu" Click="ShowHidden_Click" />
                 <Separator x:Name="EmptySeparator" />
                 <MenuItem x:Name="EmptyMenu" Header="{local:T 'Empty'}" Click="EmptyFolder_Click" />
                 <MenuItem x:Name="SearchRenameMenu" Header="{local:T 'Rename…'}" Click="SearchRename_Click" />

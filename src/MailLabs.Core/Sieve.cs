@@ -19,13 +19,97 @@ public static class Sieve
 
     /// <summary>The script: answer each sender once every <paramref name="days"/> days, as any of the account's addresses.</summary>
     public static string Vacation(string subject, string text, int days, IEnumerable<string> addresses) =>
-        "require [\"vacation\"];\r\n" +
         $"vacation :days {Math.Clamp(days, 1, 30)} :subject {Quote(subject)} :addresses [{string.Join(", ", addresses.Select(Quote))}] {Quote(text.Replace("\r\n", "\n").Replace("\n", "\r\n"))};\r\n";
+
+    /// <summary>
+    /// The account's whole script: its out-of-office reply when on, then the filters that Sieve can say, when they run on
+    /// the server. Null when there is neither. A filter with anything Sieve can't do here (body, regex, tags, spam, another
+    /// account's folder) stays on this computer only.
+    /// </summary>
+    public static string? Script(Settings s, Account a)
+    {
+        var need = new SortedSet<string>(StringComparer.Ordinal);
+        var body = new StringBuilder();
+        if (s.VacationOn.Contains(a.Id) && s.VacationText.Trim().Length > 0)
+        {
+            need.Add("vacation");
+            body.Append(Vacation(s.VacationSubject, s.VacationText, 7, a.Aliases.Select(x => x.Email).Prepend(a.Email)));
+        }
+        if (s.ServerFilters.Contains(a.Id))
+            foreach (var r in s.Rules.Where(r => r.Enabled && (r.AccountId is null || r.AccountId == a.Id)))
+                if (Filter(r, a, need) is { } text) body.Append(text);
+        return body.Length == 0 ? null : $"require [{string.Join(", ", need.Select(Quote))}];\r\n" + body;
+    }
+
+    /// <summary>One filter as "if …{ … }", or null when Sieve can't say all of it.</summary>
+    internal static string? Filter(Rule r, Account a, ISet<string> need)
+    {
+        var tests = new List<string>();
+        foreach (var c in r.Conds)
+        {
+            string? header = c.Field switch { Field.From => "\"from\"", Field.To => "\"to\"", Field.Cc => "\"cc\"", Field.AnyRecipient => "[\"to\", \"cc\"]", Field.Subject => "\"subject\"", _ => null };
+            string v = c.Value.Replace("\\", "\\\\").Replace("*", "\\*").Replace("?", "\\?");   // literal in :matches
+            string? t = c.Field == Field.Size && long.TryParse(c.Value, out var kb)
+                ? c.Op switch { Op.GreaterThan => $"size :over {kb}K", Op.LessThan => $"size :under {kb}K", _ => null }
+                : header is null ? null : c.Op switch
+                {
+                    Op.Contains => $"header :contains {header} {Quote(c.Value)}",
+                    Op.NotContains => $"not header :contains {header} {Quote(c.Value)}",
+                    Op.Is => $"header :is {header} {Quote(c.Value)}",
+                    Op.IsNot => $"not header :is {header} {Quote(c.Value)}",
+                    Op.StartsWith => $"header :matches {header} {Quote(v + "*")}",
+                    Op.EndsWith => $"header :matches {header} {Quote("*" + v)}",
+                    _ => null,
+                };
+            if (t is null) return null;
+            if (header is not null && c.Op is Op.Is or Op.IsNot or Op.StartsWith or Op.EndsWith && c.Field != Field.Subject)
+                t = t.Replace("header :", "address :");   // "is ana@x.com" means the address, not "Ana <ana@x.com>"
+            tests.Add(t);
+        }
+        var acts = new List<string>();
+        foreach (var x in r.Actions)
+        {
+            string? folder = x.Kind is Act.Move or Act.Copy ? Mailer.ResolveFolder(x.Value) is { } f && f.Account == a.Id ? f.Path : null
+                : x.Kind == Act.Delete ? Store.Folders(a.Id).FirstOrDefault(f => f.Role == "trash")?.Path : null;
+            string? act = x.Kind switch
+            {
+                Act.Move or Act.Delete when folder is not null => $"fileinto {Quote(folder)};",
+                Act.Copy when folder is not null => $"fileinto :copy {Quote(folder)};",
+                Act.MarkRead => "addflag \"\\\\Seen\";",
+                Act.Flag => "addflag \"\\\\Flagged\";",
+                Act.Stop => "stop;",
+                _ => null,
+            };
+            if (act is null) return null;
+            if (act.StartsWith("fileinto")) need.Add("fileinto");
+            if (act.StartsWith("fileinto :copy")) need.Add("copy");
+            if (act.StartsWith("addflag")) need.Add("imap4flags");
+            acts.Add(act);
+        }
+        if (tests.Count == 0 || acts.Count == 0) return null;
+        var test = tests.Count == 1 ? tests[0] : (r.MatchAll ? "allof" : "anyof") + " (" + string.Join(", ", tests) + ")";
+        return $"# {r.Name.Replace("\r", " ").Replace("\n", " ")}\r\nif {test} {{\r\n  {string.Join("\r\n  ", acts)}\r\n}}\r\n";
+    }
+
+    /// <summary>Puts the account's script (<see cref="Script"/>) on its server, or switches ours off when it is empty: what went wrong, or null.</summary>
+    public static async Task<string?> Update(Settings s, Account a, CancellationToken ct = default)
+    {
+        var script = Script(s, a);
+        var why = await Set(a, script, ct);
+        if (why is null) Store.Set("sieve." + a.Id, script ?? "");
+        return why;
+    }
+
+    /// <summary>The filters changed since the server got them (for <see cref="Settings.ServerFilters"/> accounts, after Settings).</summary>
+    public static bool Stale(Settings s, Account a) => s.ServerFilters.Contains(a.Id) && (Script(s, a) ?? "") != (Store.Get("sieve." + a.Id) ?? "");
+
+    /// <summary>Whether the account can have a script at all: IMAP, signed in with a password.</summary>
+    public static bool Possible(Account a) => a.Kind == "imap" && a.Auth.Length == 0;
 
     /// <summary>Turns the reply on (with a script) or off (null). Returns what went wrong, or null.</summary>
     public static async Task<string?> Set(Account a, string? script, CancellationToken ct = default)
     {
-        if (a.Kind != "imap" || a.Auth.Length > 0) return T("The out-of-office reply needs an IMAP account signed in with a password.");
+        if (!Possible(a)) return T("Server filters and the out-of-office reply need an IMAP account signed in with a password.");
         try
         {
             using var tcp = new TcpClient();
@@ -55,7 +139,7 @@ public static class Sieve
             await c.Send("LISTSCRIPTS\r\n");
             var list = await c.Reply();
             var other = list.Split("\r\n").FirstOrDefault(l => l.EndsWith(" ACTIVE", StringComparison.OrdinalIgnoreCase) && !l.StartsWith(Quote(ScriptName), StringComparison.Ordinal));
-            if (other is not null) return T("The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.", other[..other.LastIndexOf(' ')].Trim('"'));
+            if (other is not null) return T("The server already runs its own filters ({0}); ours weren't put there, so they keep working.", other[..other.LastIndexOf(' ')].Trim('"'));
             if (script is null) await c.Send("SETACTIVE \"\"\r\n");
             else
             {

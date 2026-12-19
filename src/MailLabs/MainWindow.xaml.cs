@@ -153,6 +153,7 @@ public partial class MainWindow : Window
             foreach (var r in mine)
             {
                 var node = byPath[r.Path];
+                if (s.HiddenFolders.Contains(node.Key)) continue;   // its subfolders hang on it, out of the tree too
                 int cut = delim.Length > 0 ? r.Path.LastIndexOf(delim, StringComparison.Ordinal) : -1;
                 if (cut > 0 && byPath.TryGetValue(r.Path[..cut], out var parent) && r.Role != "inbox") parent.Children.Add(node);
                 else root.Children.Add(node);
@@ -1289,6 +1290,43 @@ public partial class MainWindow : Window
         Mailer.Report(a, a.Paused ? T("Paused") : "");
     }
 
+    int HiddenIn(string account) => s.HiddenFolders.Count(k => k.StartsWith(account + "|", StringComparison.Ordinal));
+
+    void HideFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        s.HiddenFolders.Add(menuFolder.Key);
+        s.Save();
+        BuildFolders();
+    }
+
+    void ShowHidden_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null) return;
+        s.HiddenFolders.RemoveAll(k => k.StartsWith(menuFolder.AccountId + "|", StringComparison.Ordinal));
+        s.Save();
+        BuildFolders();
+    }
+
+    async void ServerFilters_Click(object sender, RoutedEventArgs e)
+    {
+        if (menuFolder is null || s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is not { } a) return;
+        bool on = ServerFiltersMenu.IsChecked;
+        s.ServerFilters.Remove(a.Id);
+        if (on) s.ServerFilters.Add(a.Id);
+        var why = await Sieve.Update(s, a);
+        if (why is not null) { s.ServerFilters.Remove(a.Id); if (!on) s.ServerFilters.Add(a.Id); }
+        s.Save();
+        Dialogs.Tell(this, why ?? (on ? T("{0}'s filters now run on its server too.", a.Email) : T("{0}'s filters run on this computer only.", a.Email)));
+    }
+
+    /// <summary>After Settings: filters changed there go to the servers that run them too.</summary>
+    async void SendServerFilters()
+    {
+        foreach (var a in s.Accounts.Where(a => Sieve.Stale(s, a)).ToList())
+            if (await Sieve.Update(s, a) is { } why) SyncStatus.Text = why;
+    }
+
     void NotifyFolder_Click(object sender, RoutedEventArgs e)
     {
         if (menuFolder is null || Store.Folder(menuFolder.Id) is not { } f) return;
@@ -1304,7 +1342,11 @@ public partial class MainWindow : Window
         if (menuFolder is null || menuFolder.Id <= 0 && !saved && !menuFolder.IsAccount) { e.Handled = true; return; }
         if (menuFolder.IsAccount)   // an account: only a new folder at its top
         {
-            foreach (var i in Folders.ContextMenu.Items.OfType<UIElement>()) i.Visibility = i == NewFolderMenu || i == PauseMenu && s.Accounts.Any(a => a.Id == menuFolder.AccountId && a.Kind != "local") ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var i in Folders.ContextMenu.Items.OfType<UIElement>()) i.Visibility = i == NewFolderMenu || i == PauseMenu && s.Accounts.Any(a => a.Id == menuFolder.AccountId && a.Kind != "local")
+                || i == ServerFiltersMenu && s.Accounts.Any(a => a.Id == menuFolder.AccountId && Sieve.Possible(a))
+                || i == ShowHiddenMenu && HiddenIn(menuFolder.AccountId) > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowHiddenMenu.Header = N(HiddenIn(menuFolder.AccountId), "Show {0} hidden folder", "Show {0} hidden folders");
+            ServerFiltersMenu.IsChecked = s.ServerFilters.Contains(menuFolder.AccountId);
             PauseMenu.IsChecked = s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId)?.Paused == true;
             if (s.Accounts.FirstOrDefault(a => a.Id == menuFolder.AccountId) is { } acc)
             {
@@ -1320,7 +1362,8 @@ public partial class MainWindow : Window
             }
             return;
         }
-        PauseMenu.Visibility = AccountColorMenu.Visibility = Visibility.Collapsed;
+        PauseMenu.Visibility = AccountColorMenu.Visibility = ServerFiltersMenu.Visibility = ShowHiddenMenu.Visibility = Visibility.Collapsed;
+        HideFolderMenu.Visibility = !saved && menuFolder.Id > 0 && menuFolder.Role == "" ? Visibility.Visible : Visibility.Collapsed;
         StartMenu.Visibility = Visibility.Visible;
         StartMenu.IsChecked = s.StartFolder == menuFolder.Key;
         MarkReadMenu.Visibility = Visibility.Visible;
@@ -1694,6 +1737,7 @@ public partial class MainWindow : Window
     void AfterAccountsChanged()
     {
         s.Save();
+        SendServerFilters();
         FillAccountPicker();
         BuildFolders();
         Reload();

@@ -1121,8 +1121,6 @@
   "The connection closed.": "Połączenie zostało zamknięte.",
   "The out-of-office reply is off for {0}.": "Odpowiedź automatyczna jest wyłączona dla {0}.",
   "The out-of-office reply is on for {0}.": "Odpowiedź automatyczna jest włączona dla {0}.",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "Odpowiedź automatyczna wymaga konta IMAP logowanego hasłem.",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Serwer ma już własne aktywne filtry ({0}); odpowiedź automatyczna nie została ustawiona, aby nadal działały.",
   "The server refused: {0}": "Serwer odmówił: {0}",
   "Turn on": "Włącz",
   "Write the reply first.": "Najpierw napisz odpowiedź.",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "Nie udało się odczytać odpowiedzi katalogu.",
   "The password is only sent over ldaps://": "Hasło jest wysyłane tylko przez ldaps://",
   "Create event…": "Utwórz wydarzenie…",
-  "Quick reply…": "Szybka odpowiedź…"
+  "Quick reply…": "Szybka odpowiedź…",
+  "Show {0} hidden folders": "Pokaż {0} ukryty folder|Pokaż {0} ukryte foldery|Pokaż {0} ukrytych folderów",
+  "Always Bcc": "Zawsze UDW",
+  "Always Cc": "Zawsze DW",
+  "For example your own address, for a copy of everything you send": "Na przykład Twój własny adres, aby mieć kopię wszystkiego, co wysyłasz",
+  "Hide this folder": "Ukryj ten folder",
+  "Run filters on the server too": "Uruchamiaj filtry także na serwerze",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "Filtry na serwerze i automatyczna odpowiedź wymagają konta IMAP logowanego hasłem.",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "Serwer już uruchamia własne filtry ({0}); nasze nie zostały tam umieszczone, aby tamte nadal działały.",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Działają, gdy ten komputer jest wyłączony. Filtry z treścią, tagiem lub spamem zostają tylko tutaj.",
+  "{0}'s filters now run on its server too.": "Filtry konta {0} działają teraz także na jego serwerze.",
+  "{0}'s filters run on this computer only.": "Filtry konta {0} działają tylko na tym komputerze."
 }

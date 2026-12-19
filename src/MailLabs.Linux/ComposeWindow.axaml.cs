@@ -98,7 +98,7 @@ public partial class ComposeWindow : Window
     {
         // As in Outlook: the line to write on, a blank line, the signature; under it the original, when there is one.
         var start = Sig.Start(Sig.Default(s, Identity, IsReply));
-        if (om is null) { body = start; return; }
+        if (om is null) { body = start; AutoCopies(); return; }
         var me = Account;
         bool Me(MailboxAddress x) => me?.Owns(x.Address) == true;   // the account's own address and its aliases
         var subject = om.Subject ?? "";
@@ -130,9 +130,20 @@ public partial class ComposeWindow : Window
                 body = Html.WithDataImages(om, Html.Quotable(om));
                 break;
         }
+        AutoCopies();
+        FileList.ItemsSource = files.ToList();
+    }
+
+    /// <summary>The account's Always Cc / Bcc, added to what is there (a draft has them already).</summary>
+    void AutoCopies()
+    {
+        if (mode != ComposeMode.Draft && Account is { } a)
+        {
+            if (a.AutoCc.Length > 0) Cc.Text = (Cc.Text ?? "").Length > 0 ? Cc.Text + ", " + a.AutoCc : a.AutoCc;
+            if (a.AutoBcc.Length > 0) Bcc.Text = (Bcc.Text ?? "").Length > 0 ? Bcc.Text + ", " + a.AutoBcc : a.AutoBcc;
+        }
         CcRow.IsVisible = (Cc.Text ?? "").Length > 0;
         BccRow.IsVisible = (Bcc.Text ?? "").Length > 0;
-        FileList.ItemsSource = files.ToList();
     }
 
     Identity? Identity => From.SelectedItem as Identity;

@@ -1121,8 +1121,6 @@
   "The connection closed.": "La connexion a été fermée.",
   "The out-of-office reply is off for {0}.": "La réponse d'absence est désactivée pour {0}.",
   "The out-of-office reply is on for {0}.": "La réponse d'absence est activée pour {0}.",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "La réponse d'absence demande un compte IMAP connecté avec un mot de passe.",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "Le serveur exécute déjà ses propres filtres ({0}) ; la réponse d'absence n'a pas été définie pour qu'ils continuent de fonctionner.",
   "The server refused: {0}": "Le serveur a refusé : {0}",
   "Turn on": "Activer",
   "Write the reply first.": "Écrivez d'abord la réponse.",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "La réponse de l'annuaire n'a pas pu être lue.",
   "The password is only sent over ldaps://": "Le mot de passe est envoyé uniquement via ldaps://",
   "Create event…": "Créer un événement…",
-  "Quick reply…": "Réponse rapide…"
+  "Quick reply…": "Réponse rapide…",
+  "Show {0} hidden folders": "Afficher {0} dossier masqué|Afficher {0} dossiers masqués",
+  "Always Bcc": "Toujours Cci",
+  "Always Cc": "Toujours Cc",
+  "For example your own address, for a copy of everything you send": "Par exemple votre propre adresse, pour garder une copie de tout ce que vous envoyez",
+  "Hide this folder": "Masquer ce dossier",
+  "Run filters on the server too": "Exécuter aussi les filtres sur le serveur",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "Les filtres du serveur et la réponse d'absence nécessitent un compte IMAP connecté avec un mot de passe.",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "Le serveur exécute déjà ses propres filtres ({0}) ; les nôtres n'y ont pas été placés, pour qu'ils continuent de fonctionner.",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Ils fonctionnent même quand cet ordinateur est éteint. Les filtres portant sur le corps, une étiquette ou le spam restent ici uniquement.",
+  "{0}'s filters now run on its server too.": "Les filtres de {0} s'exécutent maintenant aussi sur son serveur.",
+  "{0}'s filters run on this computer only.": "Les filtres de {0} s'exécutent uniquement sur cet ordinateur."
 }

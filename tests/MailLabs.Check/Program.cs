@@ -228,6 +228,11 @@ Check(Store.List([folder], "sedinta", Store.Quick.None).Count == 1, "search igno
 Check(Store.List([folder], "q3", Store.Quick.None).Count == 1, "search in body text");
 Check(Store.List([folder], "", Store.Quick.Unread).Count == 1, "unread quick filter");
 Check(Store.FtsQuery("\"; DROP") == "\"DROP\"*", "search text can't break out of the FTS query");
+int Found(string q) => Store.List([folder], q, Store.Quick.None).Count;
+Check(Found("is:unread") == 1 && Found("is:read sedinta") == 1 && Found("IS:UNREAD sedinta") == 0, "search: is:unread / is:read, with words");
+Check(Found("-budget") == 1 && Found("budget OR sedinta") == 2 && Found("budget sedinta") == 0, "search: -word leaves out, OR takes either");
+Check(Found("larger:50") == 2 && Found("larger:1k") == 0 && Found("smaller:1k") == 2, "search: larger: / smaller: a size");
+Check(Found("after:2000-01-01") == 2 && Found("before:2000/01/01") == 0 && Found("after:someday") == 0, "search: after: / before: a date; a bad one is a word");
 Check(Store.UnreadCounts()[folder] == 1, "unread count");
 
 // ---- html ----

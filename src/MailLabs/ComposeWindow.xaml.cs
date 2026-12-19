@@ -90,7 +90,7 @@ public partial class ComposeWindow : Window
     {
         // As in Outlook: the line to write on, a blank line, the signature; under it the original, when there is one.
         var start = Sig.Start(Sig.Default(s, Identity, IsReply));
-        if (om is null) { body = start; return; }
+        if (om is null) { body = start; AutoCopies(); return; }
         bool Me(MailboxAddress x) => Identity?.Account.Owns(x.Address) == true;   // any of the account's addresses stays out of Reply All
         var subject = om.Subject ?? "";
         switch (mode)
@@ -123,9 +123,20 @@ public partial class ComposeWindow : Window
                 (ReadReceiptMenu.IsChecked, DeliveryMenu.IsChecked) = Receipts.Requested(om);
                 break;
         }
+        AutoCopies();
+        Files.ItemsSource = files.ToList();
+    }
+
+    /// <summary>The account's Always Cc / Bcc, added to what is there (a draft has them already).</summary>
+    void AutoCopies()
+    {
+        if (mode != ComposeMode.Draft && Identity?.Account is { } a)
+        {
+            if (a.AutoCc.Length > 0) Cc.Text = Cc.Text.Length > 0 ? Cc.Text + ", " + a.AutoCc : a.AutoCc;
+            if (a.AutoBcc.Length > 0) Bcc.Text = Bcc.Text.Length > 0 ? Bcc.Text + ", " + a.AutoBcc : a.AutoBcc;
+        }
         if (Cc.Text.Length > 0) CcRow.Visibility = Visibility.Visible;
         if (Bcc.Text.Length > 0) BccRow.Visibility = Visibility.Visible;
-        Files.ItemsSource = files.ToList();
     }
 
     /// <summary>Inline images of the quoted message as data: URIs, so they show while writing and go out with the reply.</summary>

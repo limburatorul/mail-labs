@@ -1121,8 +1121,6 @@
   "The connection closed.": "Соединение закрыто.",
   "The out-of-office reply is off for {0}.": "Автоответ для {0} выключен.",
   "The out-of-office reply is on for {0}.": "Автоответ для {0} включён.",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "Для автоответа нужна учётная запись IMAP со входом по паролю.",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "На сервере уже работают свои фильтры ({0}); автоответ не установлен, чтобы они продолжали работать.",
   "The server refused: {0}": "Сервер отказал: {0}",
   "Turn on": "Включить",
   "Write the reply first.": "Сначала напишите ответ.",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "Не удалось прочитать ответ каталога.",
   "The password is only sent over ldaps://": "Пароль отправляется только через ldaps://",
   "Create event…": "Создать событие…",
-  "Quick reply…": "Быстрый ответ…"
+  "Quick reply…": "Быстрый ответ…",
+  "Show {0} hidden folders": "Показать {0} скрытую папку|Показать {0} скрытые папки|Показать {0} скрытых папок",
+  "Always Bcc": "Всегда скрытая копия",
+  "Always Cc": "Всегда копия",
+  "For example your own address, for a copy of everything you send": "Например, ваш собственный адрес, чтобы получать копию всего, что вы отправляете",
+  "Hide this folder": "Скрыть эту папку",
+  "Run filters on the server too": "Выполнять фильтры и на сервере",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "Для фильтров на сервере и автоответа нужна учетная запись IMAP со входом по паролю.",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "На сервере уже работают свои фильтры ({0}); наши туда не помещены, чтобы те продолжали работать.",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "Они работают, даже когда этот компьютер выключен. Фильтры с текстом письма, тегом или спамом остаются только здесь.",
+  "{0}'s filters now run on its server too.": "Фильтры {0} теперь работают и на его сервере.",
+  "{0}'s filters run on this computer only.": "Фильтры {0} работают только на этом компьютере."
 }

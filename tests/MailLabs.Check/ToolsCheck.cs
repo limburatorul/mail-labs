@@ -498,6 +498,24 @@ static class ToolsCheck
                     "sieve: the reply is uploaded and switched on, quotes escaped");
             else check(why is not null && !heard.ToString().Contains("PUTSCRIPT"), "sieve: the server's own active filters are left alone");
         }
+        {
+            var sa = new Account { Id = "SV", Kind = "imap", Email = "me@sv.example" };
+            Store.EnsureFolder("SV", "Lists", "Lists", "");
+            Store.EnsureFolder("SV", "Trash", "Trash", "trash");
+            var sv = new Settings();
+            sv.Rules.Add(new Rule { Name = "lists", Conds = [new Cond { Field = Field.From, Op = Op.EndsWith, Value = "@lists.org" }, new Cond { Field = Field.Size, Op = Op.GreaterThan, Value = "500" }],
+                Actions = [new RuleAction { Kind = Act.Move, Value = "SV|Lists" }, new RuleAction { Kind = Act.MarkRead }] });
+            sv.Rules.Add(new Rule { Name = "body", Conds = [new Cond { Field = Field.Body, Value = "x" }], Actions = [new RuleAction { Kind = Act.Delete }] });
+            sv.Rules.Add(new Rule { Name = "junk", MatchAll = false, Conds = [new Cond { Field = Field.Subject, Value = "win*" }], Actions = [new RuleAction { Kind = Act.Delete }] });
+            check(Sieve.Script(sv, sa) is null, "sieve: no script while neither the reply nor the server filters are on");
+            sv.ServerFilters.Add("SV");
+            var script = Sieve.Script(sv, sa) ?? "";
+            check(script.StartsWith("require [\"fileinto\", \"imap4flags\"];") && script.Contains("if allof (address :matches \"from\" \"*@lists.org\", size :over 500K) {")
+                && script.Contains("fileinto \"Lists\";") && script.Contains("addflag \"\\\\Seen\";") && script.Contains("header :contains \"subject\" \"win*\"")
+                && script.Contains("fileinto \"Trash\";") && !script.Contains("# body"), "sieve: filters said in Sieve; one on the body stays on this computer");
+            sv.VacationOn.Add("SV"); sv.VacationText = "Away";
+            check(Sieve.Script(sv, sa)!.Contains("\"vacation\"") && Sieve.Script(sv, sa)!.IndexOf("vacation :days") < Sieve.Script(sv, sa)!.IndexOf("if "), "sieve: the reply and the filters share the one script");
+        }
         Sieve.Port = 4190;
 
         // ---- company directory: a small LDAP server on this computer answers a search ----

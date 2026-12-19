@@ -1121,8 +1121,6 @@
   "The connection closed.": "連線已關閉。",
   "The out-of-office reply is off for {0}.": "{0} 的自動回覆已關閉。",
   "The out-of-office reply is on for {0}.": "{0} 的自動回覆已開啟。",
-  "The out-of-office reply needs an IMAP account signed in with a password.": "自動回覆需要以密碼登入的 IMAP 帳戶。",
-  "The server already runs its own filters ({0}); the out-of-office reply wasn't set so they keep working.": "伺服器已在執行自己的篩選器 ({0})；為讓其繼續運作，未設定自動回覆。",
   "The server refused: {0}": "伺服器拒絕：{0}",
   "Turn on": "開啟",
   "Write the reply first.": "請先寫好回覆。",
@@ -1150,5 +1148,16 @@
   "The directory's answer couldn't be read.": "無法讀取目錄的回應。",
   "The password is only sent over ldaps://": "密碼僅透過 ldaps:// 傳送",
   "Create event…": "建立事件…",
-  "Quick reply…": "快速回覆…"
+  "Quick reply…": "快速回覆…",
+  "Show {0} hidden folders": "顯示 {0} 個隱藏的資料夾",
+  "Always Bcc": "一律密件副本",
+  "Always Cc": "一律副本",
+  "For example your own address, for a copy of everything you send": "例如你自己的地址，用於保留所寄出郵件的副本",
+  "Hide this folder": "隱藏此資料夾",
+  "Run filters on the server too": "也在伺服器上執行篩選器",
+  "Server filters and the out-of-office reply need an IMAP account signed in with a password.": "伺服器篩選器和自動回覆需要以密碼登入的 IMAP 帳戶。",
+  "The server already runs its own filters ({0}); ours weren't put there, so they keep working.": "伺服器已在執行自己的篩選器 ({0})；為了讓它們繼續運作，我們的篩選器未放到伺服器上。",
+  "They work while this computer is off. Filters with a body, a tag or spam stay here only.": "即使這台電腦關機也會生效。涉及內文、標記或垃圾郵件的篩選器只在本機執行。",
+  "{0}'s filters now run on its server too.": "{0} 的篩選器現在也在其伺服器上執行。",
+  "{0}'s filters run on this computer only.": "{0} 的篩選器僅在這台電腦上執行。"
 }

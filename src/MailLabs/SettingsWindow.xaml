@@ -286,6 +286,17 @@
                                         <ComboBox x:Name="ASigReply" AutomationProperties.Name="{local:T 'Signature for replies and forwards'}" />
                                     </StackPanel>
                                 </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{local:T 'Always Cc'}" Style="{StaticResource Label}" />
+                                        <TextBox x:Name="AAutoCc" AutomationProperties.Name="{local:T 'Always Cc'}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="{local:T 'Always Bcc'}" Style="{StaticResource Label}" />
+                                        <TextBox x:Name="AAutoBcc" AutomationProperties.Name="{local:T 'Always Bcc'}" ToolTip="{local:T 'For example your own address, for a copy of everything you send'}" />
+                                    </StackPanel>
+                                </Grid>
                                 <DockPanel Margin="0,8,0,4">
                                     <Button DockPanel.Dock="Right" Content="{local:T 'Add identity'}" Style="{StaticResource Pill}" Padding="10,3" FontSize="12" Click="AddIdentity_Click" />
                                     <TextBlock Text="{local:T 'Identities'}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
