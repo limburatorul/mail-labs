@@ -51,7 +51,9 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
             {
                 using var svg = new SharpVectors.Converters.FileSvgReader(new SharpVectors.Renderers.Wpf.WpfDrawingSettings { IncludeRuntime = false, TextAsGeometry = true });
                 var drawing = svg.Read(file);
-                b = drawing is null ? null : new System.Windows.Media.ImageBrush(new System.Windows.Media.DrawingImage(drawing)) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+                b = drawing is null ? null : new System.Windows.Media.DrawingBrush(new System.Windows.Media.DrawingGroup { Children = {   // whole, on white, its corners inside the circle
+                    new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100))),
+                    new System.Windows.Media.ImageDrawing(new System.Windows.Media.DrawingImage(drawing), new(20, 20, 60, 60)) } });
                 b?.Freeze();
                 return made[file] = b;
             }
@@ -69,10 +71,10 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
                 var px = new byte[w * h * 4];
                 bgra.CopyPixels(px, w * 4, 0);
                 var (x, y, side) = Bimi.Mark(px, w, h);
-                double k = 70 / side;   // the mark fills 70 of the circle's 100
+                double k = 60 / side;   // the mark fills 60 of the circle's 100, so its corners stay inside
                 b = new System.Windows.Media.DrawingBrush(new System.Windows.Media.DrawingGroup { ClipGeometry = new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100)), Children = {
                     new System.Windows.Media.GeometryDrawing(System.Windows.Media.Brushes.White, null, new System.Windows.Media.RectangleGeometry(new(0, 0, 100, 100))),
-                    new System.Windows.Media.ImageDrawing(img, new(15 - x * k, 15 - y * k, w * k, h * k)) } });
+                    new System.Windows.Media.ImageDrawing(img, new(20 - x * k, 20 - y * k, w * k, h * k)) } });
             }
             b.Freeze();
         }
