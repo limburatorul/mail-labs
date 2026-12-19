@@ -28,11 +28,15 @@ public static class Bimi
     /// <summary>The logo file for this sender's domain, or null (none, or not here yet: Arrived says when). A BIMI logo
     /// only for verified mail; a site icon for any (many servers never say whether mail passed the sender check).</summary>
     public static string? Logo(string address, bool verified) =>
-        Find(address) is { } f && (verified || f.EndsWith(".site.png", StringComparison.Ordinal)) ? f : null;   // ponytail: unverified mail from a BIMI domain gets initials, not its site icon
+        Find(address) is { } f && (verified || f.EndsWith(".site.png", StringComparison.Ordinal))
+        && !(f.EndsWith(".site.png", StringComparison.Ordinal) && Personal(address)) ? f : null;   // ponytail: unverified mail from a BIMI domain gets initials, not its site icon
+
+    /// <summary>A person's own mailbox at a big provider (gmail.com, outlook.com…): their initials, not the provider's icon.</summary>
+    internal static bool Personal(string address) => Safety.FreeMail.Contains(Safety.BaseDomain(address[(address.LastIndexOf('@') + 1)..].Trim().ToLowerInvariant()));
 
     static string? Find(string address)
     {
-        if (!Mailer.S.Logos) return null;
+        if (!Mailer.S.Logos || Personal(address) && !Mailer.S.BimiLogos) return null;   // not even asked: nothing to show
         int at = address.LastIndexOf('@');
         var domain = at < 0 ? "" : address[(at + 1)..].Trim().ToLowerInvariant();
         if (domain.Length == 0 || domain.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))) return null;

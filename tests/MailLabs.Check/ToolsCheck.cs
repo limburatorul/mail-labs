@@ -138,6 +138,8 @@ static class ToolsCheck
             "bimi: the record's l= is the logo, https only; an empty l= declines one");
         check(Bimi.IsPng([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0]) && !Bimi.IsPng("<html>not an icon"u8.ToArray()) && Safety.BaseDomain("mail.github.com") == "github.com",
             "site icons: only a PNG is kept, asked for the base domain");
+        check(Bimi.Personal("Ana <x@Gmail.com>".Split('<')[1].TrimEnd('>')) && Bimi.Personal("x@outlook.com") && !Bimi.Personal("noreply@github.com"),
+            "site icons: none for a person's own mailbox at a big provider");
         {
             var px = new byte[10 * 10 * 4];   // see-through, with a 2×4 dark mark at x 3–4, y 2–5
             for (int y = 2; y < 6; y++) for (int x = 3; x < 5; x++) px[(y * 10 + x) * 4 + 3] = 255;
