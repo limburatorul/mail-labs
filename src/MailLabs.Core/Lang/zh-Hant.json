@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "{0} 的篩選器現在也在其伺服器上執行。",
   "{0}'s filters run on this computer only.": "{0} 的篩選器僅在這台電腦上執行。",
   "Otherwise, the icon of the company's website": "否則使用公司網站的圖示",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "同樣僅用於已驗證的郵件。圖示來自 twenty-icons.com，該服務會因此得知你收到郵件的網域。"
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "適用於所有郵件，無論是否經過驗證，因此偽造的郵件也可能顯示真實公司的圖示。圖示來自 twenty-icons.com，該服務會因此得知你收到郵件的網域。"
 }

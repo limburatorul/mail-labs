@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "Фильтры {0} теперь работают и на его сервере.",
   "{0}'s filters run on this computer only.": "Фильтры {0} работают только на этом компьютере.",
   "Otherwise, the icon of the company's website": "Иначе — значок веб-сайта компании",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Тоже только для проверенной почты. Значки берутся с twenty-icons.com, который так узнаёт домены, с которых вам приходят письма."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Для любой почты, проверенной или нет, поэтому поддельное письмо может показать значок настоящей компании. Значки берутся с twenty-icons.com, который так узнаёт домены, с которых вам приходят письма."
 }

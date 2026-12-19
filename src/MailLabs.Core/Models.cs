@@ -147,7 +147,7 @@ public sealed partial class Settings
     public int GlassBrightness { get; set; }          // −100 darker … +100 lighter
     /// <summary>Companies' logos (BIMI) for mail that passed DMARC: looked up in the company's DNS and fetched from its server, once a month.</summary>
     public bool BimiLogos { get; set; }
-    /// <summary>For verified mail without a BIMI logo, the company site's own icon, from twenty-icons.com (a third party learns the domain), once a month.</summary>
+    /// <summary>For any mail without a BIMI logo, the company site's own icon, from twenty-icons.com (a third party learns the domain), once a month.</summary>
     public bool SiteIcons { get; set; }
     /// <summary>Some logo is wanted, so the rows need to know which mail is verified.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Logos => BimiLogos || SiteIcons;
@@ -280,7 +280,7 @@ public sealed partial class Msg : Notify
     /// <summary>This mailbox's server saw DMARC pass for the sender's domain (Safety.DmarcPassed); set with the list.</summary>
     public bool Verified { get; set; }
     /// <summary>The sender's picture from their contact card, else, for verified mail, their company's logo (Bimi); null for initials.</summary>
-    public string? AvatarPhoto => Avatars.Photo(FromAddr) ?? (Verified ? Bimi.Logo(FromAddr) : null);
+    public string? AvatarPhoto => Avatars.Photo(FromAddr) ?? Bimi.Logo(FromAddr, Verified);
     public string ShownSubject => Subject.Length > 0 ? Subject : T("(no subject)");
     public string[] TagList => tags.Length == 0 ? [] : tags.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 

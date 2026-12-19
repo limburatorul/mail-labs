@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "{0} filtreleri artık sunucusunda da çalışıyor.",
   "{0}'s filters run on this computer only.": "{0} filtreleri yalnızca bu bilgisayarda çalışıyor.",
   "Otherwise, the icon of the company's website": "Aksi halde şirketin web sitesinin simgesi",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Bu da yalnızca doğrulanmış postalar için. Simgeler twenty-icons.com'dan gelir; bu hizmet posta aldığınız etki alanlarını öğrenir."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Doğrulanmış olsun olmasın tüm postalar için; bu yüzden sahte bir ileti gerçek bir şirketin simgesini gösterebilir. Simgeler twenty-icons.com'dan gelir; bu hizmet posta aldığınız etki alanlarını öğrenir."
 }

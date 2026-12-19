@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "{0} 的筛选器现在也在其服务器上运行。",
   "{0}'s filters run on this computer only.": "{0} 的筛选器仅在这台电脑上运行。",
   "Otherwise, the icon of the company's website": "否则使用公司网站的图标",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "同样仅用于已验证的邮件。图标来自 twenty-icons.com，该服务会因此得知你收到邮件的域名。"
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "适用于所有邮件，无论是否经过验证，因此伪造的邮件也可能显示真实公司的图标。图标来自 twenty-icons.com，该服务会因此得知你收到邮件的域名。"
 }

@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "Die Filter von {0} laufen jetzt auch auf dem Server.",
   "{0}'s filters run on this computer only.": "Die Filter von {0} laufen nur auf diesem Computer.",
   "Otherwise, the icon of the company's website": "Sonst das Symbol der Website der Firma",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Ebenfalls nur für verifizierte E-Mails. Die Symbole kommen von twenty-icons.com, das so die Domains erfährt, von denen Sie E-Mails erhalten."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Für alle E-Mails, geprüft oder nicht – eine gefälschte Nachricht kann also das Symbol einer echten Firma zeigen. Die Symbole kommen von twenty-icons.com, das so die Domains erfährt, von denen Sie E-Mails erhalten."
 }

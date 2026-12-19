@@ -1161,5 +1161,5 @@
   "{0}'s filters now run on its server too.": "Filtry konta {0} działają teraz także na jego serwerze.",
   "{0}'s filters run on this computer only.": "Filtry konta {0} działają tylko na tym komputerze.",
   "Otherwise, the icon of the company's website": "W przeciwnym razie ikona witryny firmy",
-  "Also only for verified mail. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Również tylko dla zweryfikowanej poczty. Ikony pochodzą z twenty-icons.com, który poznaje w ten sposób domeny, z których otrzymujesz pocztę."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Dla każdej poczty, zweryfikowanej lub nie, więc sfałszowana wiadomość może pokazać ikonę prawdziwej firmy. Ikony pochodzą z twenty-icons.com, który poznaje w ten sposób domeny, z których otrzymujesz pocztę."
 }

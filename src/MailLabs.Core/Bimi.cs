@@ -25,8 +25,12 @@ public static class Bimi
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
     const int MaxSvg = 64 * 1024;   // BIMI's own limit is 32 KB
 
-    /// <summary>The logo file for this sender's domain, or null (none, or not here yet: Arrived says when).</summary>
-    public static string? Logo(string address)
+    /// <summary>The logo file for this sender's domain, or null (none, or not here yet: Arrived says when). A BIMI logo
+    /// only for verified mail; a site icon for any (many servers never say whether mail passed the sender check).</summary>
+    public static string? Logo(string address, bool verified) =>
+        Find(address) is { } f && (verified || f.EndsWith(".site.png", StringComparison.Ordinal)) ? f : null;   // ponytail: unverified mail from a BIMI domain gets initials, not its site icon
+
+    static string? Find(string address)
     {
         if (!Mailer.S.Logos) return null;
         int at = address.LastIndexOf('@');
