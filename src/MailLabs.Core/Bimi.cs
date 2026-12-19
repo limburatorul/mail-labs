@@ -36,11 +36,14 @@ public static class Bimi
         var none = Path.Combine(Dir, domain + ".none");
         var have = new[] { domain + ".svg", domain + ".site.png" }.Select(f => Path.Combine(Dir, f)).FirstOrDefault(File.Exists);
         if (have is not null && !Wanted(have)) have = null;   // its setting was turned off since
-        bool fresh = have is not null ? Age(have) < TimeSpan.FromDays(30) : File.Exists(none) && Age(none) < TimeSpan.FromDays(7);
+        bool fresh = have is not null ? Age(have) < TimeSpan.FromDays(30) : File.Exists(none) && Age(none) < TimeSpan.FromDays(7) && File.ReadAllText(none) == Tried();
         if (fresh) return known[domain] = have;
         if (asked.TryAdd(domain, 0)) _ = Task.Run(() => Fetch(domain));
         return have;   // an old logo until the new answer comes
     }
+
+    /// <summary>What a .none says was looked for: a domain asked only for BIMI is asked again once site icons are on.</summary>
+    static string Tried() => (Mailer.S.BimiLogos ? "bimi " : "") + (Mailer.S.SiteIcons ? "site" : "");
 
     static bool Wanted(string file) => file.EndsWith(".svg") ? Mailer.S.BimiLogos : Mailer.S.SiteIcons;
 
@@ -70,7 +73,7 @@ public static class Bimi
             else if (Mailer.S.SiteIcons && await Download(new Uri($"https://twenty-icons.com/{Safety.BaseDomain(domain)}/64"), MaxIcon) is { } png && IsPng(png))
                 await File.WriteAllBytesAsync(got = site, png);
             foreach (var f in new[] { svg, site }) if (f != got) File.Delete(f);
-            if (got is null) await File.WriteAllTextAsync(Path.Combine(Dir, domain + ".none"), "");
+            if (got is null) await File.WriteAllTextAsync(Path.Combine(Dir, domain + ".none"), Tried());
             else File.Delete(Path.Combine(Dir, domain + ".none"));
             known[domain] = got;
             if (got is not null) Arrived?.Invoke(domain);
