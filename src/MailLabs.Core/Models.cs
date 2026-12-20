@@ -275,8 +275,9 @@ public sealed partial class Msg : Notify
     public void Refresh() => RaiseAll();
     public bool Answered => flags.HasFlag(MF.Answered);
     public string Sender => FromName.Length > 0 ? FromName : FromAddr;
-    public string Initials => Html.Initials(Sender);
-    public string AvatarColor => Html.AvatarColor(FromAddr);
+    // a logo shows the list behind it, so no coloured circle or initials under it
+    public string Initials => Bimi.Logo(FromAddr, Verified) is null ? Html.Initials(Sender) : "";
+    public string? AvatarColor => Bimi.Logo(FromAddr, Verified) is null ? Html.AvatarColor(FromAddr) : null;
     /// <summary>This mailbox's server saw DMARC pass for the sender's domain (Safety.DmarcPassed); set with the list.</summary>
     public bool Verified { get; set; }
     /// <summary>The sender's picture from their contact card, else, for verified mail, their company's logo (Bimi); null for initials.</summary>
