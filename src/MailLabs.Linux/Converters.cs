@@ -59,10 +59,10 @@ static class Conv
                 try { bmp.CopyPixels(new PixelRect(0, 0, w, h), buf, px.Length, w * 4); System.Runtime.InteropServices.Marshal.Copy(buf, px, 0, px.Length); }
                 finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buf); }
                 var (x, y, side) = Bimi.Mark(px, w, h);
-                double k = 100 / side;   // the mark, its own margins cut, fills the whole circle
+                double k = 70 / side;   // the mark, its own margins cut, as big as fits whole in the circle
                 b = new DrawingBrush(new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 100, 100)), Children = {
-                    new GeometryDrawing { Brush = Brushes.White, Geometry = new RectangleGeometry(new Rect(0, 0, 100, 100)) },
-                    new ImageDrawing { ImageSource = bmp, Rect = new Rect(-x * k, -y * k, w * k, h * k) } } });
+                    new GeometryDrawing { Geometry = new RectangleGeometry(new Rect(0, 0, 100, 100)) },
+                    new ImageDrawing { ImageSource = bmp, Rect = new Rect(15 - x * k, 15 - y * k, w * k, h * k) } } });
             }
         }
         catch (Exception e) when (e is IOException or ArgumentException or InvalidOperationException) { b = null; }   // not a picture it reads: initials
