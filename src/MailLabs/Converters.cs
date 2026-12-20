@@ -64,7 +64,7 @@ public sealed class AvatarBrush : System.Windows.Data.IValueConverter
             img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
             img.EndInit();
             b = new System.Windows.Media.ImageBrush(img) { Stretch = System.Windows.Media.Stretch.UniformToFill };
-            if (file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase))   // a site's icon (Bimi): its mark, on white
+            if (file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase))   // a site's icon (Bimi): its mark, on nothing (an empty square keeps its place)
             {
                 var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(img, System.Windows.Media.PixelFormats.Bgra32, null, 0);
                 int w = bgra.PixelWidth, h = bgra.PixelHeight;

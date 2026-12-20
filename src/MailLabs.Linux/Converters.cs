@@ -51,7 +51,7 @@ static class Conv
             using var s = File.OpenRead(picture);
             var bmp = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(s, 96);
             if (picture == file && !file.EndsWith(".site.png", StringComparison.OrdinalIgnoreCase)) b = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill };
-            else   // a company's logo or site icon (Bimi): its whole mark, on white
+            else   // a company's logo or site icon (Bimi): its whole mark, on nothing (an empty square keeps its place)
             {
                 int w = bmp.PixelSize.Width, h = bmp.PixelSize.Height;
                 var px = new byte[w * h * 4];
