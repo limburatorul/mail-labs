@@ -5,6 +5,15 @@ using MimeKit;
 /// <summary>Checks for the mail tools (Tools.cs, Screener.cs, Senders.cs, Safety.cs, AttachmentIndex.cs); called from Program.cs after the database is set up.</summary>
 static class ToolsCheck
 {
+    /// <summary>Before anything asks for Settings.Folder: the checks have a data folder of their own, never the installed app's.</summary>
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void OwnFolder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ml-check-data");
+        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        Environment.SetEnvironmentVariable("MAILLABS_DATA", dir);
+    }
+
     static MimeMessage Mail(string from, string subject, string body = "x", string to = "me@acme-corp.com")
     {
         var m = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = body } };
@@ -152,6 +161,10 @@ static class ToolsCheck
               && Bimi.Clean(Logo.Replace("<rect", "<rect onload=\"x()\"")) is null
               && Bimi.Clean(Logo.Replace("<rect", "<image href=\"https://track.example/p.png\"/><rect")) is null
               && Bimi.Clean("<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>" + Logo) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<use href = \"http://track.example/p.svg#a\"/><rect")) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<use href=\"&#104;ttp://track.example/p.svg#a\"/><rect")) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<rect style=\"fill:url( '//track.example/p.svg#a')\"/><rect")) is null
+              && Bimi.Clean(Logo.Replace("<rect", "<use href=\"#a\"/><rect style=\"fill:url('#a')\"/><rect")) is not null
               && Bimi.Clean("<html>not a logo</html>") is null,
             "bimi: a logo drawing nothing from outside is kept (a DTD line dropped); scripts, handlers, outside images, entities refused");
         // A DNS answer: id 0x1234, one question (default._bimi.x.com TXT), one TXT answer in two strings, the name as a pointer.
@@ -459,7 +472,6 @@ static class ToolsCheck
             req.CertificateExtensions.Add(san.Build());
             using var mine = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
             var p12 = mine.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pkcs12, "pw");
-            Smime.Remove(acc);   // a run stopped half-way leaves one
             check(Smime.Import(acc, p12, "wrong") is null && !Smime.HasOwn(acc), "smime: a wrong password imports nothing");
             check(Smime.Import(acc, p12, "pw") is not null && Smime.HasOwn(acc), "smime: the certificate is imported");
             acc.UseSmime = true;
@@ -474,6 +486,17 @@ static class ToolsCheck
             bool refused = false;
             try { Smime.Outgoing(acc, stranger, sign: false, encrypt: true); } catch (PgpSendException) { refused = true; }
             check(refused, "smime: no certificate for a recipient, the message isn't sent unencrypted");
+            // Another certificate made for the same address: from someone else's address, then with the address forged too.
+            var cer = Directory.GetFiles(Path.Combine(Settings.Folder, "pgp"), "smime-*.cer").Single(f => System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificateFromFile(f).Subject.Contains("me@acme-corp.com"));
+            var kept = File.ReadAllBytes(cer);
+            using var fake = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(2));
+            Smime.Import(acc, fake.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pkcs12, "pw"), "pw");
+            PgpStatus From(string who) { var x = Mail(who, "hi"); Smime.Outgoing(acc, x, sign: true, encrypt: false); return Smime.Open(MimeKit.MimeMessage.Load(new MemoryStream(MailLabs.Html.Bytes(x))), null).Status; }
+            check(From("Eve <eve@evil.example>").Signature == PgpSignature.UnknownKey && From("Me <me@acme-corp.com>").Signature == PgpSignature.UnknownKey && File.ReadAllBytes(cer).SequenceEqual(kept),
+                "smime: a self-made certificate for a known address isn't believed and doesn't replace the known one");
+            File.Delete(cer);
+            check(From("Me <me@acme-corp.com>").Signature == PgpSignature.Valid, "smime: the first certificate seen from an address is taken");
+            File.Delete(cer);
             Smime.Remove(acc);
         }
 
@@ -524,6 +547,13 @@ static class ToolsCheck
                 && script.Contains("fileinto \"Trash\";") && !script.Contains("# body"), "sieve: filters said in Sieve; one on the body stays on this computer");
             sv.VacationOn.Add("SV"); sv.VacationText = "Away";
             check(Sieve.Script(sv, sa)!.Contains("\"vacation\"") && Sieve.Script(sv, sa)!.IndexOf("vacation :days") < Sieve.Script(sv, sa)!.IndexOf("if "), "sieve: the reply and the filters share the one script");
+            sv.VacationOn.Clear();
+            sv.Rules.Add(new Rule { Name = "keep", Conds = [new Cond { Field = Field.Subject, Value = "bill" }], Actions = [new RuleAction { Kind = Act.Copy, Value = "SV|Lists" }, new RuleAction { Kind = Act.Flag }] });
+            check(System.Text.RegularExpressions.Regex.Matches(Sieve.Script(sv, sa)!, "stop;").Count == 2, "sieve: a moved message goes through no other filter, as here");
+            bool CopiesHere() => Sieve.Here(sv, sa).Any(r => r.Actions.Any(x => x.Kind == Act.Copy));
+            bool before = CopiesHere();
+            Store.Set("sieve.SV", Sieve.Script(sv, sa)!);
+            check(before && !CopiesHere() && Sieve.Here(sv, sa).Last().Actions.Single().Kind == Act.Flag && sv.Rules[^1].Actions.Count == 2, "sieve: what the server copied isn't copied again here");
         }
         Sieve.Port = 4190;
 
@@ -599,8 +629,45 @@ static class ToolsCheck
             Backup.Create(bfile, bs, Backup.Part.Filters, null);
             var only = new Settings();
             check(Backup.Restore(bfile, only, Backup.Part.Filters, null).Error is null && only.Rules.Single().Name == "Bills" && only.Accounts.Count == 0, "backup: filters alone");
+            File.WriteAllText(bfile + ".tmp", "cut short");
+            bs.Rules = [new Rule { AccountId = "1" }, new Rule { AccountId = "2" }, new Rule { AccountId = "3" }];
+            Backup.Create(bfile, bs, Backup.Part.Filters | Backup.Part.Accounts, null);
+            Backup.Restore(bfile, bs, Backup.Part.Filters | Backup.Part.Accounts, null);
+            check(bs.Rules.Select(x => x.AccountId).SequenceEqual(["1", "2", "3"]) && !File.Exists(bfile + ".tmp"), "backup: filters that share a name all come back, also after a backup that was cut short");
+            check(bs.Accounts.Single().Password == "s3cret", "backup: without a passphrase, a password that is here stays");
         }
         finally { File.Delete(bfile); (Secrets.Save, Secrets.Load) = (saveSecret, loadSecret); }
+
+        // ---- a paused account: nothing moves or goes behind its server's back ----
+        var idle = new Account { Id = "PA", Kind = "imap", Email = "me@pause.example", Paused = true };
+        Mailer.S.Accounts.Add(idle);
+        long pin = Store.EnsureFolder("PA", "INBOX", "Inbox", "inbox"), ptrash = Store.EnsureFolder("PA", "Trash", "Trash", "trash");
+        var pmsg = Store.Message(Put(pin, Mail("Ana Pop <ana@friend.org>", "Paused")))!;
+        Mailer.Delete([pmsg]); Mailer.Move([pmsg], ptrash); Mailer.Delete([pmsg], permanent: true);
+        check(Store.Message(pmsg.Id) is { } still && still.Folder == pin && still.Uid == pmsg.Uid, "paused: mail isn't moved or deleted here while the server can't hear of it");
+        idle.Kind = "pop3"; idle.Paused = false;   // a folder kept here, renamed: its settings go with it
+        long oldName = Store.EnsureFolder("PA", "Old", "Old", "");
+        Mailer.S.HiddenFolders.Add("PA|Old"); Mailer.S.NotifyToggled.Add("PA|Old"); Mailer.S.StartFolder = "PA|Old";
+        var renamed = Mailer.RenameFolder(oldName, "New").Result;
+        check(renamed is null && Mailer.S.HiddenFolders.Contains("PA|New") && Mailer.S.NotifyToggled.Contains("PA|New") && Mailer.S.StartFolder == "PA|New", "folders: hidden, notifications and opened at start follow a rename");
+        Mailer.S.HiddenFolders.Clear(); Mailer.S.NotifyToggled.Clear(); Mailer.S.StartFolder = "";
+
+        // ---- outbox: a message leaves the queue only once a server has it ----
+        idle.OutHost = "127.0.0.1"; idle.OutSec = Sec.None;
+        var silent = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); silent.Start();
+        idle.OutPort = ((System.Net.IPEndPoint)silent.LocalEndpoint).Port;
+        var qid = Outbox.Queue(idle, MailTools.QuickReply(new Identity { Email = idle.Email, Account = idle }, Mail("Ana Pop <ana@friend.org>", "Hello"), "Yes"), DateTime.Now.AddSeconds(-1), null, MF.None, 0);
+        var tick = Outbox.Tick();
+        using (silent.AcceptTcpClient()) check(Store.Outgoing(qid) is not null && !Outbox.Cancel(qid), "outbox: on its way, a message is still in the queue and can't be taken back");
+        silent.Stop(); tick.Wait(20000);
+        check(Store.Outgoing(qid) is { Error.Length: > 0 }, "outbox: not taken by the server, it stays with the reason");
+        Mailer.S.Accounts.Remove(idle);
+        Store.Retry(qid, "", DateTime.Now.AddSeconds(-1)); Outbox.Tick().Wait();
+        check(Store.Outgoing(qid) is { Error.Length: > 0 }, "outbox: with its account gone, it stays with the reason");
+        Store.Unqueue(qid);
+        idle.AutoCc = "boss@acme-corp.com";
+        check(MailTools.QuickReply(new Identity { Email = idle.Email, Account = idle }, Mail("Ana Pop <ana@friend.org>", "Hello"), "Yes").Cc.Mailboxes.Single().Address == "boss@acme-corp.com", "quick reply: the account's Always Cc is on it");
+        Store.DeleteAccount("PA");
 
         // ---- contacts: labels (vCard CATEGORIES), and a list that isn't cut short ----
         var labelled = Pim.ReadVcf("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Lab\r\nEMAIL:lab@example.com\r\nCATEGORIES:Company,R\\,D,Company\r\nEND:VCARD\r\n")[0];

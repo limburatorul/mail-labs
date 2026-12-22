@@ -101,7 +101,7 @@ public static class MailTools
 {
     /// <summary>
     /// The short answer written under a message: to whoever its replies go to, plain text, in its thread.
-    /// ponytail: no quote and no signature; the full reply window has both.
+    /// ponytail: no quote and no signature, but the account's Always Cc / Bcc; the full reply window has both.
     /// </summary>
     public static MimeMessage QuickReply(Identity me, MimeMessage om, string text)
     {
@@ -116,6 +116,8 @@ public static class MailTools
         var to = (om.ReplyTo.Mailboxes.Any() ? om.ReplyTo.Mailboxes : om.From.Mailboxes).ToList();
         if (to.All(x => x.Address.Equals(me.Email, StringComparison.OrdinalIgnoreCase)) && om.To.Mailboxes.Any()) to = [.. om.To.Mailboxes];   // an answer to your own mail
         m.To.AddRange(to);
+        foreach (var (always, list) in new[] { (me.Account.AutoCc, m.Cc), (me.Account.AutoBcc, m.Bcc) })
+            if (always.Length > 0 && InternetAddressList.TryParse(always.Replace(';', ','), out var more)) list.AddRange(more);
         m.InReplyTo = om.MessageId;
         foreach (var r in om.References) m.References.Add(r);
         if (om.MessageId is not null) m.References.Add(om.MessageId);

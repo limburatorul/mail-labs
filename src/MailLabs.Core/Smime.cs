@@ -101,15 +101,40 @@ public static class Smime
                 enc = PgpEncryption.Decrypted;
             }
             DigitalSignatureCollection? sigs = null;
-            if (body is ApplicationPkcs7Mime { SecureMimeType: SecureMimeType.SignedData } opaque) { sigs = opaque.Verify(ctx, out var inner); body = inner; }
-            else if (body is MultipartSigned signed) { sigs = signed.Verify(ctx); body = signed[0]; }
-            return (Shown(m, body), Judge(enc, sigs));
+            byte[] cms = [];
+            if (body is ApplicationPkcs7Mime { SecureMimeType: SecureMimeType.SignedData } opaque) { cms = Bytes(opaque); sigs = opaque.Verify(ctx, out var inner); body = inner; }
+            else if (body is MultipartSigned signed) { if (signed.Count > 1 && signed[1] is MimePart p) cms = Bytes(p); sigs = signed.Verify(ctx); body = signed[0]; }
+            return (Shown(m, body), Judge(enc, sigs, m, cms));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         { return (m, new(PgpEncryption.Failed, PgpSignature.None, "", "", T("This message couldn't be checked: {0}", e.Message))); }
     }
 
-    static PgpStatus Judge(PgpEncryption e, DigitalSignatureCollection? sigs)
+    static byte[] Bytes(MimePart p) { using var ms = new MemoryStream(); p.Content?.DecodeTo(ms); return ms.ToArray(); }
+
+    /// <summary>
+    /// Whether a certificate may stand for its address here. Anyone can make one with any address in it, so: the first one
+    /// seen for an address is taken (as Autocrypt keys are), and another one after it only when an authority this computer
+    /// trusts vouches for it, or the known one has expired.
+    /// </summary>
+    static bool Accept(string address, byte[] cert, byte[] cms)
+    {
+        var file = TheirFile(address);
+        if (!File.Exists(file)) return true;
+        var known = File.ReadAllBytes(file);
+        if (known.SequenceEqual(cert)) return true;
+        using var old = X509CertificateLoader.LoadCertificate(known);
+        if (old.NotAfter < DateTime.Now) return true;
+        using var now = X509CertificateLoader.LoadCertificate(cert);
+        using var chain = new X509Chain();
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;   // opening a message fetches nothing
+        chain.ChainPolicy.ApplicationPolicy.Add(new System.Security.Cryptography.Oid("1.3.6.1.5.5.7.3.4"));   // for email
+        foreach (var c in new Org.BouncyCastle.Cms.CmsSignedData(cms).GetCertificates().EnumerateMatches(null)) chain.ChainPolicy.ExtraStore.Add(X509CertificateLoader.LoadCertificate(c.GetEncoded()));
+        return chain.Build(now);
+    }
+
+    static PgpStatus Judge(PgpEncryption e, DigitalSignatureCollection? sigs, MimeMessage m, byte[] cms)
     {
         string words = e == PgpEncryption.Decrypted ? T("Encrypted.") : "";
         if (sigs is not { Count: > 0 }) return new(e, PgpSignature.None, "", "", words);
@@ -117,15 +142,23 @@ public static class Smime
         var cert = s.SignerCertificate as SecureMimeDigitalCertificate;
         var who = cert?.Email ?? cert?.Name ?? "";
         PgpSignature sig;
-        // ponytail: the signature is checked, not the chain to a certificate authority (as with OpenPGP keys from mail); add a trust check if CAs matter.
+        // ponytail: a first certificate isn't checked against an authority (as with OpenPGP keys from mail); one that replaces it is (Accept).
         try { sig = s.Verify(true) ? PgpSignature.Valid : PgpSignature.Invalid; }
         catch (DigitalSignatureVerifyException) { sig = PgpSignature.Invalid; }
-        if (sig == PgpSignature.Valid && cert?.Email is { Length: > 0 } addr)   // their certificate, for mail encrypted to them later
+        string? doubt = null;
+        if (sig == PgpSignature.Valid)
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(TheirFile(addr), cert.Certificate.GetEncoded());
+            if (cert?.Email is not { Length: > 0 } addr || !m.From.Mailboxes.Any(f => f.Address.Equals(addr, StringComparison.OrdinalIgnoreCase)))
+                doubt = T("Signed by {0}, which isn't the sender's address.", who);
+            else if (!Accept(addr, cert.Certificate.GetEncoded(), cms)) doubt = T("Signed as {0}, but with another certificate than before: it may be someone else.", who);
+            else   // their certificate, for mail encrypted to them later
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllBytes(TheirFile(addr), cert.Certificate.GetEncoded());
+            }
+            if (doubt is not null) sig = PgpSignature.UnknownKey;
         }
-        var text = sig == PgpSignature.Valid ? T("Signed by {0}.", who) : T("The signature by {0} doesn't match: the message was changed after it was signed.", who);
+        var text = doubt ?? (sig == PgpSignature.Valid ? T("Signed by {0}.", who) : T("The signature by {0} doesn't match: the message was changed after it was signed.", who));
         return new(e, sig, who, cert?.Fingerprint.ToUpperInvariant() ?? "", (words + " " + text).Trim());
     }
 

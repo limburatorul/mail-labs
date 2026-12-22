@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "{0} filtreleri artık sunucusunda da çalışıyor.",
   "{0}'s filters run on this computer only.": "{0} filtreleri yalnızca bu bilgisayarda çalışıyor.",
   "Otherwise, the icon of the company's website": "Aksi halde şirketin web sitesinin simgesi",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Doğrulanmış olsun olmasın tüm postalar için; bu yüzden sahte bir ileti gerçek bir şirketin simgesini gösterebilir. Simgeler twenty-icons.com'dan gelir; bu hizmet posta aldığınız etki alanlarını öğrenir."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Doğrulanmış olsun olmasın tüm postalar için; bu yüzden sahte bir ileti gerçek bir şirketin simgesini gösterebilir. Simgeler twenty-icons.com'dan gelir; bu hizmet posta aldığınız etki alanlarını öğrenir.",
+  "Its account is no longer in Mail Labs.": "Bu iletinin hesabı artık Mail Labs’te değil.",
+  "{0} is paused: resume it to move or delete its mail.": "{0} duraklatıldı: iletilerini taşımak veya silmek için sürdürün.",
+  "Signed by {0}, which isn't the sender's address.": "{0} tarafından imzalanmış, ancak bu gönderenin adresi değil.",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "{0} olarak imzalanmış, ancak öncekinden farklı bir sertifikayla: başka biri olabilir.",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Bir dosya hâlâ yükleniyor: bağlantısı iletide olsun diye bitince gönderin."
 }

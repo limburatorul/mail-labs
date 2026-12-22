@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "{0} のフィルターはサーバーでも実行されるようになりました。",
   "{0}'s filters run on this computer only.": "{0} のフィルターはこのコンピューターでのみ実行されます。",
   "Otherwise, the icon of the company's website": "それ以外は会社の Web サイトのアイコン",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "検証の有無にかかわらずすべてのメールが対象のため、偽装メールにも本物の会社のアイコンが表示されることがあります。アイコンは twenty-icons.com から取得するため、メールを受け取るドメインがこのサービスに伝わります。"
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "検証の有無にかかわらずすべてのメールが対象のため、偽装メールにも本物の会社のアイコンが表示されることがあります。アイコンは twenty-icons.com から取得するため、メールを受け取るドメインがこのサービスに伝わります。",
+  "Its account is no longer in Mail Labs.": "このメッセージのアカウントは Mail Labs にもうありません。",
+  "{0} is paused: resume it to move or delete its mail.": "{0} は一時停止中です。メールを移動または削除するには再開してください。",
+  "Signed by {0}, which isn't the sender's address.": "{0} による署名ですが、差出人のアドレスではありません。",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "{0} としての署名ですが、以前とは別の証明書です。別人の可能性があります。",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "ファイルをまだアップロード中です。リンクが入るように、完了してからメッセージを送信してください。"
 }

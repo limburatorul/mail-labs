@@ -32,6 +32,14 @@ public static class Backup
     public static void Create(string file, Settings s, Part parts, string? passphrase)
     {
         var tmp = file + ".tmp";
+        File.Delete(tmp);   // left by a backup that was cut short
+        try { Fill(tmp, s, parts, passphrase); }
+        catch { File.Delete(tmp); throw; }
+        File.Move(tmp, file, overwrite: true);
+    }
+
+    static void Fill(string tmp, Settings s, Part parts, string? passphrase)
+    {
         using (var zip = ZipFile.Open(tmp, ZipArchiveMode.Create))
         {
             var node = JsonSerializer.SerializeToNode(s, Json)!.AsObject();
@@ -66,7 +74,6 @@ public static class Backup
                 foreach (var f in Directory.GetFiles(PgpFolder)) zip.CreateEntryFromFile(f, "pgp/" + Path.GetFileName(f));
             Write(zip, "backup.json", JsonSerializer.SerializeToUtf8Bytes(new Manifest(Format, parts, !string.IsNullOrEmpty(passphrase) && parts.HasFlag(Part.Accounts), DateTimeOffset.Now)));
         }
-        File.Move(tmp, file, overwrite: true);
     }
 
     public sealed record Manifest(int Format, Part Parts, bool Passwords, DateTimeOffset Made);
@@ -109,13 +116,13 @@ public static class Backup
             var keep = (s.Accounts, s.AccountGroups, s.Signatures, s.Rules);
             foreach (var p in typeof(Settings).GetProperties().Where(p => p.CanRead && p.CanWrite && from.ContainsKey(p.Name))) p.SetValue(s, p.GetValue(b));
             (s.Accounts, s.AccountGroups, s.Signatures, s.Rules) = keep;
+            restart = true;   // the windows read most of them once
             if (zip.Entries.Any(e => e.FullName.StartsWith("pgp/", StringComparison.Ordinal)))
             {
                 var dir = PgpFolder + ".restore";
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 Directory.CreateDirectory(dir);
                 foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("pgp/", StringComparison.Ordinal) && e.Name.Length > 0)) e.ExtractToFile(Path.Combine(dir, e.Name));
-                restart = true;
             }
         }
         if (parts.HasFlag(Part.Accounts))
@@ -123,17 +130,25 @@ public static class Backup
             foreach (var a in b.Accounts)
             {
                 var pw = withPasswords?.FirstOrDefault(x => x.Id == a.Id);
+                var here = s.Accounts.FirstOrDefault(x => x.Id == a.Id);
                 s.Accounts.RemoveAll(x => x.Id == a.Id);
-                a.Secret = pw?.Secret;
+                a.Secret = pw?.Secret ?? here?.Secret;   // no password in the backup: one that works here stays
+                a.SmimeSecret = here?.SmimeSecret ?? a.SmimeSecret;
                 s.Accounts.Add(a);
             }
             foreach (var g in b.AccountGroups) { s.AccountGroups.RemoveAll(x => x.Name == g.Name); s.AccountGroups.Add(g); }
             restart = true;   // their connections start with the app
         }
         if (parts.HasFlag(Part.Signatures))
-            foreach (var sig in b.Signatures) { s.Signatures.RemoveAll(x => x.Name == sig.Name); s.Signatures.Add(sig); }
+        {
+            s.Signatures.RemoveAll(x => b.Signatures.Any(y => y.Name == x.Name));
+            s.Signatures.AddRange(b.Signatures);
+        }
         if (parts.HasFlag(Part.Filters))
-            foreach (var r in b.Rules) { s.Rules.RemoveAll(x => x.Name == r.Name); s.Rules.Add(r); }
+        {
+            s.Rules.RemoveAll(x => b.Rules.Any(y => y.Name == x.Name));   // several can share a name ("New filter"): all of them come back
+            s.Rules.AddRange(b.Rules);
+        }
         if (parts.HasFlag(Part.Mail) && zip.GetEntry("mail.db") is { } db)
         {
             db.ExtractToFile(Store.DbPath + ".restore", overwrite: true);

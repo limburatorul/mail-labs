@@ -41,6 +41,17 @@ public static class Sieve
         return body.Length == 0 ? null : $"require [{string.Join(", ", need.Select(Quote))}];\r\n" + body;
     }
 
+    /// <summary>
+    /// The filters as this computer runs them on new mail: a copy the server already made (its script is up to date) isn't
+    /// made again. The other actions change nothing the second time.
+    /// </summary>
+    public static IEnumerable<Rule> Here(Settings s, Account a)
+    {
+        if (!s.ServerFilters.Contains(a.Id) || Stale(s, a)) return s.Rules;
+        return s.Rules.Select(r => r.Actions.Any(x => x.Kind == Act.Copy) && Filter(r, a, new HashSet<string>()) is not null
+            ? new Rule { Name = r.Name, Enabled = r.Enabled, MatchAll = r.MatchAll, AccountId = r.AccountId, Conds = r.Conds, Actions = [.. r.Actions.Where(x => x.Kind != Act.Copy)] } : r);
+    }
+
     /// <summary>One filter as "if …{ … }", or null when Sieve can't say all of it.</summary>
     internal static string? Filter(Rule r, Account a, ISet<string> need)
     {
@@ -67,8 +78,10 @@ public static class Sieve
             tests.Add(t);
         }
         var acts = new List<string>();
+        bool moved = false;
         foreach (var x in r.Actions)
         {
+            if (moved && x.Kind is Act.Move or Act.Delete) continue;   // it left already, as here
             string? folder = x.Kind is Act.Move or Act.Copy ? Mailer.ResolveFolder(x.Value) is { } f && f.Account == a.Id ? f.Path : null
                 : x.Kind == Act.Delete ? Store.Folders(a.Id).FirstOrDefault(f => f.Role == "trash")?.Path : null;
             string? act = x.Kind switch
@@ -84,8 +97,10 @@ public static class Sieve
             if (act.StartsWith("fileinto")) need.Add("fileinto");
             if (act.StartsWith("fileinto :copy")) need.Add("copy");
             if (act.StartsWith("addflag")) need.Add("imap4flags");
+            moved |= x.Kind is Act.Move or Act.Delete;
             acts.Add(act);
         }
+        if (moved && acts[^1] != "stop;") acts.Add("stop;");   // here a moved message goes through no other filter; Sieve would file it again
         if (tests.Count == 0 || acts.Count == 0) return null;
         var test = tests.Count == 1 ? tests[0] : (r.MatchAll ? "allof" : "anyof") + " (" + string.Join(", ", tests) + ")";
         return $"# {r.Name.Replace("\r", " ").Replace("\n", " ")}\r\nif {test} {{\r\n  {string.Join("\r\n  ", acts)}\r\n}}\r\n";

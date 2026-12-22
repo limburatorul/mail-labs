@@ -486,7 +486,9 @@ public partial class MainWindow : Window
     {
         current = m;
         QuickReplyBar.IsVisible = false;
-        QuickReplyBox.Text = "";
+        quickReplies[quickFor] = QuickReplyBox.Text ?? "";
+        quickFor = m.Id;
+        QuickReplyBox.Text = quickReplies.GetValueOrDefault(m.Id, "");
         ReaderEmpty.IsVisible = false;
         Reader.IsVisible = true;
         pageWanted = skeletonPage = false;
@@ -835,6 +837,10 @@ public partial class MainWindow : Window
     void ReplyAll_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.ReplyAll);
     void Forward_Click(object? sender, RoutedEventArgs e) => Compose(ComposeMode.Forward);
     public void NewMessage() => Compose(ComposeMode.New);
+
+    /// <summary>Quick replies begun and not sent, by message: each is there again when its message is (until Mail Labs closes).</summary>
+    readonly Dictionary<long, string> quickReplies = [];
+    long quickFor;
 
     void QuickReply_Click(object? sender, RoutedEventArgs e)
     {

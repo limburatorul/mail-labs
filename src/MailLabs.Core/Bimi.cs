@@ -150,7 +150,33 @@ public static class Bimi
         var s = svg.ToLowerInvariant();
         string[] bad = ["<!doctype", "<!entity", "<script", "<foreignobject", "<image", "<iframe", "<a ", "<a>", "<?xml-stylesheet", "@import", "url(http", "href=\"http", "href='http", "javascript:"];
         if (!s.Contains("<svg") || bad.Any(s.Contains) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\son[a-z]+\s*=")) return null;
-        return svg;
+        return Inside(svg) ? svg : null;
+    }
+
+    /// <summary>
+    /// Read as XML, the way the renderer will (spaces round the "=", characters written as &amp;#104;): no link and no
+    /// url() goes anywhere but to a part of the picture itself.
+    /// </summary>
+    static bool Inside(string svg)
+    {
+        try
+        {
+            var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null };
+            using var r = System.Xml.XmlReader.Create(new StringReader(svg), settings);
+            bool Css(string v) => !v.Contains('\\') && !v.Contains("@import", StringComparison.OrdinalIgnoreCase)   // a backslash can spell url( another way
+                && !System.Text.RegularExpressions.Regex.IsMatch(v, @"url\(\s*[""']?\s*(?![\s""'#])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            while (r.Read())
+            {
+                if (r.NodeType is System.Xml.XmlNodeType.Text or System.Xml.XmlNodeType.CDATA && !Css(r.Value)) return false;
+                if (r.NodeType == System.Xml.XmlNodeType.ProcessingInstruction) return false;
+                if (r.NodeType != System.Xml.XmlNodeType.Element) continue;
+                if (r.LocalName.ToLowerInvariant() is "script" or "foreignobject" or "image" or "iframe" or "a") return false;   // under any prefix
+                while (r.MoveToNextAttribute())
+                    if (r.LocalName is "base" or "src" || r.LocalName == "href" && !r.Value.TrimStart().StartsWith('#') || !Css(r.Value)) return false;
+            }
+            return true;
+        }
+        catch (System.Xml.XmlException) { return false; }
     }
 }
 

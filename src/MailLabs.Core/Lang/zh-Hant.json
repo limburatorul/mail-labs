@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "{0} 的篩選器現在也在其伺服器上執行。",
   "{0}'s filters run on this computer only.": "{0} 的篩選器僅在這台電腦上執行。",
   "Otherwise, the icon of the company's website": "否則使用公司網站的圖示",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "適用於所有郵件，無論是否經過驗證，因此偽造的郵件也可能顯示真實公司的圖示。圖示來自 twenty-icons.com，該服務會因此得知你收到郵件的網域。"
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "適用於所有郵件，無論是否經過驗證，因此偽造的郵件也可能顯示真實公司的圖示。圖示來自 twenty-icons.com，該服務會因此得知你收到郵件的網域。",
+  "Its account is no longer in Mail Labs.": "此郵件的帳戶已不在 Mail Labs 中。",
+  "{0} is paused: resume it to move or delete its mail.": "{0} 已暫停：請恢復後再移動或刪除其郵件。",
+  "Signed by {0}, which isn't the sender's address.": "由 {0} 簽署，但這不是寄件者的地址。",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "以 {0} 的名義簽署，但憑證與先前不同：可能是其他人。",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "檔案仍在上傳：請在完成後再傳送郵件，以便包含其連結。"
 }

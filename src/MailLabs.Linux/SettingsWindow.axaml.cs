@@ -1205,6 +1205,9 @@ public partial class SettingsWindow : Window
         finally { IsEnabled = true; }
     }
 
+    /// <summary>A backup's settings are in: closing mustn't write what the window still shows over them.</summary>
+    bool restored;
+
     async void Restore_Click(object? sender, RoutedEventArgs e)
     {
         var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [BackupFiles, FilePickerFileTypes.All] });
@@ -1219,8 +1222,9 @@ public partial class SettingsWindow : Window
         finally { IsEnabled = true; }
         if (r.Error is { } error) { await Dialogs.Tell(this, error); return; }
         s.Save();
-        if (!r.Restart) { await Dialogs.Tell(this, T("Restored.")); return; }
-        if (!await Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) return;
+        restored = true;
+        if (!r.Restart) { await Dialogs.Tell(this, T("Restored.")); Close(); return; }
+        if (!await Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) { Close(); return; }
         Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
         if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: MainWindow w } desktop)
         {
@@ -1834,6 +1838,7 @@ public partial class SettingsWindow : Window
 
     void SaveAll()
     {
+        if (restored) return;
         s.SpamFilter = SpamOn.IsChecked == true;
         if ((DeepLKeyBox.Text ?? "").Trim() != (s.DeepLKey ?? "")) s.DeepLKey = DeepLKeyBox.Text;
         s.SpamThreshold = (int)Threshold.Value;

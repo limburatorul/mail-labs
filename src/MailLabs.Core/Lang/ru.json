@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "Фильтры {0} теперь работают и на его сервере.",
   "{0}'s filters run on this computer only.": "Фильтры {0} работают только на этом компьютере.",
   "Otherwise, the icon of the company's website": "Иначе — значок веб-сайта компании",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Для любой почты, проверенной или нет, поэтому поддельное письмо может показать значок настоящей компании. Значки берутся с twenty-icons.com, который так узнаёт домены, с которых вам приходят письма."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Для любой почты, проверенной или нет, поэтому поддельное письмо может показать значок настоящей компании. Значки берутся с twenty-icons.com, который так узнаёт домены, с которых вам приходят письма.",
+  "Its account is no longer in Mail Labs.": "Учётной записи этого письма больше нет в Mail Labs.",
+  "{0} is paused: resume it to move or delete its mail.": "Учётная запись {0} приостановлена: возобновите её, чтобы перемещать или удалять письма.",
+  "Signed by {0}, which isn't the sender's address.": "Подписано {0}, но это не адрес отправителя.",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "Подписано как {0}, но другим сертификатом, чем раньше: возможно, это кто-то другой.",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Файл ещё загружается: отправьте письмо, когда загрузка закончится, чтобы в нём была ссылка."
 }

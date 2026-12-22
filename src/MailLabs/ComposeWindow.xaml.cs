@@ -258,6 +258,7 @@ public partial class ComposeWindow : Window
     /// <summary>Into the outbox: it goes after the Undo seconds, or at the time picked. The window closes at once.</summary>
     async Task Send(DateTime at)
     {
+        if (sharing > 0) { Dialogs.Tell(this, T("A file is still uploading: send the message when it's done, so its link is in it.")); return; }
         if (!await KeysOk()) return;
         if (await Build(forSending: true) is not { } m || Account is not { } a) return;
         if (string.IsNullOrEmpty(m.Subject) && !Dialogs.Confirm(this, T("Send without a subject?"), T("Send"))) return;
@@ -522,25 +523,31 @@ public partial class ComposeWindow : Window
         Files.ItemsSource = files.ToList();
         changed = true;
         var total = files.Where(f => f.Path is not null).Sum(f => new FileInfo(f.Path!).Length);
-        Status.Text = total > 20 * 1024 * 1024 ? T("Attachments total {0}: many servers refuse messages over 20–25 MB.", MailLabs.Files.Size(total)) : "";
+        if (sharing == 0) Status.Text = total > 20 * 1024 * 1024 ? T("Attachments total {0}: many servers refuse messages over 20–25 MB.", MailLabs.Files.Size(total)) : "";
     }
+
+    /// <summary>Files on their way to the cloud, whose links aren't in the message yet.</summary>
+    int sharing;
 
     /// <summary>Uploads each file and puts its link in the message where the cursor is.</summary>
     async Task ShareLarge(DavAccount cloud, List<string> large)
     {
+        sharing += large.Count;
         foreach (var p in large)
         {
             Status.Text = T("Uploading {0}…", System.IO.Path.GetFileName(p));
             try
             {
                 var url = await Task.Run(() => Cloud.Share(cloud, p));
+                if (!IsLoaded) return;   // closed meanwhile
                 if (Editor.CoreWebView2 is { } w)
                     await w.ExecuteScriptAsync("document.getElementById('ed').focus();document.execCommand('insertHTML', false, " + JsonSerializer.Serialize(Cloud.Html(p, url)) + ")");
                 changed = true;
                 Status.Text = "";
             }
             catch (Exception e) when (e is DavException or System.Net.Http.HttpRequestException or IOException or TaskCanceledException)
-            { Status.Text = ""; Dialogs.Tell(this, e.Message); }
+            { Status.Text = ""; if (IsLoaded) Dialogs.Tell(this, e.Message); }
+            finally { sharing--; }
         }
     }
 

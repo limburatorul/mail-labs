@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "Les filtres de {0} s'exécutent maintenant aussi sur son serveur.",
   "{0}'s filters run on this computer only.": "Les filtres de {0} s'exécutent uniquement sur cet ordinateur.",
   "Otherwise, the icon of the company's website": "Sinon, l'icône du site web de l'entreprise",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Pour tout le courrier, vérifié ou non : un message falsifié peut donc afficher l'icône d'une vraie entreprise. Les icônes viennent de twenty-icons.com, qui apprend ainsi les domaines dont vous recevez du courrier."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Pour tout le courrier, vérifié ou non : un message falsifié peut donc afficher l'icône d'une vraie entreprise. Les icônes viennent de twenty-icons.com, qui apprend ainsi les domaines dont vous recevez du courrier.",
+  "Its account is no longer in Mail Labs.": "Son compte n’est plus dans Mail Labs.",
+  "{0} is paused: resume it to move or delete its mail.": "{0} est en pause : reprenez-le pour déplacer ou supprimer ses messages.",
+  "Signed by {0}, which isn't the sender's address.": "Signé par {0}, qui n’est pas l’adresse de l’expéditeur.",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "Signé en tant que {0}, mais avec un autre certificat qu’auparavant : il peut s’agir de quelqu’un d’autre.",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Un fichier est encore en cours d’envoi vers le cloud : envoyez le message ensuite, pour qu’il contienne le lien."
 }

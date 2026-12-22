@@ -227,8 +227,12 @@ public static class Mailer
         foreach (var a in S.Rules.SelectMany(r => r.Actions).Concat(S.QuickSteps.SelectMany(q => q.Actions)).Where(a => a.Kind is Act.Move or Act.Copy)) a.Value = Follow(a.Value)!;
         foreach (var ss in S.SavedSearches) ss.Folder = Follow(ss.Folder);
         S.Expanded = S.Expanded.ToDictionary(kv => Follow(kv.Key)!, kv => kv.Value);
+        foreach (var keys in new[] { S.HiddenFolders, S.NotifyToggled, S.FlatFolders })
+            for (int i = 0; i < keys.Count; i++) keys[i] = Follow(keys[i])!;
+        S.StartFolder = Follow(S.StartFolder)!;
         S.Save();
         Store.Touch(0);
+        if (S.Accounts.FirstOrDefault(a => a.Id == row.Account) is { } owner && Sieve.Stale(S, owner)) _ = Sieve.Update(S, owner);   // the server's filters name folders too
         return null;
     }
 
@@ -311,15 +315,33 @@ public static class Mailer
     /// A sync of that folder in between still sees them there: without this it added them back, and they had to be deleted twice.</summary>
     internal static readonly System.Collections.Concurrent.ConcurrentDictionary<(long Folder, long Uid), byte> Leaving = new();
 
+    /// <summary>
+    /// The messages that can be moved or deleted now: not a paused account's, whose server wouldn't hear of it (they would
+    /// come back when it is resumed). Those stay where they are, and the account's line says why. What only waits here to
+    /// be uploaded isn't the server's yet.
+    /// </summary>
+    static List<Msg> Reachable(IReadOnlyList<Msg> msgs)
+    {
+        var held = msgs.Where(m => m.Uid > 0).GroupBy(m => m.Folder).Where(g => AccountOf(g.Key) is { Paused: true, Kind: "imap" }).ToList();
+        foreach (var g in held)
+        {
+            var a = AccountOf(g.Key)!;
+            Report(a, T("{0} is paused: resume it to move or delete its mail.", a.Title), true);
+            Store.Touch(g.Key);   // the list took the row out already: it comes back
+        }
+        return [.. msgs.Except(held.SelectMany(g => g))];
+    }
+
     public static void Move(IReadOnlyList<Msg> msgs, long dest)
     {
+        msgs = Reachable(msgs);
         if (Store.Folder(dest) is not { } to) return;
         foreach (var g in msgs.Where(m => m.Folder != dest).GroupBy(m => m.Folder).ToList())
         {
             var list = g.ToList();
             bool imap = IsImap(g.Key, out var sync, out var from);
             if (from is null || from.Account != to.Account) continue;   // between accounts: not offered
-            if (!imap)
+            if (!imap && AccountOf(dest) is not { Paused: true, Kind: "imap" })
             {
                 foreach (var m in list) { Store.MoveRow(m.Id, dest, Store.NextLocalUid(dest)); m.Folder = dest; }
                 Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
@@ -329,7 +351,7 @@ public static class Mailer
             foreach (var m in list) { Store.MoveRow(m.Id, dest, -m.Id); m.Folder = dest; }   // placeholder uid until the server says
             Store.Touch(g.Key); Store.Touch(dest); Store.Touch(0);
             old = [.. old.Where(o => o.Uid > 0)];   // what waits to be uploaded (StoreUploads.cs) goes up into the folder it is in by then
-            if (old.Count == 0) continue;
+            if (old.Count == 0 || !imap) continue;
             foreach (var o in old) Leaving[(g.Key, o.Uid)] = 0;
             sync.Enqueue(async (c, ct) =>
             {
@@ -365,6 +387,7 @@ public static class Mailer
     /// <summary>To Trash; from Trash or Spam (or with no Trash), gone for good.</summary>
     public static void Delete(IReadOnlyList<Msg> msgs, bool permanent = false)
     {
+        msgs = Reachable(msgs);
         foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
         {
             var row = Store.Folder(g.Key);
@@ -492,7 +515,8 @@ public static class Mailer
             if (a.Password is not null && smtp.Capabilities.Contains(SmtpCapability.Authentication))
                 await SignIn(smtp, a, a.OutUser.Length > 0 ? a.OutUser : a.User, ct);
             await (notify ? Receipts.SendNotified(smtp, message, ct) : smtp.SendAsync(message, ct));
-            await smtp.DisconnectAsync(true, ct);
+            try { await smtp.DisconnectAsync(true, ct); }
+            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or OperationCanceledException) { }   // the server has the message: a failed goodbye mustn't send it again
         }
         Store.Collect(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
         // Gmail files what it sends by itself; everyone else needs a copy put in Sent.
@@ -588,7 +612,7 @@ public static class Mailer
         }
         Pgp.Shared.Collect(mime);   // Autocrypt: the sender's key from its header (Pgp.cs)
         var matched = new List<string>();
-        var acts = Filters.Plan(S.Rules, a.Id, mime, msg.Size, matched);
+        var acts = Filters.Plan(Sieve.Here(S, a), a.Id, mime, msg.Size, matched);
         bool stays = Apply(a, [msg], acts);
         bool shown = !stays || MailTools.Arrived(a, msg, mime);   // muted conversations, the Screener: no notification (Tools.cs)
         if (shown && feed) Family.NewMail(a, msg, matched);       // what Cron Labs' "new mail" trigger reads (Family.cs)
@@ -649,6 +673,7 @@ public static class Mailer
     /// </summary>
     public static void SetLabel(IReadOnlyList<Msg> msgs, Store.FolderRow label, bool on)
     {
+        msgs = Reachable(msgs);
         if (on) { Copy([.. msgs.Where(m => m.Folder != label.Id)], label); return; }
         var copies = Store.CopiesIn(label.Id, [.. msgs.Select(m => m.MessageId).Where(id => id.Length > 0)]);
         if (copies.Count == 0) return;
@@ -668,6 +693,7 @@ public static class Mailer
 
     static void Copy(IReadOnlyList<Msg> msgs, Store.FolderRow dest)
     {
+        msgs = Reachable(msgs);
         foreach (var g in msgs.GroupBy(m => m.Folder))
         {
             if (IsImap(g.Key, out var sync, out var row))

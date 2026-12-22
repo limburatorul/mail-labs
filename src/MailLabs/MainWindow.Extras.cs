@@ -72,12 +72,13 @@ public partial class MainWindow
         var o = Store.Outgoing(undoId);
         if (o is null)
         {
-            // Sent (or failed and requeued under another id): say so briefly, then go.
+            // Sent: say so briefly, then go.
             if (UndoButton.Visibility == Visibility.Visible) { UndoText.Text = T("Sent"); UndoButton.Visibility = Visibility.Collapsed; }
             else HideUndoBar();
             return;
         }
         UndoButton.Visibility = Visibility.Visible;
+        if (o.Error.Length > 0) { HideUndoBar(); return; }   // not sent: the notice says why, and it waits in Scheduled
         var left = o.SendAt - DateTime.Now;
         if (left <= TimeSpan.FromMinutes(1)) UndoText.Text = T("Sending in {0} s", Math.Max(0, (int)Math.Ceiling(left.TotalSeconds)));
     }

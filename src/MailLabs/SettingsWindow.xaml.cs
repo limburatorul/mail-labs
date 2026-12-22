@@ -920,6 +920,9 @@ public partial class SettingsWindow : Window
         finally { IsEnabled = true; }
     }
 
+    /// <summary>A backup's settings are in: closing mustn't write what the window still shows over them.</summary>
+    bool restored;
+
     async void Restore_Click(object sender, RoutedEventArgs e)
     {
         var d = new Microsoft.Win32.OpenFileDialog { Filter = T("Mail Labs backup") + "|*.mlbackup|" + T("All files") + "|*.*" };
@@ -934,8 +937,9 @@ public partial class SettingsWindow : Window
         finally { IsEnabled = true; }
         if (r.Error is { } error) { Dialogs.Tell(this, error); return; }
         s.Save();
-        if (!r.Restart) { Dialogs.Tell(this, T("Restored.")); return; }
-        if (!Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) return;
+        restored = true;
+        if (!r.Restart) { Dialogs.Tell(this, T("Restored.")); Close(); return; }
+        if (!Dialogs.Confirm(this, T("Mail Labs restarts to finish restoring."), T("Restart now"))) { Close(); return; }
         Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
         ((MainWindow)Application.Current.MainWindow).Exit();
     }
@@ -944,6 +948,7 @@ public partial class SettingsWindow : Window
 
     async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (restored) return;
         // The signature in the editor is asked of its page, which takes a moment: everything else is saved now, the
         // window closes right after the answer and saves again with it.
         bool wait = !closingAsked && signature is not null && signatureReady;

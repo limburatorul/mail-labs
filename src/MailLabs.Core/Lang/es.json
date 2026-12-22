@@ -1161,5 +1161,10 @@
   "{0}'s filters now run on its server too.": "Los filtros de {0} ahora también se ejecutan en su servidor.",
   "{0}'s filters run on this computer only.": "Los filtros de {0} se ejecutan solo en este equipo.",
   "Otherwise, the icon of the company's website": "Si no, el icono del sitio web de la empresa",
-  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Para todo el correo, verificado o no, así que un mensaje falsificado puede mostrar el icono de una empresa real. Los iconos vienen de twenty-icons.com, que conoce así los dominios de los que recibe correo."
+  "For any mail, checked or not, so a forged message can show a real company's icon. The icons come from twenty-icons.com, which learns the domains you get mail from.": "Para todo el correo, verificado o no, así que un mensaje falsificado puede mostrar el icono de una empresa real. Los iconos vienen de twenty-icons.com, que conoce así los dominios de los que recibe correo.",
+  "Its account is no longer in Mail Labs.": "Su cuenta ya no está en Mail Labs.",
+  "{0} is paused: resume it to move or delete its mail.": "{0} está en pausa: reanúdela para mover o eliminar su correo.",
+  "Signed by {0}, which isn't the sender's address.": "Firmado por {0}, que no es la dirección del remitente.",
+  "Signed as {0}, but with another certificate than before: it may be someone else.": "Firmado como {0}, pero con un certificado distinto al anterior: podría ser otra persona.",
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Todavía se está subiendo un archivo: envíe el mensaje cuando termine, para que incluya el enlace."
 }

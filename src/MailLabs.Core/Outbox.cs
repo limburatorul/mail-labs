@@ -21,6 +21,8 @@ public static class Outbox
     /// <summary>A scheduled message went out (subject): it left the Scheduled view, so the user is told where it went.</summary>
     public static event Action<string>? Sent;
     static bool busy;
+    /// <summary>The message on its way now: it stays in the queue until the server has it, so closing the app meanwhile can't lose it, and can't be taken back.</summary>
+    static long sending;
 
     public static long Queue(Account a, MimeMessage m, DateTime at, Msg? original, MF originalFlag, int watchDays)
     {
@@ -34,7 +36,7 @@ public static class Outbox
     /// <summary>Takes it back. False when it is already on its way.</summary>
     public static bool Cancel(long id)
     {
-        bool ok = Store.Unqueue(id);
+        bool ok = id != sending && Store.Unqueue(id);
         if (ok) Changed?.Invoke();
         return ok;
     }
@@ -47,27 +49,28 @@ public static class Outbox
         {
             foreach (var o in Store.Due(DateTime.Now))
             {
-                if (!Store.Unqueue(o.Id)) continue;   // undone at the last moment
-                Changed?.Invoke();
+                sending = o.Id;
+                if (Store.Outgoing(o.Id) is null) continue;   // undone at the last moment
                 var mime = Html.Parse(o.Raw);
-                var acc = Mailer.S.Accounts.FirstOrDefault(x => x.Id == o.Account);
-                if (acc is null) continue;   // the account was removed meanwhile
                 try
                 {
+                    if (Mailer.S.Accounts.FirstOrDefault(x => x.Id == o.Account) is not { } acc) throw new IOException(T("Its account is no longer in Mail Labs."));
                     await Mailer.Send(acc, mime);
-                    if (o.SendAt - mime.Date.LocalDateTime > TimeSpan.FromMinutes(1)) Sent?.Invoke(mime.Subject ?? "");   // not the Undo seconds
-                    if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
                 }
-                catch (Exception e) when (SendFailure(e))
+                catch (Exception e)   // any reason at all: the message stays, with it
                 {
-                    var again = Store.Enqueue(o.Account, o.Raw, DateTime.Now.AddMinutes(2), o.Original, o.OriginalFlag);
-                    Store.Retry(again, e.Message, DateTime.Now.AddMinutes(2));
-                    Failed?.Invoke(mime.Subject ?? "", e.Message);
+                    Store.Retry(o.Id, e.Message, DateTime.Now.AddMinutes(2));
+                    if (o.Error != e.Message) Failed?.Invoke(mime.Subject ?? "", e.Message);   // the same reason again isn't news
                     Changed?.Invoke();
+                    continue;
                 }
+                Store.Unqueue(o.Id);
+                Changed?.Invoke();
+                if (o.SendAt - mime.Date.LocalDateTime > TimeSpan.FromMinutes(1)) Sent?.Invoke(mime.Subject ?? "");   // not the Undo seconds
+                if (o.Original > 0 && o.OriginalFlag != MF.None && Store.Message(o.Original) is { } m) Mailer.SetFlag([m], o.OriginalFlag, true);
             }
         }
-        finally { busy = false; }
+        finally { busy = false; sending = 0; }
     }
 
     static bool SendFailure(Exception e) => e is IOException or ProtocolException or CommandException or MailKit.Security.AuthenticationException

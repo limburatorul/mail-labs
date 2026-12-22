@@ -90,6 +90,7 @@ public partial class MainWindow
             else HideUndo();
             return;
         }
+        if (o.Error.Length > 0) { HideUndo(); return; }   // not sent: the notice says why, and it waits in Scheduled
         var left = o.SendAt - DateTime.Now;
         if (left <= TimeSpan.FromMinutes(1)) UndoText.Text = T("Sending in {0} s", Math.Max(0, (int)Math.Ceiling(left.TotalSeconds)));
     }
