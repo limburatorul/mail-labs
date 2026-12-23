@@ -231,17 +231,22 @@ public class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // ---- updates, from the GitHub release: checked 3 s after starting and every hour, downloaded on Wi-Fi, installed with the person's yes ----
+    // ---- updates, from the GitHub release: checked 3 s after starting, on coming back to the app and every hour, downloaded on Wi-Fi, installed with the person's yes ----
 
     static Updater.Release? available;
     static string? package;   // the new version, downloaded and checked
     static int? downloaded;   // percent, while it comes
+
+    static TaskCompletionSource resumed = new();
+    /// <summary>Back in the app: looked for now, not at the next hour (Android may have held the app still meanwhile).</summary>
+    public static void Resumed() => resumed.TrySetResult();
 
     static async void WatchUpdates()
     {
         await Task.Delay(TimeSpan.FromSeconds(3));
         while (true)
         {
+            resumed = new();
             try
             {
                 var r = await Updater.Check(false);
@@ -256,7 +261,7 @@ public class App : Avalonia.Application
                 }
             }
             catch (Exception e) when (Updater.Failed(e)) { }   // offline, or a release without the phone's package: next hour
-            await Task.Delay(TimeSpan.FromHours(1));
+            await Task.WhenAny(Task.Delay(TimeSpan.FromHours(1)), resumed.Task);
         }
     }
 
@@ -873,12 +878,24 @@ public class App : Avalonia.Application
             var head = new Panel { VerticalAlignment = VerticalAlignment.Top, Children = { new Frost(Ground, 0, scroll), top } };
             list.Children.Add(head);
             Thickness system = default;
+            // The place the refresh's arrow comes down in, not the arrow itself: pulling sets the arrow's own position, over any margin.
+            // At rest it would wait behind the glass, a smudge on it.
+            Grid? spinner = null;
+            pull.TemplateApplied += (_, e) =>
+            {
+                spinner = e.NameScope.Find<Grid>("PART_RefreshVisualizerPresenter");
+                if (spinner is null || pull.Visualizer is not { } arrow) return;
+                void Hide() => spinner.Opacity = arrow.GetValue(RefreshVisualizer.RefreshVisualizerStateProperty) == RefreshVisualizerState.Idle ? 0 : 1;
+                arrow.PropertyChanged += (_, c) => { if (c.Property == RefreshVisualizer.RefreshVisualizerStateProperty) Hide(); };
+                Hide();
+                Room();
+            };
             // What scrolls starts below the glass at the top, however tall it is now (a status comes and goes), and ends above the one at the bottom.
             // Padding, not a margin: pulling to refresh puts the content back at the very top, over any margin.
             void Room()
             {
                 messages.Padding = new Thickness(0, head.Bounds.Height, 0, barHeight + system.Bottom + keyboard);
-                if (pull.Visualizer is { } spinner) spinner.Margin = new Thickness(0, head.Bounds.Height, 0, 0);
+                if (spinner is not null) spinner.Margin = new Thickness(0, head.Bounds.Height, 0, 0);
             }
             head.SizeChanged += (_, _) => Room();
             edges = p =>
