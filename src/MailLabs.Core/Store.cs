@@ -425,10 +425,10 @@ public static partial class Store
         Exec(c, "COMMIT");
     }
 
-    /// <summary>A folder's messages whose body isn't here yet, newest first.</summary>
-    public static List<(long Id, long Uid, long Size)> WithoutBody(long folder, int limit) =>
-        Query("SELECT m.id, m.uid, m.size FROM messages m WHERE m.folder=$1 AND m.uid > 0 AND NOT EXISTS(SELECT 1 FROM bodies b WHERE b.id=m.id) ORDER BY m.date DESC LIMIT $2",
-            r => (r.GetInt64(0), r.GetInt64(1), r.GetInt64(2)), folder, limit);
+    /// <summary>A folder's messages whose body isn't here yet, newest first; with a number, only among that many of its newest.</summary>
+    public static List<(long Id, long Uid, long Size)> WithoutBody(long folder, int limit, int newest = -1) =>
+        Query("SELECT m.id, m.uid, m.size FROM (SELECT id, uid, size, date FROM messages WHERE folder=$1 AND uid > 0 ORDER BY date DESC LIMIT $3) m WHERE NOT EXISTS(SELECT 1 FROM bodies b WHERE b.id=m.id) ORDER BY m.date DESC LIMIT $2",
+            r => (r.GetInt64(0), r.GetInt64(1), r.GetInt64(2)), folder, limit, newest);
 
     /// <summary>An account's messages on its server, and how many of them have their body here.</summary>
     public static (int Total, int Here) BodyCounts(string account) =>

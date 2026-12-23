@@ -231,17 +231,30 @@ public class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    // ---- updates, from the GitHub release: checked 3 s after starting and every hour, installed with the person's yes ----
+    // ---- updates, from the GitHub release: checked 3 s after starting and every hour, downloaded on Wi-Fi, installed with the person's yes ----
 
     static Updater.Release? available;
-    static int? downloaded;   // percent, while the new package comes
+    static string? package;   // the new version, downloaded and checked
+    static int? downloaded;   // percent, while it comes
 
     static async void WatchUpdates()
     {
         await Task.Delay(TimeSpan.FromSeconds(3));
         while (true)
         {
-            try { if (await Updater.Check(false) is { } r) { available = r; refresh?.Invoke(); } }
+            try
+            {
+                var r = await Updater.Check(false);
+                if (r is null)
+                    foreach (var old in Directory.GetFiles(Path.GetTempPath(), "MailLabs-v*.apk")) File.Delete(old);   // the one running now came from it
+                else if (r.Version != available?.Version && downloaded is null)
+                {
+                    package = null;
+                    var net = (Android.Net.ConnectivityManager)Android.App.Application.Context.GetSystemService(Android.Content.Context.ConnectivityService)!;
+                    try { if (!net.IsActiveNetworkMetered) package = await Task.Run(() => Updater.Download(r, new Progress<double>(), default)); }
+                    finally { available = r; refresh?.Invoke(); }   // on mobile data, or when it didn't come: Install downloads it
+                }
+            }
             catch (Exception e) when (Updater.Failed(e)) { }   // offline, or a release without the phone's package: next hour
             await Task.Delay(TimeSpan.FromHours(1));
         }
@@ -250,14 +263,17 @@ public class App : Avalonia.Application
     static async void Update()
     {
         if (available is not { } r || downloaded is not null) return;
-        downloaded = 0;
-        refresh?.Invoke();
         try
         {
-            var path = await Updater.Download(r, new Progress<double>(p => { if ((int)(p * 100) != downloaded) { downloaded = (int)(p * 100); refresh?.Invoke(); } }), default);
+            if (package is null || !File.Exists(package))   // Android empties the cache when it needs the room
+            {
+                downloaded = 0;
+                refresh?.Invoke();
+                package = await Updater.Download(r, new Progress<double>(p => { if (downloaded is not null && (int)(p * 100) != downloaded) { downloaded = (int)(p * 100); refresh?.Invoke(); } }), default);
+            }
             // The system's installer takes it from here: it asks, once, to allow installs from Mail Labs, then to update.
             var context = Android.App.Application.Context;
-            var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(context, context.PackageName + ".updates", new Java.IO.File(path));
+            var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(context, context.PackageName + ".updates", new Java.IO.File(package));
             context.StartActivity(new Android.Content.Intent(Android.Content.Intent.ActionView)
                 .SetDataAndType(uri, "application/vnd.android.package-archive")
                 .AddFlags(Android.Content.ActivityFlags.GrantReadUriPermission | Android.Content.ActivityFlags.NewTask));
@@ -277,7 +293,7 @@ public class App : Avalonia.Application
         }
         else
         {
-            var install = new Button { Content = T("Install"), Classes = { "accent" }, Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = Corner(22) };
+            var install = new Button { Content = T("Install"), VerticalContentAlignment = VerticalAlignment.Center, Classes = { "accent" }, Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = Corner(22) };
             install.Click += (_, _) => Update();
             box.Children.Add(install);
         }
@@ -479,9 +495,12 @@ public class App : Avalonia.Application
                 var canvas = lease.SkCanvas;
                 var box = new SkiaSharp.SKRect(0, 0, (float)Bounds.Width, (float)Bounds.Height);
                 using var shape = new SkiaSharp.SKRoundRect(box, (float)Round);
-                using var blur = SkiaSharp.SKImageFilter.CreateBlur(14, 14, SkiaSharp.SKShaderTileMode.Clamp);
                 canvas.Save();
                 canvas.ClipRoundRect(shape, antialias: true);
+                // Only what is being drawn now: around it is the last picture, with what stands on the glass already in it.
+                var now = canvas.LocalClipBounds;
+                now.Inflate(-0.5f, -0.5f);
+                using var blur = SkiaSharp.SKImageFilter.CreateBlur(14, 14, SkiaSharp.SKShaderTileMode.Clamp, null, now);
                 canvas.SaveLayer(new SkiaSharp.SKCanvasSaveLayerRec { Bounds = box, Backdrop = blur });
                 canvas.DrawColor(new SkiaSharp.SKColor(Veil.R, Veil.G, Veil.B, 0xa8), SkiaSharp.SKBlendMode.SrcOver);   // enough of a veil to read the names over any row
                 canvas.Restore();

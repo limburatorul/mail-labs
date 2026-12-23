@@ -22,6 +22,8 @@ namespace MailLabs;
 public static class Mailer
 {
     public static Settings S { get; private set; } = new();
+    /// <summary>How many of each inbox's newest messages are downloaded ahead; the others come when they are opened. -1, the computer's: every message of every folder.</summary>
+    public static int KeepNewest { get; set; } = -1;
     static readonly Dictionary<string, AccountSync> syncs = [];
 
     /// <summary>
@@ -1084,7 +1086,7 @@ public sealed class AccountSync(Account account)
 
     /// <summary>Folders in the order their bodies are downloaded: inbox, sent, the rest, Spam and Trash last. Gmail's "All Mail" and "Starred" repeat the others (and aren't synced).</summary>
     internal static List<Store.FolderRow> DownloadOrder(IEnumerable<Store.FolderRow> folders) =>
-        [.. folders.Where(f => f.Role is not ("all" or "flagged"))
+        [.. folders.Where(f => Mailer.KeepNewest < 0 ? f.Role is not ("all" or "flagged") : f.Role == "inbox")
             .OrderBy(f => f.Role switch { "inbox" => 0, "sent" => 1, "drafts" => 2, "" => 3, "archive" => 4, "spam" => 6, "trash" => 7, _ => 5 })
             .ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase)];
 
@@ -1101,7 +1103,7 @@ public sealed class AccountSync(Account account)
     }
 
     /// <summary>
-    /// The full local copy: one batch of bodies that aren't here yet, from the first folder in DownloadOrder that has
+    /// The full local copy (on a phone only the inbox's newest, Mailer.KeepNewest): one batch of bodies that aren't here yet, from the first folder in DownloadOrder that has
     /// any, newest first. False when every message has its body. The loop runs jobs between batches; the reader never
     /// waits for it (FetchNow has its own connection).
     /// </summary>
@@ -1111,15 +1113,18 @@ public sealed class AccountSync(Account account)
         foreach (var row in DownloadOrder(Store.Folders(Account.Id)))
         {
             if (!onServer.Contains(row.Path)) continue;
-            var want = Store.WithoutBody(row.Id, BatchCount + unfetchable.Count).Where(w => !unfetchable.Contains(w.Id)).ToList();
+            var want = Store.WithoutBody(row.Id, BatchCount + unfetchable.Count, Mailer.KeepNewest).Where(w => !unfetchable.Contains(w.Id)).ToList();
             if (want.Count == 0) continue;
             var batch = want.Take(BatchSize([.. want.Select(w => w.Size)])).ToList();
             // While the reader fetches a message the user is waiting for, the line is its own.
             if (readerLock.CurrentCount == 0) { await readerLock.WaitAsync(ct); readerLock.Release(); }
-            if (bodiesTotal < 0) (bodiesTotal, bodiesHere) = Store.BodyCounts(Account.Id);
-            // The bar is for a long download; the last batch (a few new messages, most days) only has the words.
-            Mailer.Report(Account, T("{0:N0} of {1:N0} · downloading messages", Math.Min(bodiesHere, bodiesTotal), bodiesTotal),
-                bar: bodiesTotal - bodiesHere > BatchCount ? Fraction(bodiesHere, bodiesTotal) : null);
+            if (Mailer.KeepNewest < 0)
+            {
+                if (bodiesTotal < 0) (bodiesTotal, bodiesHere) = Store.BodyCounts(Account.Id);
+                // The bar is for a long download; the last batch (a few new messages, most days) only has the words.
+                Mailer.Report(Account, T("{0:N0} of {1:N0} · downloading messages", Math.Min(bodiesHere, bodiesTotal), bodiesTotal),
+                    bar: bodiesTotal - bodiesHere > BatchCount ? Fraction(bodiesHere, bodiesTotal) : null);
+            }
             HashSet<long> got;
             try { got = await FetchMany(await Open(c, row.Path, FolderAccess.ReadOnly, ct), [.. batch.Select(b => (b.Id, b.Uid))], ct); }
             catch (Exception e) when (e is ImapCommandException or FolderNotFoundException) { got = []; }   // refused: tried again after the next full check

@@ -76,10 +76,13 @@ public static class Updater
 
     public static void Dismiss(Release release) => dismissed = release.Version;
 
-    /// <summary>Downloads the installer, reporting 0..1, and returns its path. Throws IOException when it isn't what was published.</summary>
+    /// <summary>Downloads the installer, reporting 0..1, and returns its path; one already here and whole is used. Throws IOException when it isn't what was published.</summary>
     public static async Task<string> Download(Release release, IProgress<double> progress, CancellationToken token)
     {
         string path = Path.Combine(Path.GetTempPath(), release.SetupName);
+        if (File.Exists(path) && new FileInfo(path).Length == release.Size)
+            try { Verify(path, release); return path; }
+            catch (IOException) { }   // not what was published: downloaded again
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         cts.CancelAfter(TimeSpan.FromMinutes(30));
         var url = $"{Repo}download/v{release.Version}/{Uri.EscapeDataString(release.SetupName)}";

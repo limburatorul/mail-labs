@@ -132,6 +132,10 @@ static class SyncCheck
         }
         Store.SaveBody(ids[3], Raw(4));
         check(Store.WithoutBody(inbox, 25).Select(w => w.Uid).SequenceEqual([3L, 2L, 1L]), "download: resumes with what has no body, newest first");
+        check(Store.WithoutBody(inbox, 25, 2).Select(w => w.Uid).SequenceEqual([3L]) && Store.WithoutBody(inbox, 25, 1).Count == 0, "download: on a phone only what is missing among the newest");
+        Mailer.KeepNewest = 20;
+        check(AccountSync.DownloadOrder([F("Sent", "sent"), F("Work", ""), F("INBOX", "inbox")]).Select(f => f.Path).SequenceEqual(["INBOX"]), "download: on a phone the inbox only");
+        Mailer.KeepNewest = -1;
         var (total, here) = Store.BodyCounts("S1");
         check(total == 4 && here == 1, "download: counts what is here, for the progress");
         long gone = Store.Insert(inbox, [Row(9, 5)])[0];

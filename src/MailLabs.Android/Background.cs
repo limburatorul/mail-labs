@@ -28,6 +28,7 @@ static class Background
             var s = Settings.Load();
             Strings.Use(s.Language);
             Strings.UseCulture();
+            Mailer.KeepNewest = 20;   // the lists whole, the messages as they are opened
             Mailer.NewMail += Notify;
             Mailer.Start(s);
             booted = true;
