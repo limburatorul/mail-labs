@@ -16,7 +16,7 @@ public class MainActivity : AvaloniaMainActivity
     /// <summary>The activity on screen, for what needs one (the code scanner).</summary>
     public static MainActivity? Current { get; private set; }
 
-    protected override void OnResume() { base.OnResume(); Current = this; }
+    protected override void OnResume() { base.OnResume(); Current = this; App.PaintBars(); }
     protected override void OnDestroy() { if (Current == this) Current = null; base.OnDestroy(); }
 
     // An emulator has no camera to scan with and no mail server: adb shell am start -n app.protagonistlabs.maillabs/…

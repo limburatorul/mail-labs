@@ -36,3 +36,31 @@ public sealed record Palette(string Key, string Name, bool Dark, string Accent, 
     /// <summary>The built-in themes, then the user's own (Settings > Appearance) when there is one.</summary>
     public static Palette[] With(Palette? own) => own is null ? All : [.. All, own with { Key = "custom", Name = T("My theme") }];
 }
+
+/// <summary>
+/// A theme of the phone's app, light and dark. The first is the app's own look; iOS and Material are looks of their own, drawn
+/// differently throughout (App.cs), and the four between are the colours of one more. Material's colours are Material Design 3's baseline.
+/// </summary>
+public sealed record PhoneTheme(string Key, string Name, PhoneTheme.Tones Light, PhoneTheme.Tones Dark)
+{
+    /// <summary>Accent: icons, dots and links; Button: a filled button, with OnButton written on it; Ground: the page; Pane: the drawer and menus; Chosen: under what is selected.</summary>
+    public sealed record Tones(string Accent, string Button, string OnButton, string Ground, string Pane, string Text, string Muted, string Chosen);
+
+    public static readonly PhoneTheme[] All =
+    [
+        new("", "Mail Labs", new("#0F6CBD", "#0F6CBD", "#FFFFFF", "#FFFFFF", "#FFFFFF", "#000000", "#80848B", "#300F6CBD"),
+                             new("#0F6CBD", "#0F6CBD", "#FFFFFF", "#000000", "#000000", "#FFFFFF", "#80848B", "#300F6CBD")),
+        new("blue", T("Blue"), new("#0B63CE", "#0B63CE", "#FFFFFF", "#FFFFFF", "#F3F3F1", "#1F2021", "#64676B", "#DCE9FA"),
+                               new("#6CABF7", "#1363C6", "#FFFFFF", "#17181A", "#101113", "#F1F2F2", "#9DA1A6", "#22364F")),
+        new("teal", T("Teal"), new("#0A6775", "#0A6775", "#FFFFFF", "#FAFEFE", "#EBF4F6", "#18303A", "#526B75", "#D0E9EE"),
+                               new("#66C0D0", "#0A6775", "#FFFFFF", "#121F25", "#0B1418", "#E4EFF2", "#90A7AF", "#1B3F49")),
+        new("green", T("Green"), new("#2C6B43", "#2C6B43", "#FFFFFF", "#FCFDFB", "#F0F5EE", "#1F2F25", "#5B6C60", "#D6EADB"),
+                                 new("#7CC796", "#2C6B43", "#FFFFFF", "#171F19", "#0F1611", "#E8F0E6", "#97A89B", "#23422E")),
+        new("purple", T("Purple"), new("#75408A", "#75408A", "#FFFFFF", "#FDFBFE", "#F5F0F7", "#322536", "#705F76", "#EBDCF1"),
+                                   new("#CE9BE0", "#75408A", "#FFFFFF", "#1F1722", "#161018", "#F1E8F4", "#AE9BB4", "#432C4D")),
+        new("ios", "iOS", new("#0060C8", "#0060C8", "#FFFFFF", "#FFFFFF", "#F2F2F7", "#000000", "#636367", "#DCE9FB"),
+                          new("#4DA3FF", "#0A6CDB", "#FFFFFF", "#000000", "#1C1C1E", "#FFFFFF", "#A0A0A7", "#1F3654")),
+        new("material", "Material", new("#6750A4", "#6750A4", "#FFFFFF", "#FEF7FF", "#F7F2FA", "#1D1B20", "#49454F", "#E8DEF8"),
+                                    new("#D0BCFF", "#D0BCFF", "#381E72", "#141218", "#211F26", "#E6E0E9", "#CAC4D0", "#4A4458")),
+    ];
+}

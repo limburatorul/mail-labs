@@ -21,7 +21,7 @@ static class TransferCheck
 
     /// <summary>
     /// --offer: stands in for the computer, for the Android app in an emulator (which reaches this machine's loopback
-    /// address as 10.0.2.2): offers two made-up accounts, prints the code, and says what became of it.
+    /// address as 10.0.2.2): offers seven made-up accounts, prints the code, and says what became of it.
     /// </summary>
     public static int Offer()
     {
@@ -29,7 +29,8 @@ static class TransferCheck
         Secrets.Save = (_, _, pw) => pw;
         Secrets.Load = (_, secret) => secret;
         Account[] accounts = [new() { Name = "Work", Email = "ana@example.com", InHost = "imap.example.com", OutHost = "smtp.example.com", Password = "made-up" },
-                              new() { Email = "ana@gmail.com", InHost = "imap.gmail.com", OutHost = "smtp.gmail.com", Auth = "google", Password = "made-up-token" }];
+                              new() { Email = "ana@gmail.com", InHost = "imap.gmail.com", OutHost = "smtp.gmail.com", Auth = "google", Password = "made-up-token" },
+                              .. new[] { "ana@yahoo.com", "a.ban@outlook.com", "office@proton.me", "office@zoho.com", "ana.ban@icloud.com" }.Select(e => new Account { Name = "Ana Ban", Email = e, InHost = "imap.invalid", OutHost = "smtp.invalid", Password = "made-up" })];
         using var offer = new Transfer.Offer(Transfer.Pack(accounts), IPAddress.Loopback, [IPAddress.Parse("10.0.2.2")]);
         (Secrets.Save, Secrets.Load) = (oldSave, oldLoad);
         Console.WriteLine(offer.Code);

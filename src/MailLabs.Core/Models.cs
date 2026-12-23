@@ -60,6 +60,15 @@ public sealed partial class Account
     public string AutoBcc { get; set; } = "";
 
     [JsonIgnore] public string Title => Name.Length > 0 ? Name : Email;
+
+    /// <summary>What tells this account from the others in a few letters, under its picture on the phone: its address up
+    /// to the @, or what follows it when another account starts the same (office@one.com, office@two.com).</summary>
+    public string Short(IEnumerable<Account> all)
+    {
+        int at = Email.LastIndexOf('@');
+        if (at <= 0) return Title;
+        return all.Any(a => a.Id != Id && a.Email.StartsWith(Email[..(at + 1)], StringComparison.OrdinalIgnoreCase)) ? Email[(at + 1)..] : Email[..at];
+    }
     [JsonIgnore] public string Where => Kind == "local" ? T("On this computer") : $"{Kind.ToUpperInvariant()} · {InHost}";
 }
 
@@ -84,6 +93,8 @@ public sealed partial class Settings
     public List<QuickText> Templates { get; set; } = [new() { Name = "Thanks", Text = "Thank you, I'll get back to you soon." }];
     /// <summary>One of Theme.All's keys; "system" follows Windows' light or dark.</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>One of PhoneTheme.All's keys, on the phone, where <see cref="Theme"/> is only system, light or dark.</summary>
+    public string PhoneTheme { get; set; } = "";
     /// <summary>"auto" follows the system's language; otherwise a translation's code (Strings.Available).</summary>
     public string Language { get; set; } = "auto";
     public bool SpamFilter { get; set; } = true;

@@ -571,6 +571,21 @@ TransferCheck.Run(Check);
         double worst = grounds.Min(g => Math.Min(Ratio(text0, g), Ratio(Mix(g, on, 0.6), g)));
         Check(worst >= 4.5 && (Ratio(white, accent) >= 4.5 || brightAccent.Contains(t.Key)) && Ratio(accentText, tint) >= 4.5, $"theme {t.Key} reads (text {worst:0.0}, on accent {Ratio(white, accent):0.0}, accent on tint {Ratio(accentText, tint):0.0})");
     }
+    // The phone's, but for its first look, which keeps the colours it always had.
+    foreach (var t in PhoneTheme.All.Skip(1))
+        foreach (var (mode, c) in new[] { ("light", t.Light), ("dark", t.Dark) })
+        {
+            double worst = new[] { (c.Text, c.Ground), (c.Text, c.Pane), (c.Text, c.Chosen), (c.Muted, c.Ground), (c.Muted, c.Pane), (c.Accent, c.Ground), (c.Accent, c.Pane), (c.Accent, c.Chosen), (c.OnButton, c.Button) }
+                .Min(p => Ratio(Rgb(p.Item1), Rgb(p.Item2)));
+            Check(worst >= 4.5, $"phone theme {t.Key}, {mode}, reads ({worst:0.0})");
+        }
+}
+
+// ---- accounts told apart under their pictures on the phone ----
+{
+    Account A(string email, string name = "") => new() { Email = email, Name = name };
+    Account[] all = [A("office@one.com", "B T"), A("Office@two.com", "B T"), A("bogdan@one.com", "B T"), new() { Kind = "local", Name = "Kept" }];
+    Check(string.Join(" ", all.Select(a => a.Short(all))) == "one.com two.com bogdan Kept", "account names: the part before the @, or the domain when that is the same");
 }
 
 // ---- translations ----
