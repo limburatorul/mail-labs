@@ -93,7 +93,7 @@ Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packagin
 
 ### Android
 
-`MailLabs-v<version>.apk`, from 0.20.0, for Android 8 and later. Accounts come from Mail Labs on the computer: open Settings, then Accounts, choose Send to phone, and scan the code with the phone on the same Wi-Fi network (the scanner is Google Play services'). It reads, searches, writes and answers mail, and tells you when a new version is out. It has four looks: Mail Labs, Modern (in four colours), iOS and Material, each light and dark. There is no calendar, contacts or settings page on the phone.
+`MailLabs-v<version>.apk`, from 0.20.0, for Android 8 and later. Accounts come from Mail Labs on the computer: open Settings, then Accounts, choose Send to phone, and scan the code with the phone on the same Wi-Fi network (the scanner is Google Play services'). It reads, searches, writes and answers mail. The message lists are kept whole on the phone, with the 20 newest messages of each inbox; the others are downloaded when you open them, so searching inside messages finds only those already downloaded (POP accounts download everything). A new version is downloaded by itself on Wi-Fi, and installed when you say so. It has four looks: Mail Labs, Modern (in four colours), iOS and Material, each light and dark. There is no calendar, contacts or settings page on the phone.
 
 It isn't on Google Play, so Android asks once to allow installing from the browser.
 
