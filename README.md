@@ -1,6 +1,6 @@
 # Mail Labs
 
-A mail client for Windows and Linux (the same "macOS 27" look as Event Labs and Cron Labs): mail, contacts and calendar, built so the window never waits for a server. Windows uses WPF; Linux uses Avalonia with WebKitGTK; both share one core (`src/MailLabs.Core`).
+A mail client for Windows and Linux, with an app for Android (the same "macOS 27" look as Event Labs and Cron Labs): mail, contacts and calendar, built so the window never waits for a server. Windows uses WPF; Linux uses Avalonia with WebKitGTK; both share one core (`src/MailLabs.Core`).
 
 ## What it does
 
@@ -90,6 +90,12 @@ Each release has a package for the three families, all x86_64, built and tried o
 The app goes to `/opt/mail-labs` with `mail-labs` on the path and a menu entry. It needs WebKitGTK 4.1, GTK 3 and libsecret (the packages pull them in). Passwords go to the desktop's keyring (GNOME Keyring or KWallet); mail and settings to `~/.local/share/mail-labs`. When a new version is out, a bar in the sidebar links to its release; install the new package the same way.
 
 Packages are built by `packaging\build-release.ps1 -Linux`, which runs `packaging/linux/build-packages.sh` on a VM of each distribution.
+
+### Android
+
+`MailLabs-v<version>.apk`, from 0.20.0, for Android 8 and later. Accounts come from Mail Labs on the computer: open Settings, then Accounts, choose Send to phone, and scan the code with the phone on the same Wi-Fi network (the scanner is Google Play services'). It reads, searches, writes and answers mail, and tells you when a new version is out. It has four looks: Mail Labs, Modern (in four colours), iOS and Material, each light and dark. There is no calendar, contacts or settings page on the phone.
+
+It isn't on Google Play, so Android asks once to allow installing from the browser.
 
 ## Command line and automation
 
