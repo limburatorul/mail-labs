@@ -1370,7 +1370,7 @@ public partial class MainWindow : Window
             {
                 if (key == "read") Mailer.SetFlag(items, MF.Seen, true);
                 else if (key == "delete") Mailer.Delete(items);
-                else ShowFromTray();
+                else { ShowFromTray(); GoTo(items[0].Folder, items[0].Id); }
             }));
     }
 

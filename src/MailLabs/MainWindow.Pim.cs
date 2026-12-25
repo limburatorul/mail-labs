@@ -600,7 +600,7 @@ public partial class MainWindow
         {
             if (ev.Alarm == -1 || ev.RemindAt > now || ev.RemindAt < now.AddMinutes(-2) || ev.End < now) continue;
             if (!reminded.Add(ev.Uid + ev.Start.Ticks)) continue;
-            tray?.ShowBalloonTip(8000, ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""), System.Windows.Forms.ToolTipIcon.None);
+            Balloon(8000, ev.Title, (ev.AllDay ? T("Today") : ev.Start.ToString("t", CultureInfo.CurrentCulture)) + (ev.Location.Length > 0 ? " · " + ev.Location : ""));
         }
     }
 }

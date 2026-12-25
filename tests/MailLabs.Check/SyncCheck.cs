@@ -176,8 +176,38 @@ static class SyncCheck
         finally
         {
             sync.Stop();
+            Dropped(check);
             (Secrets.Save, Secrets.Load) = (save, load);
         }
+    }
+
+    /// <summary>Connections that go: made again without a word when they had held, and never taken for a wrong password.</summary>
+    static void Dropped(Action<bool, string> check)
+    {
+        using var server = new FakeImap();
+        var sync = new AccountSync(new Account { Id = "S9", Kind = "imap", InHost = "127.0.0.1", InPort = server.Port, InSec = Sec.None, User = "u", Password = "p" });
+        var errors = new ConcurrentQueue<string>();
+        void Hear(string id, string text, bool error, double? bar) { if (id == "S9" && error) errors.Enqueue(text); }
+        string? Ask() { var t = sync.Check(); return t.Wait(15_000) ? t.Result : "no answer"; }
+        var held = AccountSync.Held;
+        Mailer.Status += Hear;
+        try
+        {
+            AccountSync.Held = TimeSpan.Zero;
+            sync.Start();
+            string? first = Ask();
+            int before = server.Connections;
+            server.Drop();
+            check(first is null && Ask() is null && errors.IsEmpty && server.Connections > before, "connection: one that was dropped is made again without a word, and the check asked for is answered");
+            AccountSync.Held = held;
+            server.Login = "NO [UNAVAILABLE] Maximum number of connections from user+IP exceeded";
+            server.Drop();
+            check(Ask() is { } refused && refused.StartsWith("Can't reach") && errors.Count > 0, "connection: too many open ones is a server to try again, not a wrong password");
+            server.Login = null;
+            var t0 = Environment.TickCount64;
+            check(Ask() is null && Environment.TickCount64 - t0 < 3_000, "connection: asking for a check doesn't wait for the next try's time");
+        }
+        finally { AccountSync.Held = held; Mailer.Status -= Hear; sync.Stop(); Store.DeleteFolder(Store.FolderByRole("S9", "inbox")?.Id ?? -1); }
     }
 
     /// <summary>Just enough IMAP for MailKit to log in, open a folder read-only and fetch whole messages. Each command is kept.</summary>
@@ -189,6 +219,9 @@ static class SyncCheck
         public readonly Dictionary<uint, byte[]> Messages = [];
         public TaskCompletionSource Hold = new();   // a FETCH is answered once this is done
         public int Connections;
+        public string? Login;   // the answer to a sign-in, when it isn't yes
+        readonly ConcurrentBag<TcpClient> clients = [];
+        public void Drop() { while (clients.TryTake(out var c)) c.Close(); }
 
         public FakeImap()
         {
@@ -207,6 +240,7 @@ static class SyncCheck
                 try { client = await listener.AcceptTcpClientAsync(); }
                 catch (Exception e) when (e is SocketException or ObjectDisposedException) { return; }
                 Interlocked.Increment(ref Connections);
+                clients.Add(client);
                 _ = Serve(client);
             }
         }
@@ -239,12 +273,13 @@ static class SyncCheck
                     }
                     else if (verb is "EXAMINE" or "SELECT") await Say($"* {Messages.Count} EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n{tag} OK [READ-ONLY] done\r\n");
                     else if (verb == "LIST") await Say((line.EndsWith("\"\"") ? "* LIST (\\Noselect) \"/\" \"\"\r\n" : "* LIST (\\HasNoChildren) \"/\" INBOX\r\n") + $"{tag} OK done\r\n");
+                    else if (verb == "LOGIN" && Login is { } no) await Say($"{tag} {no}\r\n");
                     else if (verb == "LOGIN") await Say($"{tag} OK [CAPABILITY IMAP4rev1] logged in\r\n");
                     else if (verb == "LOGOUT") { await Say($"* BYE\r\n{tag} OK done\r\n"); return; }
                     else await Say($"{tag} OK done\r\n");
                 }
             }
-            catch (IOException) { }   // the client went away
+            catch (Exception e) when (e is IOException or ObjectDisposedException) { }   // the client went away
         }
 
         static IEnumerable<uint> Set(string set)

@@ -306,16 +306,19 @@ public class App : Avalonia.Application
     }
 
     static double keyboard;   // how much of the page the keyboard covers, over the system's bar
-    static Action<Thickness>? edges;   // the first page's own room for the system's bars
 
-    /// <summary>Pages keep clear of the system's bars; the first one goes under them, behind its glass.</summary>
+    /// <summary>
+    /// Pages keep clear of the system's bars. One of frosted glass goes under them and has, as its Tag, what makes its own
+    /// room for them; the keyboard makes it shorter, except the first page, whose list goes on behind it.
+    /// </summary>
     static void Pad()
     {
         if (root is null || TopLevel.GetTopLevel(root)?.InsetsManager is not { } insets) return;
         var p = insets.SafeAreaPadding;
-        bool under = !Classic && drawer is not null && root.Content == drawer;
-        root.Padding = new Thickness(p.Left, under ? 0 : p.Top, p.Right, under ? 0 : p.Bottom + keyboard);
-        if (under) edges?.Invoke(p);
+        var room = (root.Content as Control)?.Tag as Action<Thickness>;
+        bool up = keyboard > 0 && root.Content != drawer;
+        root.Padding = new Thickness(p.Left, room is null ? p.Top : 0, p.Right, room is null || up ? p.Bottom + keyboard : 0);
+        room?.Invoke(up ? new Thickness(p.Left, p.Top, p.Right, 0) : p);
     }
 
     static void Show(Control page, bool push = true, Action? redraw = null)
@@ -453,12 +456,36 @@ public class App : Avalonia.Application
 
     static Control Page(Control bar, Control body, Control? bottom = null)
     {
+        if (!Classic && body is ScrollViewer { Content: Control inner } scroll)
+        {
+            scroll.Content = null;
+            var pad = new Border { Child = inner };
+            scroll.Content = pad;
+            // A field scrolled to as it is written in stops clear of the glass, not behind it.
+            pad.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.TargetRect = e.TargetRect.Inflate(new Thickness(0, pad.Padding.Top, 0, pad.Padding.Bottom)));
+            return Glazed(bar, scroll, bottom, new Frost(Ground, 0, scroll), new Frost(Ground, 0, scroll), (top, below) => pad.Padding = new Thickness(0, top, 0, below));
+        }
         var dock = new DockPanel();
         DockPanel.SetDock(bar, Side.Top);
         dock.Children.Add(bar);
         if (bottom is not null) { DockPanel.SetDock(bottom, Side.Bottom); dock.Children.Add(bottom); }
         dock.Children.Add(body);
         return dock;
+    }
+
+    /// <summary>A page the whole height of the screen, its bars of frosted glass over it. <paramref name="room"/> hears how tall they are, the system's bars included.</summary>
+    static Panel Glazed(Control bar, Control body, Control? bottom, Frost above, Frost below, Action<double, double> room)
+    {
+        var top = new Border { Child = bar };
+        var foot = new Border { Child = bottom };
+        var head = new Panel { VerticalAlignment = VerticalAlignment.Top, Children = { above, top } };
+        var end = new Panel { VerticalAlignment = VerticalAlignment.Bottom, Children = { below, foot } };
+        var page = new Panel { Children = { body, head, end } };
+        void Room() => room(head.Bounds.Height, end.Bounds.Height);
+        head.SizeChanged += (_, _) => Room();
+        end.SizeChanged += (_, _) => Room();
+        page.Tag = (Action<Thickness>)(p => { top.Padding = new Thickness(0, p.Top, 0, 0); foot.Padding = new Thickness(0, 0, 0, p.Bottom); });
+        return page;
     }
 
     static Control BackPage(string title, Control body, params Control[] right) =>
@@ -477,17 +504,21 @@ public class App : Avalonia.Application
     {
         readonly SolidColorBrush veil;
         readonly double round;
+        SkiaSharp.SKImage? picture;
 
-        public Frost(SolidColorBrush veil, double round, ScrollViewer under)
+        /// <summary>What is behind the glass when the app doesn't draw it itself: the web view, a small picture of its part there.</summary>
+        public SkiaSharp.SKImage Picture { set { picture = value; InvalidateVisual(); } }
+
+        public Frost(SolidColorBrush veil, double round, ScrollViewer? under = null)
         {
             (this.veil, this.round) = (veil, round);
-            under.ScrollChanged += (_, _) => InvalidateVisual();   // all of it again, not only where a row moved
+            if (under is not null) under.ScrollChanged += (_, _) => InvalidateVisual();   // all of it again, not only where a row moved
             ActualThemeVariantChanged += (_, _) => InvalidateVisual();
         }
 
-        public override void Render(DrawingContext context) => context.Custom(new Glass(new Rect(Bounds.Size), round, veil.Color));
+        public override void Render(DrawingContext context) => context.Custom(new Glass(new Rect(Bounds.Size), round, veil.Color, picture));
 
-        sealed record Glass(Rect Bounds, double Round, Color Veil) : Avalonia.Rendering.SceneGraph.ICustomDrawOperation
+        sealed record Glass(Rect Bounds, double Round, Color Veil, SkiaSharp.SKImage? Picture) : Avalonia.Rendering.SceneGraph.ICustomDrawOperation
         {
             public bool HitTest(Point p) => Bounds.Contains(p);
             public bool Equals(Avalonia.Rendering.SceneGraph.ICustomDrawOperation? other) => false;   // the same glass over other rows is another picture
@@ -502,12 +533,13 @@ public class App : Avalonia.Application
                 using var shape = new SkiaSharp.SKRoundRect(box, (float)Round);
                 canvas.Save();
                 canvas.ClipRoundRect(shape, antialias: true);
+                if (Picture is not null) canvas.DrawImage(Picture, box, new SkiaSharp.SKSamplingOptions(SkiaSharp.SKFilterMode.Linear));
                 // Only what is being drawn now: around it is the last picture, with what stands on the glass already in it.
                 var now = canvas.LocalClipBounds;
                 now.Inflate(-0.5f, -0.5f);
                 using var blur = SkiaSharp.SKImageFilter.CreateBlur(14, 14, SkiaSharp.SKShaderTileMode.Clamp, null, now);
                 canvas.SaveLayer(new SkiaSharp.SKCanvasSaveLayerRec { Bounds = box, Backdrop = blur });
-                canvas.DrawColor(new SkiaSharp.SKColor(Veil.R, Veil.G, Veil.B, 0xa8), SkiaSharp.SKBlendMode.SrcOver);   // enough of a veil to read the names over any row
+                canvas.DrawColor(new SkiaSharp.SKColor(Veil.R, Veil.G, Veil.B, (byte)(Picture is not null && Veil.G < 128 ? 0xd0 : 0xa8)), SkiaSharp.SKBlendMode.SrcOver);   // enough of a veil to read the names over any row, and over a white mail in the dark
                 canvas.Restore();
                 canvas.Restore();
             }
@@ -760,6 +792,7 @@ public class App : Avalonia.Application
         if (S.Accounts.Count == 0) { drawer = null; Show(Welcome(), push: false, () => ShowMain(note.Text, note.Error)); return; }
 
         DockPanel? pane = null;   // the drawer's
+        Action<Thickness>? room = null;   // for the system's bars, when the page goes under them
         double barHeight = Classic ? 0 : Material ? 76 : Ios ? 8 : 66;   // the bar at the bottom, over the list (iOS's is beside the new-message button)
         int shown = 0;   // what the list shows, to tell whether it changed
         var title = Text("", 20, FontWeight.SemiBold, wrap: false);
@@ -898,7 +931,7 @@ public class App : Avalonia.Application
                 if (spinner is not null) spinner.Margin = new Thickness(0, head.Bounds.Height, 0, 0);
             }
             head.SizeChanged += (_, _) => Room();
-            edges = p =>
+            Action<Thickness> edges = p =>
             {
                 system = p;
                 double lift = Ios ? Math.Max(12, p.Bottom) : 16 + barHeight + p.Bottom;
@@ -910,6 +943,7 @@ public class App : Avalonia.Application
                 Room();
             };
             edges(default);
+            room = edges;
         }
         Control content = Classic ? Page(Header(), list) : list;
 
@@ -932,7 +966,8 @@ public class App : Avalonia.Application
                 new ScrollViewer { Content = folders },
             }
         };
-        drawer = new SplitView { PaneBackground = Pane, UseLightDismissOverlayMode = true, DisplayMode = SplitViewDisplayMode.Overlay, OpenPaneLength = 332, Pane = pane, Content = content };
+        drawer = new SplitView { PaneBackground = Classic ? Pane : Brushes.Transparent, UseLightDismissOverlayMode = true, DisplayMode = SplitViewDisplayMode.Overlay, OpenPaneLength = 332,
+                                 Pane = Classic ? pane : new Panel { Children = { new Frost(Pane, 0, scroll), pane } }, Content = content, Tag = room };
         var split = drawer;
         // A finger pushing the drawer left closes it, wherever it lands on it.
         Point? down = null;
@@ -972,7 +1007,8 @@ public class App : Avalonia.Application
             if (available is { } update) statusArea.Children.Add(UpdateBanner(update));
             if (note.Text is { } n) statusArea.Children.Add(Status(n, note.Error));
             var (said, saidError, progress) = Mailer.Said(a.Id);
-            if (said.Length > 0) statusArea.Children.Add(Status(said, saidError));   // a sync under way, or why it can't
+            // Why it can't sync, or a first sync under way. The check every few minutes isn't news: its line came and went, moving the list each time.
+            if (said.Length > 0 && (saidError || progress is not null || !all.Any(x => x.Synced))) statusArea.Children.Add(Status(said, saidError));
             if (progress is double part)   // a first sync of thousands of messages: how far it has got
                 statusArea.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 4) });
 
@@ -1186,8 +1222,22 @@ public class App : Avalonia.Application
 
     // ---- a message ----
 
+    /// <summary>From a notification: its message, over whatever is open (a mail being written stays under it); gone meanwhile, the app alone. From the one over several: the list they are in.</summary>
+    public static void OpenById(long id, bool list) => Dispatcher.UIThread.Post(() =>
+    {
+        if (root is null || Store.Message(id) is not { } m || Mailer.AccountOf(m.Folder) is not { } a) return;
+        if (drawer is not null && root.Content == drawer)   // going back finds the list it is in
+        {
+            (accountId, folderId, flagged) = (a.Id, m.Folder, false);
+            unsearch?.Invoke();
+            refresh?.Invoke();
+        }
+        if (!list) OpenMessage(m);
+    }, DispatcherPriority.Background);
+
     static async void OpenMessage(Msg m)
     {
+        Background.Read(m.Id);
         var head = new StackPanel { Margin = new Thickness(16, 4, 16, 12), Spacing = 12 };
         head.Children.Add(Text(m.ShownSubject, Classic ? 17 : Material ? 24 : Ios ? 22 : 20, Material ? FontWeight.Normal : Ios ? FontWeight.Bold : FontWeight.SemiBold));
         var who = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
@@ -1196,7 +1246,7 @@ public class App : Avalonia.Application
         head.Children.Add(Modern ? new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), Child = sender } : sender);
         var loading = Status(T("Loading…"));
         var place = new ContentControl { Content = new Border { Padding = new Thickness(16, 8), Child = loading } };
-        var body = new DockPanel { Children = { Docked(head, Side.Top), Docked(new Border { Height = 1, Background = Line }, Side.Top), place } };
+        var notes = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6, IsVisible = false };
 
         var account = Mailer.AccountOf(m.Folder);
         MimeMessage? mime = null;
@@ -1242,7 +1292,7 @@ public class App : Avalonia.Application
         actions.Children.AddRange(three);
         var answers = new StackPanel { Margin = new Thickness(12, 8, 8, 10), Spacing = 8, Children =
         {
-            Ios ? new Border { Background = Pane, CornerRadius = new CornerRadius(26), Padding = new Thickness(4, 2), Margin = new Thickness(0, 0, 4, 0), Child = actions } : actions,
+            Ios ? new Border { Background = Line, CornerRadius = new CornerRadius(26), Padding = new Thickness(4, 2), Margin = new Thickness(0, 0, 4, 0), Child = actions } : actions,
             new DockPanel { Children = { Docked(quickSend, Side.Right), quick } },
             quickStatus,
         } };
@@ -1258,9 +1308,16 @@ public class App : Avalonia.Application
         // The message is the system's own web view, drawn over anything of the app's: out of the way while the menu is open.
         menu.Opened += (_, _) => place.IsVisible = false;
         menu.Closed += (_, _) => place.IsVisible = true;
-        Show(Page(Bar(IconButton(Ios ? IconChevron : IconBack, T("Back"), Back, Ios ? Accent : null), new Border(),
-                      Ios ? [more] : [keep, bin, more]),
-                  body, new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = answers }));
+        var bar = Bar(IconButton(Ios ? IconChevron : IconBack, T("Back"), Back, Ios ? Accent : null), new Border(), Ios ? [more] : [keep, bin, more]);
+        var foot = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = answers };
+        var line = new Border { Height = 1, Background = Line };
+        var behind = Classic ? null : new WebBehind();
+        if (behind is null) Show(Page(bar, new DockPanel { Children = { Docked(head, Side.Top), Docked(line, Side.Top), Docked(notes, Side.Top), place } }, foot));
+        else Show(Glazed(new StackPanel { Children = { bar, head, notes, line } }, place, foot, behind.Above, behind.Below, (top, below) =>
+        {
+            if (place.Content is Border wait) wait.Padding = new Thickness(16, top + 8, 16, 8);
+            behind.Room(top, below);
+        }));
 
         mime = await Mailer.LoadBody(m);
         if (mime is null) { loading.Text = T("This message can't be loaded now. Check the connection and try again."); return; }
@@ -1281,18 +1338,19 @@ public class App : Avalonia.Application
             if (u.Scheme is "http" or "https" or "mailto") _ = TopLevel.GetTopLevel(root)?.Launcher.LaunchUriAsync(u);
         };
         web.NewWindowRequested += (_, e) => e.Handled = true;
-        web.NavigationCompleted += (_, _) => own = false;
-        void Draw()
+        web.NavigationCompleted += (_, _) => { own = false; behind?.Settle(); };
+        // Once the bars have their height: the message starts below the ones it passes behind.
+        void Draw() => Dispatcher.UIThread.Post(() =>
         {
             own = true;
             // A phone's width, not a desktop page shrunk to fit it.
             var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
                 // A newsletter laid out for a desktop's width: its tables and pictures brought in to the phone's.
+                + (behind is null ? "" : FormattableString.Invariant($"<style>html{{padding:{behind.Top:0}px 0 {behind.Bottom:0}px!important}}</style>"))
                 + "<style>table{max-width:100%!important;width:auto!important}td,th{max-width:100vw}img{max-width:100%!important;height:auto!important}body{overflow-wrap:anywhere}</style>");
             web.NavigateToString(page, new Uri("https://mail.local/"));
-        }
+        }, DispatcherPriority.Background);
 
-        var notes = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
         if (trackers > 0) notes.Children.Add(Text(N(trackers, "Tracking pixel blocked", "{0} tracking pixels blocked"), 13, color: Grey));
         if (hasRemote && !remote && !inSpam)
         {
@@ -1300,16 +1358,123 @@ public class App : Avalonia.Application
             var always = new Button { Content = T("Always from {0}", m.FromAddr), Padding = new Thickness(16, 8), MinHeight = 44, CornerRadius = Corner(22) };
             var banner = new Border { Background = Chosen, CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 10),
                                       Child = new StackPanel { Spacing = 8, Children = { Text(T("Images from the web are blocked.")), new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { load, always } } } } };
-            load.Click += (_, _) => { remote = true; notes.Children.Remove(banner); Draw(); };
+            void Loaded() { remote = true; notes.Children.Remove(banner); notes.IsVisible = notes.Children.Count > 0; Draw(); }
+            load.Click += (_, _) => Loaded();
             always.Click += (_, _) =>
             {
                 if (!Trusted(m.FromAddr)) { S.TrustedSenders.Add(m.FromAddr); S.Save(); }
-                remote = true; notes.Children.Remove(banner); Draw();
+                Loaded();
             };
             notes.Children.Add(banner);
         }
-        place.Content = notes.Children.Count > 0 ? new DockPanel { Children = { Docked(notes, Side.Top), web } } : web;
+        notes.IsVisible = notes.Children.Count > 0;
+        behind?.Follow(web);
+        place.Content = web;
         Draw();
+    }
+
+    /// <summary>
+    /// The message passing behind the glass of its page. It is drawn by the system's web view, which stands over everything
+    /// of the app's: under the bars it is cut away, small pictures of what would be there go into the glass, and a finger
+    /// landing there is handed on to the bars.
+    /// </summary>
+    sealed class WebBehind
+    {
+        const int Small = 8;   // the pictures' scale: they are blurred anyway
+        public readonly Frost Above = new(Ground, 0), Below = new(Ground, 0);
+        public double Top { get; private set; }
+        public double Bottom { get; private set; }
+        Android.Webkit.WebView? view;
+        double scale = 1;
+
+        public void Follow(NativeWebView web)
+        {
+            void Found()
+            {
+                if (view is not null || web.TryGetPlatformHandle() is not Avalonia.Platform.IAndroidWebViewPlatformHandle handle) return;
+                view = Java.Lang.Object.GetObject<Android.Webkit.WebView>(handle.WebKitWebView, Android.Runtime.JniHandleOwnership.DoNotTransfer);
+                if (view is null) return;
+                scale = TopLevel.GetTopLevel(web)?.RenderScaling ?? 1;
+                // Not at every frame: drawing the page once more takes longer than one has at 120 Hz, and behind a blur 30 a second look the same.
+                bool waiting = false;
+                view.ScrollChange += (_, _) =>
+                {
+                    if (waiting) return;
+                    waiting = true;
+                    DispatcherTimer.RunOnce(() => { waiting = false; Reflect(); }, TimeSpan.FromMilliseconds(33));
+                };
+                view.LayoutChange += (_, _) => Cut();
+                bool passing = false;
+                view.Touch += (_, e) =>
+                {
+                    e.Handled = false;
+                    if (e.Event is not { } touch) return;
+                    if (touch.ActionMasked == Android.Views.MotionEventActions.Down) passing = view.ClipBounds is { } seen && (touch.GetY() < seen.Top || touch.GetY() >= seen.Bottom);
+                    if (!passing) return;
+                    e.Handled = true;
+                    Pass(touch);
+                };
+                Cut();
+                Settle();
+            }
+            web.AdapterCreated += (_, _) => Found();
+        }
+
+        public void Room(double top, double bottom)
+        {
+            (Top, Bottom) = (top, bottom);
+            Cut();
+        }
+
+        void Cut()
+        {
+            if (view is not { Width: > 0, Height: > 0 }) return;
+            int top = (int)Math.Round(Top * scale), bottom = view.Height - (int)Math.Round(Bottom * scale);
+            view.ClipBounds = new Android.Graphics.Rect(0, top, view.Width, Math.Max(top, bottom));
+            Reflect();
+        }
+
+        /// <summary>A page and its pictures come in over a moment, and the web view doesn't say when they are drawn.</summary>
+        public void Settle()
+        {
+            foreach (int ms in new[] { 60, 250, 700, 1500, 3000 }) DispatcherTimer.RunOnce(Reflect, TimeSpan.FromMilliseconds(ms));
+        }
+
+        void Reflect()
+        {
+            if (view is not { Width: > 0, Height: > 0, IsAttachedToWindow: true }) return;
+            Above.Picture = Part(0, Top * scale);
+            Below.Picture = Part(view.Height - Bottom * scale, Bottom * scale);
+        }
+
+        SkiaSharp.SKImage Part(double from, double height)
+        {
+            using var bits = Android.Graphics.Bitmap.CreateBitmap(Math.Max(1, view!.Width / Small), Math.Max(1, (int)(height / Small)), Android.Graphics.Bitmap.Config.Argb8888!);
+            using var canvas = new Android.Graphics.Canvas(bits);
+            canvas.Scale(1f / Small, 1f / Small);
+            canvas.Translate(-view.ScrollX, (float)-from - view.ScrollY);
+            view.Draw(canvas);
+            var at = bits.LockPixels();
+            try { return SkiaSharp.SKImage.FromPixelCopy(new SkiaSharp.SKImageInfo(bits.Width, bits.Height, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Premul), at, bits.RowBytes); }
+            finally { bits.UnlockPixels(); }
+        }
+
+        /// <summary>To the surface the app draws on, which stands beside the web view or one of its parents.</summary>
+        void Pass(Android.Views.MotionEvent touch)
+        {
+            for (var p = view!.Parent as Android.Views.ViewGroup; p is not null; p = p.Parent as Android.Views.ViewGroup)
+                for (int i = 0; i < p.ChildCount; i++)
+                    if (p.GetChildAt(i) is Android.Views.SurfaceView surface)
+                    {
+                        int[] web = new int[2], app = new int[2];
+                        view.GetLocationInWindow(web);
+                        surface.GetLocationInWindow(app);
+                        using var moved = Android.Views.MotionEvent.Obtain(touch)!;
+                        moved.OffsetLocation(web[0] - app[0], web[1] - app[1]);
+                        surface.DispatchTouchEvent(moved);
+                        return;
+                    }
+        }
     }
 
     static bool Trusted(string addr) => S.TrustedSenders.Any(t => t.StartsWith('@') ? addr.EndsWith(t, StringComparison.OrdinalIgnoreCase) : addr.Equals(t, StringComparison.OrdinalIgnoreCase));

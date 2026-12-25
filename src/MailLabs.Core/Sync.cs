@@ -69,6 +69,9 @@ public static class Mailer
 
     public static void SyncNow() { foreach (var s in syncs.Values) s.Kick(full: true); }
 
+    /// <summary>Back in the app on a phone: looked at now, unless it just was. An account waiting to try its server again tries at once.</summary>
+    public static void Resume() { foreach (var s in syncs.Values) s.Resume(); }
+
     /// <summary>Before the process ends: every connection is told to stop.</summary>
     public static void StopAll() { foreach (var id in syncs.Keys.ToList()) Stop(id); }
 
@@ -852,18 +855,25 @@ public sealed class AccountSync(Account account)
         wake.Release();
     }
 
+    public void Resume() { if (DateTime.UtcNow - lastFull > TimeSpan.FromMinutes(1)) Kick(full: true); }
+
     async Task Loop()
     {
         var ct = cts.Token;
         var backoff = TimeSpan.FromSeconds(5);
+        // Servers, mobile networks and a sleeping device drop quiet connections all the time: the first failure after a
+        // connection that had held is made good without a word. It is said, and waited out longer and longer, from the second on.
+        int failed = 0;
+        DateTime? up = null;
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 if (Account.Password is null) { Mailer.Report(Account, T("Password needed"), true); CheckFailed("Password needed"); await wake.WaitAsync(ct); continue; }
-                if (Account.Kind == "pop3") { checking = Waiting(); await PopOnce(ct); Checked(checking, null); Mailer.PurgeTrash(Account); backoff = TimeSpan.FromSeconds(5); await Wait(ct); continue; }
-                using var c = await Connect(ct);
-                backoff = TimeSpan.FromSeconds(5);
+                if (Account.Kind == "pop3") { checking = Waiting(); await PopOnce(ct); Checked(checking, null); Mailer.PurgeTrash(Account); (failed, backoff) = (0, TimeSpan.FromSeconds(5)); await Wait(null, ct); continue; }
+                up = null;
+                using var c = await Connect(ct, report: failed == 0);
+                up = DateTime.UtcNow;
                 using var idle = new CancellationTokenSource();
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, idle.Token);
                 Task? idler = null;
@@ -891,23 +901,35 @@ public sealed class AccountSync(Account account)
                         if (paths.Length > 0) continue;
                         if (await Download(c, ct)) continue;
                         Mailer.Report(Account, problem, problem.Length > 0);
-                        await Wait(ct);
+                        await Wait(c, ct);
                     }
                 }
                 finally { idle.Cancel(); }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (AuthenticationException)
+            catch (AuthenticationException e) when (!Busy(e))
             {
                 Mailer.Report(Account, Account.Auth == "google" ? T("Google sign-in has expired: sign in again in Settings, Accounts.") : Account.Auth == "microsoft" ? T("Microsoft sign-in has expired: sign in again in Settings, Accounts.") : T("Wrong password"), true);
                 CheckFailed("Wrong password");
                 await wake.WaitAsync(ct).ContinueWith(_ => { });   // until the password is changed (Restart) or Sync is pressed
             }
-            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException or TimeoutException or OperationCanceledException or ServiceNotConnectedException)
+            catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException or TimeoutException or OperationCanceledException or ServiceNotConnectedException || Busy(e))
             {
+                Asked();
+                bool held = DateTime.UtcNow - up > Held;
+                up = null;
+                if (held) (failed, backoff) = (0, TimeSpan.FromSeconds(5));
+                if (++failed == 1)
+                {
+                    lock (waiters) waiters.AddRange(checking);   // who asked for this check is answered by the next try
+                    checking = [];
+                    fullDue = true;
+                    if (!held) try { await Pause(TimeSpan.FromSeconds(2), ct); } catch (OperationCanceledException) { return; }
+                    continue;
+                }
                 Mailer.Report(Account, T("Can't reach the server, trying again"), true);
                 CheckFailed("Can't reach the server: " + e.Message);
-                try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
+                try { await Pause(backoff, ct); } catch (OperationCanceledException) { return; }
                 backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
                 fullDue = true;
             }
@@ -915,20 +937,45 @@ public sealed class AccountSync(Account account)
             {
                 // Anything unforeseen (a message this app can't take in, the cache refusing a write): said under the account
                 // and tried again. Unhandled, it ended this loop without a word and the account stopped syncing until a restart.
+                Asked();
                 Mailer.Report(Account, T("Sync stopped: {0}", e.Message), true);
                 CheckFailed("Sync stopped: " + e.Message);
-                try { await Task.Delay(backoff, ct); } catch (OperationCanceledException) { return; }
+                try { await Pause(backoff, ct); } catch (OperationCanceledException) { return; }
                 backoff = TimeSpan.FromSeconds(Math.Min(backoff.TotalSeconds * 2, 300));
                 fullDue = true;
             }
         }
     }
 
+    /// <summary>How long a connection has to last for its loss to be an ordinary one.</summary>
+    internal static TimeSpan Held = TimeSpan.FromSeconds(30);
+    /// <summary>After this long unused a connection is tried before it is trusted: a dead one takes a minute to say so.</summary>
+    internal static TimeSpan Quiet = TimeSpan.FromMinutes(1);
+
     /// <summary>Until a job, a change on the server, or the next periodic sync.</summary>
-    async Task Wait(CancellationToken ct)
+    async Task Wait(ImapClient? c, CancellationToken ct)
     {
+        var since = DateTime.UtcNow;
         if (await wake.WaitAsync(TimeSpan.FromMinutes(Account.Every), ct) is false) fullDue = true;
+        if (c is not null && DateTime.UtcNow - since > Quiet) await Ping(c, ct);
     }
+
+    static async Task Ping(ImapClient c, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(8));
+        await c.NoOpAsync(limit.Token);
+    }
+
+    /// <summary>Before trying the server again; asking for a check, or doing anything that needs it, tries at once.</summary>
+    Task Pause(TimeSpan time, CancellationToken ct) => wake.WaitAsync(time, ct);
+
+    /// <summary>As a try fails, before that is said: what was asked until now had its answer in it, what is asked from now on cuts the pause short.</summary>
+    void Asked() { while (wake.Wait(0)) { } }
+
+    /// <summary>A sign-in refused because too many connections are open (the dropped ones count until the server notices): not a wrong password.</summary>
+    static bool Busy(Exception e) => e is AuthenticationException &&
+        System.Text.RegularExpressions.Regex.IsMatch(e.Message, "too many|simultaneous|maximum number|unavailable|temporar|try again", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     async Task<ImapClient> Connect(CancellationToken ct, bool report = true)
     {
@@ -1034,6 +1081,7 @@ public sealed class AccountSync(Account account)
     // The reader's own connection: what the window opens is fetched at once, never queued behind the work loop's sync
     // or download. Opened after the first check (WarmReader), then kept; a dropped one is opened again.
     ImapClient? reader;
+    DateTime readerUsed;
     readonly SemaphoreSlim readerLock = new(1, 1);
 
     /// <summary>
@@ -1060,11 +1108,13 @@ public sealed class AccountSync(Account account)
                         reader = null;
                         reader = await Connect(cts.Token, report: false);
                     }
+                    else if (DateTime.UtcNow - readerUsed > Quiet) await Ping(reader, cts.Token);
+                    readerUsed = DateTime.UtcNow;
                     var f = await Open(reader, path, FolderAccess.ReadOnly, cts.Token);
                     return (await FetchMany(f, msgs, cts.Token)).Count == msgs.Count;
                 }
                 // The server closed the connection while it waited (servers drop quiet ones): once more, on a new one.
-                catch (Exception e) when (attempt == 0 && !cts.IsCancellationRequested && e is IOException or ProtocolException or ServiceNotConnectedException)
+                catch (Exception e) when (attempt == 0 && !cts.IsCancellationRequested && e is IOException or ProtocolException or ServiceNotConnectedException or OperationCanceledException)
                 {
                     reader?.Dispose();
                     reader = null;
@@ -1078,7 +1128,7 @@ public sealed class AccountSync(Account account)
     async Task WarmReader()
     {
         if (!await readerLock.WaitAsync(0)) return;
-        try { reader ??= await Connect(cts.Token, report: false); }
+        try { if (reader is null) { reader = await Connect(cts.Token, report: false); readerUsed = DateTime.UtcNow; } }
         catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or SslHandshakeException
                                   or TimeoutException or AuthenticationException or OperationCanceledException) { }   // FetchNow tries again when it is needed
         finally { readerLock.Release(); }
@@ -1367,12 +1417,15 @@ public sealed class AccountSync(Account account)
     /// <summary>A second connection waits on the inbox (IMAP IDLE): new mail shows up within seconds instead of at the next check.</summary>
     async Task Idle(CancellationToken ct)
     {
+        int failed = 0;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                using var c = await Connect(ct);
+                using var c = await Connect(ct, report: false);
                 await c.Inbox.OpenAsync(FolderAccess.ReadOnly, ct);
+                if (failed > 0) Kick(full: false, c.Inbox.FullName);   // what came while nothing listened
+                failed = 0;
                 while (!ct.IsCancellationRequested)
                 {
                     using var done = new CancellationTokenSource(TimeSpan.FromMinutes(9));   // servers drop IDLE after ~30 min; restart it well before
@@ -1386,7 +1439,7 @@ public sealed class AccountSync(Account account)
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or ProtocolException or CommandException or AuthenticationException or OperationCanceledException or ServiceNotConnectedException)
             {
-                try { await Task.Delay(TimeSpan.FromSeconds(30), ct); } catch (OperationCanceledException) { return; }
+                try { await Task.Delay(TimeSpan.FromSeconds(failed++ == 0 ? 2 : 30), ct); } catch (OperationCanceledException) { return; }
             }
         }
     }

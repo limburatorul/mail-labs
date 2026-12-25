@@ -404,7 +404,11 @@ public partial class MainWindow
     {
         if (pendingSelect is not { } id) return;
         pendingSelect = null;
-        if (list.FirstOrDefault(r => (r.Members ?? [r]).Any(x => x.Id == id)) is not { } row) return;
+        if (list.FirstOrDefault(r => (r.Members ?? [r]).Any(x => x.Id == id)) is not { } row)
+        {
+            if (Store.Message(id) is { } hidden) Show(hidden);   // a filter or a tab keeps it out of the list: opened all the same
+            return;
+        }
         Messages.SelectedItem = row;
         Messages.ScrollIntoView(row);
         if (row.Id != id && row.Members?.FirstOrDefault(x => x.Id == id) is { } exact) Show(exact);

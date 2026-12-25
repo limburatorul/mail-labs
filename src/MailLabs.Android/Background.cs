@@ -47,21 +47,33 @@ static class Background
             .Build());
     }
 
-    static void Notify(string account, List<Msg> items)
+    /// <summary>One for each message, which opens it. Android gathers them, so it is done here, by account, under one that opens the account's inbox.</summary>
+    internal static void Notify(string account, List<Msg> items)
     {
         var context = Android.App.Application.Context;
-        var manager = (NotificationManager)context.GetSystemService(Context.NotificationService)!;
-        manager.CreateNotificationChannel(new NotificationChannel(Channel, T("New mail"), NotificationImportance.Default));
-        var open = PendingIntent.GetActivity(context, 0, new Intent(context, typeof(MainActivity)).SetFlags(ActivityFlags.SingleTop), PendingIntentFlags.Immutable);
-        var (from, subject) = (items[0].Sender, items[0].ShownSubject);
-        var n = new Notification.Builder(context, Channel)
-            .SetSmallIcon(Android.Resource.Drawable.SymActionEmail)
-            .SetContentTitle(items.Count == 1 ? from : N(items.Count, "{0} new message", "{0} new messages") + " · " + account)
-            .SetContentText(items.Count == 1 ? subject : string.Join(", ", items.Select(x => x.Sender).Distinct().Take(4)))
-            .SetContentIntent(open)
-            .SetAutoCancel(true)
-            .Build();
-        manager.Notify(account.GetHashCode(), n);   // one per account, replaced by its next
+        Manager.CreateNotificationChannel(new NotificationChannel(Channel, T("New mail"), NotificationImportance.Default));
+        Notification.Builder New() => new Notification.Builder(context, Channel).SetSmallIcon(Android.Resource.Drawable.SymActionEmail).SetSubText(account)
+            .SetGroup(account).SetGroupAlertBehavior(NotificationGroupAlertBehavior.Summary);   // one sound, however many
+        PendingIntent Open(Msg m, bool list)
+        {
+            var intent = new Intent(context, typeof(MainActivity)).SetFlags(ActivityFlags.SingleTop).PutExtra(MainActivity.Message, m.Id).PutExtra(MainActivity.InList, list);
+            // The number apart for each: Android gives the same one back for intents that differ only in their extras.
+            return PendingIntent.GetActivity(context, (int)(list ? -m.Id : m.Id), intent, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)!;
+        }
+        foreach (var m in items.Take(10))   // Android shows an app 50 at most
+            Manager.Notify((int)m.Id, New().SetContentTitle(m.Sender).SetContentText(m.ShownSubject).SetContentIntent(Open(m, false)).SetAutoCancel(true).Build());
+        Manager.Notify(account, 0, New().SetGroupSummary(true).SetContentIntent(Open(items[0], true)).SetAutoCancel(true).Build());
+    }
+
+    static NotificationManager Manager => (NotificationManager)Android.App.Application.Context.GetSystemService(Context.NotificationService)!;
+
+    /// <summary>A message opened in the app: its notification has nothing left to say, nor has the account's when it was the last under it.</summary>
+    public static void Read(long message)
+    {
+        var shown = Manager.GetActiveNotifications() ?? [];
+        if (shown.FirstOrDefault(x => x.Id == (int)message && x.Tag is null)?.Notification?.Group is { } group
+            && shown.Count(x => x.Tag is null && x.Notification?.Group == group) == 1) Manager.Cancel(group, 0);
+        Manager.Cancel((int)message);
     }
 }
 

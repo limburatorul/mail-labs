@@ -12,7 +12,7 @@ namespace MailLabs;
 public partial class MainWindow
 {
     const long Scheduled = -4, Snoozed = -5, Waiting = -6, Reminded = -10;
-    long? balloonMessage;   // the message a click on the notification opens (a reminder's)
+    long? balloonMessage;   // the message a click on the last notification opens
     readonly DispatcherTimer outboxTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer laterTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     long undoId;
@@ -27,9 +27,9 @@ public partial class MainWindow
         laterTimer.Start();
         Outbox.Changed += () => Dispatcher.BeginInvoke(() => { RefreshFolders(); if (folder?.Id == Scheduled) Reload(keep: true); });
         Outbox.Failed += (subject, why) => Dispatcher.BeginInvoke(() =>
-            tray?.ShowBalloonTip(6000, T("Not sent yet"), subject + "\n" + why + "\n" + T("Mail Labs tries again in two minutes."), System.Windows.Forms.ToolTipIcon.None));
+            Balloon(6000, T("Not sent yet"), subject + "\n" + why + "\n" + T("Mail Labs tries again in two minutes.")));
         Outbox.Sent += subject => Dispatcher.BeginInvoke(() =>
-            tray?.ShowBalloonTip(6000, T("Sent"), subject, System.Windows.Forms.ToolTipIcon.None));
+            Balloon(6000, T("Sent"), subject));
         _ = Task.Run(Store.SortStoredBodies);
         Loaded += (_, _) => { WakeSnoozed(); CheckWatches(); FireReminders(); };   // what came due while Mail Labs was closed, at once
     }
@@ -204,9 +204,8 @@ public partial class MainWindow
         foreach (var f in due.Select(m => m.Folder).Distinct()) Store.Touch(f);
         Store.Touch(0);
         if (tray is null) return;
-        balloonMessage = due[0].Id;
-        tray.ShowBalloonTip(8000, due.Count == 1 ? T("Reminder") : N(due.Count, "{0} reminder", "{0} reminders"),
-            string.Join("\n", due.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")), System.Windows.Forms.ToolTipIcon.None);
+        Balloon(8000, due.Count == 1 ? T("Reminder") : N(due.Count, "{0} reminder", "{0} reminders"),
+            string.Join("\n", due.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")), due[0].Id);
     }
 
     // ---------- snooze ----------
@@ -258,8 +257,8 @@ public partial class MainWindow
         Mailer.SetFlag(back, MF.Seen, false);   // back as new, so it is noticed
         foreach (var f in back.Select(m => m.Folder).Distinct()) Store.Touch(f);
         Store.Touch(0);
-        tray?.ShowBalloonTip(6000, back.Count == 1 ? T("Back from snooze") : N(back.Count, "{0} message back from snooze", "{0} messages back from snooze"),
-            string.Join("\n", back.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")), System.Windows.Forms.ToolTipIcon.None);
+        Balloon(6000, back.Count == 1 ? T("Back from snooze") : N(back.Count, "{0} message back from snooze", "{0} messages back from snooze"),
+            string.Join("\n", back.Take(3).Select(m => $"{m.Sender}: {m.ShownSubject}")), back[0].Id);
     }
 
     // ---------- waiting for a reply ----------
@@ -273,7 +272,7 @@ public partial class MainWindow
             if (Store.Answered(w.MsgId, me)) { Store.Unwatch(w.MsgId); changed = true; continue; }
             if (w.Due > DateTime.Now || w.Notified) continue;
             Store.WatchNotified(w.MsgId);
-            tray?.ShowBalloonTip(8000, T("No reply yet"), w.Subject + "\n" + T("to {0}", w.Recipients), System.Windows.Forms.ToolTipIcon.None);
+            Balloon(8000, T("No reply yet"), w.Subject + "\n" + T("to {0}", w.Recipients));
             changed = true;
         }
         if (changed) { RefreshFolders(); if (folder?.Id == Waiting) Reload(keep: true); }
@@ -430,6 +429,6 @@ public partial class MainWindow
     {
         foreach (var t in tasks.Where(t => !t.Done && t.Due is { } d && d <= now.AddMinutes(1) && d > now.AddMinutes(-1)))
             if (reminded.Add("task" + t.Id + t.Due!.Value.Ticks))
-                tray?.ShowBalloonTip(8000, T("Task due"), t.Title, System.Windows.Forms.ToolTipIcon.None);
+                Balloon(8000, T("Task due"), t.Title);
     }
 }

@@ -1655,10 +1655,16 @@ public partial class MainWindow : Window
         tray.BalloonTipClicked += (_, _) =>
         {
             ShowFromTray();
-            if (balloonMessage is { } id) GoToMessage(id);   // a reminder's: its message opens
+            if (balloonMessage is { } id) GoToMessage(id);
             balloonMessage = null;
-        };
-        tray.BalloonTipClosed += (_, _) => balloonMessage = null;
+        };   // not forgotten as it closes: it goes to the notification centre and can be clicked there
+    }
+
+    /// <summary>Windows' own notification; a click on it opens the message, when it is about one.</summary>
+    void Balloon(int time, string title, string text, long? message = null)
+    {
+        balloonMessage = message;
+        tray?.ShowBalloonTip(time, title, text, System.Windows.Forms.ToolTipIcon.None);
     }
 
     void Notify(string account, List<Msg> items)
@@ -1669,7 +1675,7 @@ public partial class MainWindow : Window
         {
             if (tray is null) return;
             var text = items.Count == 1 ? $"{items[0].Sender}\n{items[0].ShownSubject}" : string.Join("\n", items.Take(3).Select(i => $"{i.Sender}: {i.ShownSubject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
-            tray.ShowBalloonTip(6000, title, text, System.Windows.Forms.ToolTipIcon.None);
+            Balloon(6000, title, text, items[0].Id);
             return;
         }
         Dialogs.NewMail(title, items, m => { ShowFromTray(); GoToMessage(m.Id); });
