@@ -1313,10 +1313,13 @@ public class App : Avalonia.Application
         var line = new Border { Height = 1, Background = Line };
         var behind = Classic ? null : new WebBehind();
         if (behind is null) Show(Page(bar, new DockPanel { Children = { Docked(head, Side.Top), Docked(line, Side.Top), Docked(notes, Side.Top), place } }, foot));
-        else Show(Glazed(new StackPanel { Children = { bar, head, notes, line } }, place, foot, behind.Above, behind.Below, (top, below) =>
+        Action? again = null;
+        if (behind is not null) Show(Glazed(new StackPanel { Children = { bar, head, notes, line } }, place, foot, behind.Above, behind.Below, (top, below) =>
         {
             if (place.Content is Border wait) wait.Padding = new Thickness(16, top + 8, 16, 8);
+            bool moved = Math.Abs(behind.Top - top) > 0.5;
             behind.Room(top, below);
+            if (moved) again?.Invoke();   // the room for the bars is in the page: one drawn for others starts behind these
         }));
 
         mime = await Mailer.LoadBody(m);
@@ -1346,7 +1349,8 @@ public class App : Avalonia.Application
             // A phone's width, not a desktop page shrunk to fit it.
             var page = Html.StandalonePage(mime, remote).Replace("<head>", "<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
                 // A newsletter laid out for a desktop's width: its tables and pictures brought in to the phone's.
-                + (behind is null ? "" : FormattableString.Invariant($"<style>html{{padding:{behind.Top:0}px 0 {behind.Bottom:0}px!important}}</style>"))
+                // Said thrice to weigh more than the mail's own "html, body { padding: 0 !important }", which many newsletters have.
+                + (behind is null ? "" : FormattableString.Invariant($"<style>:root:root:root{{padding:{behind.Top:0}px 0 {behind.Bottom:0}px!important}}</style>"))
                 + "<style>table{max-width:100%!important;width:auto!important}td,th{max-width:100vw}img{max-width:100%!important;height:auto!important}body{overflow-wrap:anywhere}</style>");
             web.NavigateToString(page, new Uri("https://mail.local/"));
         }, DispatcherPriority.Background);
@@ -1371,6 +1375,7 @@ public class App : Avalonia.Application
         behind?.Follow(web);
         place.Content = web;
         Draw();
+        again = Draw;
     }
 
     /// <summary>
@@ -1386,6 +1391,7 @@ public class App : Avalonia.Application
         public double Bottom { get; private set; }
         Android.Webkit.WebView? view;
         double scale = 1;
+        Android.Graphics.Bitmap? whole;   // the web view as it stands, kept from one picture to the next
 
         public void Follow(NativeWebView web)
         {
@@ -1443,17 +1449,28 @@ public class App : Avalonia.Application
         void Reflect()
         {
             if (view is not { Width: > 0, Height: > 0, IsAttachedToWindow: true }) return;
+            // All of it, at its own size: drawn onto a canvas of another size or scale, the web view takes that for its window
+            // and counts the finger's way more than once, so that the message runs ahead of it.
+            if (whole is null || whole.Width != view.Width || whole.Height != view.Height)
+            {
+                whole?.Dispose();
+                whole = Android.Graphics.Bitmap.CreateBitmap(view.Width, view.Height, Android.Graphics.Bitmap.Config.Argb8888!);
+            }
+            using (var canvas = new Android.Graphics.Canvas(whole))
+            {
+                canvas.Translate(-view.ScrollX, -view.ScrollY);
+                view.Draw(canvas);
+            }
             Above.Picture = Part(0, Top * scale);
             Below.Picture = Part(view.Height - Bottom * scale, Bottom * scale);
         }
 
         SkiaSharp.SKImage Part(double from, double height)
         {
-            using var bits = Android.Graphics.Bitmap.CreateBitmap(Math.Max(1, view!.Width / Small), Math.Max(1, (int)(height / Small)), Android.Graphics.Bitmap.Config.Argb8888!);
+            using var bits = Android.Graphics.Bitmap.CreateBitmap(Math.Max(1, whole!.Width / Small), Math.Max(1, (int)(height / Small)), Android.Graphics.Bitmap.Config.Argb8888!);
             using var canvas = new Android.Graphics.Canvas(bits);
             canvas.Scale(1f / Small, 1f / Small);
-            canvas.Translate(-view.ScrollX, (float)-from - view.ScrollY);
-            view.Draw(canvas);
+            canvas.DrawBitmap(whole, 0, (float)-from, null);
             var at = bits.LockPixels();
             try { return SkiaSharp.SKImage.FromPixelCopy(new SkiaSharp.SKImageInfo(bits.Width, bits.Height, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Premul), at, bits.RowBytes); }
             finally { bits.UnlockPixels(); }
