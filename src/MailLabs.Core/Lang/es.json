@@ -1,5 +1,6 @@
 {
   "_language": "Español",
+  "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs necesita Microsoft Edge WebView2, que no está en este PC. Pulsa Aceptar para descargarlo de Microsoft y después vuelve a iniciar Mail Labs.",
   "A link shows {0} but leads to {1}.": "Un enlace muestra {0} pero lleva a {1}.",
   "New quick step": "Nuevo paso rápido",
   "New saved search": "Nueva búsqueda guardada",

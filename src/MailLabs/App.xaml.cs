@@ -1,6 +1,8 @@
-﻿using System.Security.Cryptography;
+﻿using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using Microsoft.Web.WebView2.Core;
 
 namespace MailLabs;
 
@@ -287,6 +289,15 @@ public partial class App : Application
             new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(Strings.TextLanguage)));
         Theme.Use(settings);
         Theme.Apply(settings.Theme);   // before any window: they take their colours from it
+        // Part of Windows 11 and of current Windows 10, but a stripped-down system lacks it, and without it no message can be shown.
+        try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            if (MessageBox.Show(Strings.T("Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again."), "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Error) == MessageBoxResult.OK)
+                Process.Start(new ProcessStartInfo("https://go.microsoft.com/fwlink/p/?LinkId=2124703") { UseShellExecute = true });
+            Shutdown();
+            return;
+        }
         var window = new MainWindow(settings);
         MainWindow = window;
         show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);

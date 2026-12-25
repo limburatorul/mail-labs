@@ -1,5 +1,6 @@
 {
   "_language": "Русский",
+  "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs нужен Microsoft Edge WebView2, которого нет на этом ПК. Нажмите «ОК», чтобы скачать его с сайта Microsoft, а затем снова запустите Mail Labs.",
   "A link shows {0} but leads to {1}.": "Ссылка показывает {0}, но ведёт на {1}.",
   "New quick step": "Новое быстрое действие",
   "New saved search": "Новый сохранённый поиск",

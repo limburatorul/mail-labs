@@ -1,5 +1,6 @@
 {
   "_language": "Türkçe",
+  "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs, bu bilgisayarda olmayan Microsoft Edge WebView2'yi gerektiriyor. Microsoft'tan indirmek için Tamam'a basın, ardından Mail Labs'i yeniden başlatın.",
   "A link shows {0} but leads to {1}.": "Bir bağlantı {0} gösteriyor ama {1} adresine gidiyor.",
   "New quick step": "Yeni hızlı adım",
   "New saved search": "Yeni kayıtlı arama",

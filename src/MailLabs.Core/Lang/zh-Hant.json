@@ -1,5 +1,6 @@
 {
   "_language": "繁體中文",
+  "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs 需要 Microsoft Edge WebView2，但這台電腦上沒有安裝。按「確定」從 Microsoft 下載，然後重新啟動 Mail Labs。",
   "A link shows {0} but leads to {1}.": "連結顯示為 {0}，但實際指向 {1}。",
   "New quick step": "新增快速步驟",
   "New saved search": "新增已儲存的搜尋",

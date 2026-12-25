@@ -1,5 +1,6 @@
 {
   "_language": "日本語",
+  "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs には Microsoft Edge WebView2 が必要ですが、この PC にはありません。[OK] を押して Microsoft からダウンロードし、Mail Labs をもう一度起動してください。",
   "A link shows {0} but leads to {1}.": "リンクには {0} と表示されていますが、実際の移動先は {1} です。",
   "New quick step": "新しいクイック操作",
   "New saved search": "新しい保存済み検索",
