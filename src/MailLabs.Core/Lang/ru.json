@@ -1,7 +1,10 @@
 {
   "_language": "Русский",
+  "Install and restart": "Установить и перезапустить",
+  "Install version {0}": "Установить версию {0}",
   "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs нужен Microsoft Edge WebView2, которого нет на этом ПК. Нажмите «ОК», чтобы скачать его с сайта Microsoft, а затем снова запустите Mail Labs.",
   "A link shows {0} but leads to {1}.": "Ссылка показывает {0}, но ведёт на {1}.",
+  "Mail Labs {0} is ready to install": "Mail Labs {0} готов к установке",
   "New quick step": "Новое быстрое действие",
   "New saved search": "Новый сохранённый поиск",
   "New template": "Новый шаблон",
@@ -1168,5 +1171,7 @@
   "{0} is paused: resume it to move or delete its mail.": "Учётная запись {0} приостановлена: возобновите её, чтобы перемещать или удалять письма.",
   "Signed by {0}, which isn't the sender's address.": "Подписано {0}, но это не адрес отправителя.",
   "Signed as {0}, but with another certificate than before: it may be someone else.": "Подписано как {0}, но другим сертификатом, чем раньше: возможно, это кто-то другой.",
-  "A file is still uploading: send the message when it's done, so its link is in it.": "Файл ещё загружается: отправьте письмо, когда загрузка закончится, чтобы в нём была ссылка."
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Файл ещё загружается: отправьте письмо, когда загрузка закончится, чтобы в нём была ссылка.",
+  "Setup closed before it finished.": "Программа установки закрылась, не завершив работу.",
+  "Couldn't download {0}: {1}": "Не удалось загрузить {0}: {1}"
 }

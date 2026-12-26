@@ -9,17 +9,26 @@ namespace MailLabs;
 /// <summary>Small windows that don't deserve a file of their own.</summary>
 public static class Dialogs
 {
+    /// <summary>A small window with a title: the card of <see cref="Card"/>, with a ✕ that closes it as Esc does.</summary>
     static Window Frame(Window owner, string title, double width, UIElement content)
     {
-        var w = new Window
-        {
-            Title = title, Owner = owner, Width = width, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
-            FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13,
-            Content = new ContentControl { Style = (Style)Application.Current.FindResource("Card"), Margin = new Thickness(12), Padding = new Thickness(20), Content = content },
-        };
-        w.SetResourceReference(Control.BackgroundProperty, "Ground");
-        w.SetResourceReference(Control.ForegroundProperty, "Text0");
+        var (w, body) = Card(owner);
+        w.Title = title;
+        w.FontSize = 13;
+        var card = (Grid)body.Parent;
+        card.MinWidth = card.MaxWidth = width;
+        card.Margin = new Thickness(36, 24, 36, 48);
+        var close = new Button { Style = (Style)Application.Current.FindResource("IconButton"), Content = "\uE711", ToolTip = T("Close"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, -4, -4, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(close, T("Close"));
+        close.Click += (_, _) => w.Close();
+        var head = new TextBlock { Text = title, Style = (Style)Application.Current.FindResource("SectionTitle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+        head.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
+        var top = new DockPanel();
+        DockPanel.SetDock(close, Dock.Right);
+        top.Children.Add(close);
+        top.Children.Add(head);
+        body.Children.Add(top);
+        body.Children.Add(content);
         return w;
     }
 
@@ -37,7 +46,7 @@ public static class Dialogs
     /// Buttons read left to right as given; the first one is the answer the question leads to (blue, or red when
     /// <paramref name="danger"/>) and takes Enter. Returns the index of the button pressed; -1 for Esc.
     /// </summary>
-    public static int Ask(Window owner, string text, string[] buttons, bool danger = false)
+    public static int Ask(Window? owner, string text, string[] buttons, bool danger = false)
     {
         var (w, body) = Card(owner);
         int result = -1;
@@ -45,11 +54,15 @@ public static class Dialogs
         message.SetResourceReference(TextBlock.ForegroundProperty, "Text0");
         body.Children.Add(message);
         body.Children.Add(CardButtons(buttons, danger, i => { result = i; w.Close(); }));
+        w.ShowInTaskbar = owner is null;   // before the main window there is nothing else to find it by
         w.ShowDialog();
         return result;
     }
 
     static Window? newMail;
+
+    /// <summary>The top edge of the new-mail card while it is up (its window has 36 px of shadow room above it).</summary>
+    internal static double? NewMailTop => newMail is { IsLoaded: true } w ? w.Top + 36 : null;
 
     /// <summary>
     /// New mail, in the card the dialogs use, at the bottom right above the taskbar: who, what and how it starts. Mark as read
@@ -61,7 +74,7 @@ public static class Dialogs
         newMail?.Close();
         var (w, body) = Card(null);
         newMail = w;
-        w.Closed += (_, _) => { if (newMail == w) newMail = null; };
+        w.Closed += (_, _) => { if (newMail == w) newMail = null; Notice.Place(); };
         w.Topmost = true; w.ShowActivated = false; w.WindowStartupLocation = WindowStartupLocation.Manual; w.Left = -10000;
         TextBlock Line(string text, string brush, double size = 13.5, bool strong = false, int lines = 1)
         {
@@ -101,6 +114,7 @@ public static class Dialogs
             (w.Left, w.Top) = (area.Right - w.ActualWidth, area.Bottom - w.ActualHeight + 48);
             Motion.Enter((UIElement)w.Content, dy: 24);
             gone.Start();
+            Notice.Place();
         };
         w.Show();
     }
@@ -110,11 +124,21 @@ public static class Dialogs
     {
         var w = new Window
         {
-            Owner = owner, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-            SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false,
+            Owner = owner, SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = false,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner, Topmost = owner is null,
             FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 13.5,
         };
+        return (w, Dress(w));
+    }
+
+    /// <summary>Puts a borderless window on the app's card: rounded, shadowed, dragged by any empty spot; Esc closes it.</summary>
+    internal static StackPanel Dress(Window w)
+    {
+        w.WindowStyle = WindowStyle.None;
+        w.AllowsTransparency = true;
+        w.Background = Brushes.Transparent;
+        w.ResizeMode = ResizeMode.NoResize;
+        w.SetResourceReference(Control.ForegroundProperty, "Text0");   // what sets no colour of its own, in the dark themes too
         var card = new Grid { Margin = new Thickness(56, 36, 56, 84), MaxWidth = 440, MinWidth = 320 };   // room around it for the shadow (elevation 3)
         var glass = new Border { CornerRadius = new CornerRadius(16), Effect = (System.Windows.Media.Effects.Effect)Application.Current.FindResource("Ambient3") };
         glass.SetResourceReference(Border.BackgroundProperty, "GlassStrong");
@@ -124,7 +148,8 @@ public static class Dialogs
         card.Children.Add(glass); card.Children.Add(ring); card.Children.Add(body);
         w.Content = card;
         w.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) w.Close(); };
-        return (w, body);
+        Notice.Movable(w, card);
+        return body;
     }
 
     /// <summary>A card's answers: the first is the one the question leads to (blue, or red when <paramref name="danger"/>) and takes Enter.</summary>
@@ -281,21 +306,60 @@ public static class Dialogs
         var box = new TextBox
         {
             Text = text, IsReadOnly = true, FontFamily = (FontFamily)Application.Current.FindResource("MonoFont"), FontSize = 12,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Height = yes is null ? 560 : 360,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
-        var panel = new StackPanel();
-        panel.Children.Add(box);
-        var w = Frame(owner, title, 900, panel);
+        var w = Frame(owner, title, 900, box);
+        var body = (StackPanel)box.Parent;
+        var head = (DockPanel)body.Children[0];
+        body.Children.Clear();
+        var dock = new DockPanel { Margin = new Thickness(20) };
+        DockPanel.SetDock(head, Dock.Top);
+        dock.Children.Add(head);
         if (yes is not null)
         {
             var ok = Pill(yes, true); ok.IsDefault = true;
             var cancel = Pill(T("Cancel")); cancel.IsCancel = true;
-            panel.Children.Add(Buttons(cancel, ok));
+            var row = Buttons(cancel, ok);
+            DockPanel.SetDock(row, Dock.Bottom);
+            dock.Children.Add(row);
             ok.Click += (_, _) => w.DialogResult = true;
         }
-        w.ResizeMode = ResizeMode.CanResize;
+        dock.Children.Add(box);   // last: it takes the room that is left
+        Resizable(w, dock, head, 900, yes is null ? 660 : 500);
         return w.ShowDialog() == true;
     }
+
+    /// <summary>
+    /// A card dragged by its edges: a window that resizes can't be see-through, so it is an opaque one with Windows' rounded
+    /// corners and shadow, never larger than the screen it opens on allows. <paramref name="head"/> drags it.
+    /// </summary>
+    static void Resizable(Window w, DockPanel content, DockPanel head, double width, double height)
+    {
+        var area = SystemParameters.WorkArea;
+        w.Content = content;
+        w.AllowsTransparency = false;
+        w.SetResourceReference(Control.BackgroundProperty, "GlassStrong");
+        w.ResizeMode = ResizeMode.CanResize;
+        w.SizeToContent = SizeToContent.Manual;
+        w.Width = Math.Min(width, area.Width * 0.9);
+        w.Height = Math.Min(height, area.Height * 0.85);
+        w.MinWidth = Math.Min(420, w.Width);
+        w.MinHeight = Math.Min(280, w.Height);
+        System.Windows.Shell.WindowChrome.SetWindowChrome(w, new System.Windows.Shell.WindowChrome
+        {
+            CaptionHeight = 52, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0, 0, 0, 1), CornerRadius = default, UseAeroCaptionButtons = false,
+        });
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(head.Children[0], true);   // the ✕
+        w.StateChanged += (_, _) => content.Margin = new Thickness(w.WindowState == WindowState.Maximized ? 28 : 20);
+        w.SourceInitialized += (_, _) =>
+        {
+            int round = 2;   // DWMWCP_ROUND
+            DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(w).Handle, 33, ref round, sizeof(int));
+        };
+    }
+
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
 
     /// <summary>A private note on a message. Null when cancelled; "" when Delete note was pressed or the text emptied.</summary>
     public static string? EditNote(Window owner, string text)

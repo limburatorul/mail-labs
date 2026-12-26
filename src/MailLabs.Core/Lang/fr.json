@@ -1,7 +1,10 @@
 {
   "_language": "Français",
+  "Install and restart": "Installer et redémarrer",
+  "Install version {0}": "Installer la version {0}",
   "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs nécessite Microsoft Edge WebView2, absent de ce PC. Cliquez sur OK pour le télécharger depuis Microsoft, puis redémarrez Mail Labs.",
   "A link shows {0} but leads to {1}.": "Un lien affiche {0} mais mène à {1}.",
+  "Mail Labs {0} is ready to install": "Mail Labs {0} est prêt à être installé",
   "New quick step": "Nouvelle action rapide",
   "New saved search": "Nouvelle recherche enregistrée",
   "New template": "Nouveau modèle",
@@ -1168,5 +1171,7 @@
   "{0} is paused: resume it to move or delete its mail.": "{0} est en pause : reprenez-le pour déplacer ou supprimer ses messages.",
   "Signed by {0}, which isn't the sender's address.": "Signé par {0}, qui n’est pas l’adresse de l’expéditeur.",
   "Signed as {0}, but with another certificate than before: it may be someone else.": "Signé en tant que {0}, mais avec un autre certificat qu’auparavant : il peut s’agir de quelqu’un d’autre.",
-  "A file is still uploading: send the message when it's done, so its link is in it.": "Un fichier est encore en cours d’envoi vers le cloud : envoyez le message ensuite, pour qu’il contienne le lien."
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Un fichier est encore en cours d’envoi vers le cloud : envoyez le message ensuite, pour qu’il contienne le lien.",
+  "Setup closed before it finished.": "Le programme d’installation s’est fermé avant d’avoir terminé.",
+  "Couldn't download {0}: {1}": "Impossible de télécharger {0} : {1}"
 }

@@ -865,7 +865,7 @@ public partial class MainWindow
         if (found is null) return T("Mail Labs {0} is the latest version.", Updater.Current);
         update = found;
         UpdateText.Text = T("Mail Labs {0} is available", found.Version);
-        UpdateNotes.Text = found.Notes.Split('\n').Select(l => l.Trim().TrimStart('#', '-', '*', ' ')).FirstOrDefault(l => l.Length > 0) ?? "";
+        UpdateNotes.Text = found.Notes.Split('\n').Select(l => l.Trim().TrimStart('#', '-', '*', ' ').Replace("**", "")).FirstOrDefault(l => l.Length > 0) ?? "";
         UpdateBar.IsVisible = true;
         return T("Mail Labs {0} is available (you have {1}).", found.Version, Updater.Current);
     }

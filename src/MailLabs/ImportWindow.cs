@@ -26,10 +26,9 @@ public sealed class ImportWindow : Window
     {
         s = settings;
         Title = T("Import");
-        Width = 700; Height = 640;
+        SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
-        SetResourceReference(BackgroundProperty, "Ground");
         SetResourceReference(ForegroundProperty, "Text0");
         FontFamily = (FontFamily)FindResource("UiFont");
         FontSize = 13;
@@ -106,7 +105,13 @@ public sealed class ImportWindow : Window
             CornerRadius = new CornerRadius(10), Background = (Brush)FindResource("Well"), Padding = new Thickness(14, 12, 6, 4),
             Child = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
         });
-        Content = new ContentControl { Style = (Style)FindResource("Card"), Margin = new Thickness(12), Padding = new Thickness(20), Content = root };
+        // the card scrolls its list itself, so it has a fixed size, as the window did
+        root.Width = 644;
+        root.Height = 560;
+        var body = Dialogs.Dress(this);
+        ((Grid)body.Parent).MaxWidth = double.PositiveInfinity;
+        ((Grid)body.Parent).Margin = new Thickness(36, 24, 36, 48);
+        body.Children.Add(root);
     }
 
     async Task Run()

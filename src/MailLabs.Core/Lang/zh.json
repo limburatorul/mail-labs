@@ -1,7 +1,10 @@
 {
   "_language": "简体中文",
+  "Install and restart": "安装并重启",
+  "Install version {0}": "安装版本 {0}",
   "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs 需要 Microsoft Edge WebView2，但这台电脑上没有安装。按“确定”从 Microsoft 下载，然后重新启动 Mail Labs。",
   "A link shows {0} but leads to {1}.": "链接显示为 {0}，但实际指向 {1}。",
+  "Mail Labs {0} is ready to install": "Mail Labs {0} 已可安装",
   "New quick step": "新建快速步骤",
   "New saved search": "新建保存的搜索",
   "New template": "新建模板",
@@ -1168,5 +1171,7 @@
   "{0} is paused: resume it to move or delete its mail.": "{0} 已暂停：请恢复后再移动或删除其邮件。",
   "Signed by {0}, which isn't the sender's address.": "由 {0} 签名，但这不是发件人的地址。",
   "Signed as {0}, but with another certificate than before: it may be someone else.": "以 {0} 的名义签名，但证书与之前不同：可能是其他人。",
-  "A file is still uploading: send the message when it's done, so its link is in it.": "文件仍在上传：请在完成后再发送邮件，以便包含其链接。"
+  "A file is still uploading: send the message when it's done, so its link is in it.": "文件仍在上传：请在完成后再发送邮件，以便包含其链接。",
+  "Setup closed before it finished.": "安装程序在完成前已关闭。",
+  "Couldn't download {0}: {1}": "无法下载 {0}：{1}"
 }

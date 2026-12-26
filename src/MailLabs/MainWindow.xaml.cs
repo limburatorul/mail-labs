@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     readonly ReadMarker readMarker = new();
     bool exiting;
     System.Windows.Forms.NotifyIcon? tray;
+    System.Windows.Forms.ToolStripItem? installItem, installLine;
     string folderSignature = "";
     Point dragStart;
 
@@ -1644,45 +1645,44 @@ public partial class MainWindow : Window
     {
         using var icon = Application.GetResourceStream(new Uri("pack://application:,,,/maillabs.ico")).Stream;
         tray = new System.Windows.Forms.NotifyIcon { Icon = new System.Drawing.Icon(icon), Text = "Mail Labs", Visible = true };
-        var menu = new System.Windows.Forms.ContextMenuStrip();
+        var menu = TrayMenu.Create();
         menu.Items.Add(T("Open Mail Labs"), null, (_, _) => ShowFromTray());
         menu.Items.Add(T("New message"), null, (_, _) => { ShowFromTray(); Compose(ComposeMode.New); });
         menu.Items.Add(T("Check mail"), null, (_, _) => Mailer.SyncNow());
+        installLine = new System.Windows.Forms.ToolStripSeparator();
+        installItem = new System.Windows.Forms.ToolStripMenuItem("", null, (_, _) => InstallWaiting());
+        menu.Items.Add(installLine);
+        menu.Items.Add(installItem);
         menu.Items.Add("-");
         menu.Items.Add(T("Exit"), null, (_, _) => Exit());
+        ShowWaiting();
         tray.ContextMenuStrip = menu;
         tray.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray(); };
-        tray.BalloonTipClicked += (_, _) =>
-        {
-            ShowFromTray();
-            if (balloonMessage is { } id) GoToMessage(id);
-            balloonMessage = null;
-        };   // not forgotten as it closes: it goes to the notification centre and can be clicked there
     }
 
-    /// <summary>Windows' own notification; a click on it opens the message, when it is about one.</summary>
-    void Balloon(int time, string title, string text, long? message = null)
+    /// <summary>
+    /// The app's own notification; a click on it opens the message, when it is about one. <paramref name="stay"/>: what must
+    /// not be missed; <paramref name="about"/>: a newer one about the same takes its place.
+    /// </summary>
+    void Balloon(string title, string text, long? message = null, bool stay = false, string? about = null) => Notice.Post(new NoticeContent(title, text, () =>
     {
-        balloonMessage = message;
-        tray?.ShowBalloonTip(time, title, text, System.Windows.Forms.ToolTipIcon.None);
-    }
+        ShowFromTray();
+        if (message is { } id) GoToMessage(id);
+    }, Glyph: "\uE715", Stay: stay, Key: about));
 
     void Notify(string account, List<Msg> items)
     {
         var title = items.Count == 1 ? T("New mail · {0}", account) : N(items.Count, "{0} new message", "{0} new messages") + " · " + account;
-        // Windows says a full-screen game, a presentation or Focus is on: its own notification, which waits for later.
-        if (SHQueryUserNotificationState(out int state) == 0 && state != 5)
+        // Windows says a full-screen game, a presentation or Focus is on: a notice that waits for later.
+        if (!Notice.CanInterrupt())
         {
             if (tray is null) return;
             var text = items.Count == 1 ? $"{items[0].Sender}\n{items[0].ShownSubject}" : string.Join("\n", items.Take(3).Select(i => $"{i.Sender}: {i.ShownSubject}")) + (items.Count > 3 ? "\n" + T("…and {0} more", items.Count - 3) : "");
-            Balloon(6000, title, text, items[0].Id);
+            Balloon(title, text, items[0].Id);
             return;
         }
         Dialogs.NewMail(title, items, m => { ShowFromTray(); GoToMessage(m.Id); });
     }
-
-    [System.Runtime.InteropServices.DllImport("shell32.dll")]
-    static extern int SHQueryUserNotificationState(out int state);   // 5: QUNS_ACCEPTS_NOTIFICATIONS
 
     public void ShowFromTray()
     {
@@ -1711,6 +1711,7 @@ public partial class MainWindow : Window
     internal void Exit()
     {
         exiting = true;
+        Notice.CloseAll();
         Close();
     }
 

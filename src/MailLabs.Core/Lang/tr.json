@@ -1,7 +1,10 @@
 {
   "_language": "Türkçe",
+  "Install and restart": "Yükle ve yeniden başlat",
+  "Install version {0}": "{0} sürümünü yükle",
   "Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again.": "Mail Labs, bu bilgisayarda olmayan Microsoft Edge WebView2'yi gerektiriyor. Microsoft'tan indirmek için Tamam'a basın, ardından Mail Labs'i yeniden başlatın.",
   "A link shows {0} but leads to {1}.": "Bir bağlantı {0} gösteriyor ama {1} adresine gidiyor.",
+  "Mail Labs {0} is ready to install": "Mail Labs {0} yüklemeye hazır",
   "New quick step": "Yeni hızlı adım",
   "New saved search": "Yeni kayıtlı arama",
   "New template": "Yeni şablon",
@@ -1168,5 +1171,7 @@
   "{0} is paused: resume it to move or delete its mail.": "{0} duraklatıldı: iletilerini taşımak veya silmek için sürdürün.",
   "Signed by {0}, which isn't the sender's address.": "{0} tarafından imzalanmış, ancak bu gönderenin adresi değil.",
   "Signed as {0}, but with another certificate than before: it may be someone else.": "{0} olarak imzalanmış, ancak öncekinden farklı bir sertifikayla: başka biri olabilir.",
-  "A file is still uploading: send the message when it's done, so its link is in it.": "Bir dosya hâlâ yükleniyor: bağlantısı iletide olsun diye bitince gönderin."
+  "A file is still uploading: send the message when it's done, so its link is in it.": "Bir dosya hâlâ yükleniyor: bağlantısı iletide olsun diye bitince gönderin.",
+  "Setup closed before it finished.": "Kurulum tamamlanmadan kapandı.",
+  "Couldn't download {0}: {1}": "{0} indirilemedi: {1}"
 }

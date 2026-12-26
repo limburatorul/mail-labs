@@ -73,6 +73,7 @@ public partial class SettingsWindow : Window
         SyncMinutes.Text = s.SyncMinutes.ToString();
         DataPath.Text = Settings.Folder + "\n" + T("Mail stored on this computer: {0}", Files.Size(Store.DiskSize()));
         VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
+        ShowWaiting();
         BuildThemePicker();
         var start = s.CustomTheme ?? Theme.Current;
         CustomAccent.Text = start.Accent; CustomGround.Text = start.Ground; CustomCard.Text = start.Card; CustomDark.IsChecked = start.Dark;
@@ -851,10 +852,18 @@ public partial class SettingsWindow : Window
     async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         if (Application.Current.MainWindow is not MainWindow main) return;
+        if (Updater.Waiting is not null) { main.InstallWaiting(); return; }   // the button reads "Install version x"
         CheckUpdatesButton.IsEnabled = false;
         UpdateStatus.Text = T("Checking…");
         UpdateStatus.Text = await main.CheckForUpdate(manual: true);
         CheckUpdatesButton.IsEnabled = true;
+        ShowWaiting();
+    }
+
+    /// <summary>A version already downloaded stays offered here until it is installed.</summary>
+    void ShowWaiting()
+    {
+        if (Updater.Waiting is { } w) CheckUpdatesButton.Content = T("Install version {0}", w.Version);
     }
 
     // ---------- quick text ----------

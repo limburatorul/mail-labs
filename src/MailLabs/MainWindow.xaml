@@ -397,13 +397,13 @@
                     <Border x:Name="UpdateBar" DockPanel.Dock="Bottom" CornerRadius="12" Background="{DynamicResource AccentTint}" Padding="12,10" Margin="2,8,2,0" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock x:Name="UpdateText" TextWrapping="Wrap" Foreground="{DynamicResource AccentText}" FontWeight="SemiBold" />
-                            <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" Style="{StaticResource Hint}" Margin="0,2,0,0" MaxHeight="48" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="UpdateNotes" TextWrapping="Wrap" Style="{StaticResource Hint}" Margin="0,2,0,0" MaxHeight="34" TextTrimming="CharacterEllipsis" />
                             <ProgressBar x:Name="UpdateProgress" Height="8" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" BorderThickness="0"
                                          Foreground="{DynamicResource Accent}" Background="{DynamicResource AccentTint}" AutomationProperties.Name="{local:T 'Downloading…'}" />
-                            <StackPanel x:Name="UpdateButtons" Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Content="{local:T 'Install'}" Style="{StaticResource PrimaryPill}" Padding="12,4" Click="UpdateInstall_Click" />
-                                <Button Content="{local:T 'Later'}" Style="{StaticResource Pill}" Padding="12,4" Margin="6,0,0,0" Click="UpdateLater_Click" />
-                            </StackPanel>
+                            <WrapPanel x:Name="UpdateButtons" Margin="0,8,0,0">
+                                <Button x:Name="UpdateInstallButton" Content="{local:T 'Install'}" Style="{StaticResource PrimaryPill}" Padding="12,4" Click="UpdateInstall_Click" />
+                                <Button x:Name="UpdateLaterButton" Content="{local:T 'Later'}" Style="{StaticResource Pill}" Padding="12,4" Margin="6,0,0,0" Click="UpdateLater_Click" />
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                     <TextBlock x:Name="SyncStatus" DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="8,6,4,2" />

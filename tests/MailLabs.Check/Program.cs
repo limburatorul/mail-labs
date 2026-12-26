@@ -589,6 +589,7 @@ TransferCheck.Run(Check);
 }
 
 // ---- translations ----
+await UpdaterCheck.Run(Check);
 StringsCheck.Run(Check);
 
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

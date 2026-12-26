@@ -17,6 +17,7 @@ namespace MailLabs;
 ///   • a check 3 s after launch and every hour (the app lives in the tray for days);
 ///   • a failed check (offline, 404, 5xx, a feed that doesn't read) throws, so it is never taken for "nothing newer";
 ///   • "Later" silences that version for this session only;
+///   • on an installed Windows copy a newer version is downloaded by itself and announced once; it is never run unasked;
 ///   • the installer is downloaded only from this repository's release of that version, by a bare file name, and run
 ///     only when its size and SHA-256 are the ones the feed published. It installs for this Windows user, so no UAC.
 /// </summary>
@@ -34,8 +35,25 @@ public static class Updater
     // No client-wide timeout: it would cut a slow installer download short. Each call brings its own.
     static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    /// <summary>The check program points this elsewhere.</summary>
+    /// <summary>The check program points these elsewhere.</summary>
     public static string Feed = Repo + "latest/download/latest.json";
+    internal static string Releases = Repo + "download/";
+
+    /// <summary>
+    /// Where a download waits to be installed. Not under %APPDATA%\ProtagonistLabs: Backup Labs backs that up. On the
+    /// phone it is the temporary folder itself, where the app looks for old packages.
+    /// </summary>
+    public static string Folder = OperatingSystem.IsWindows() ? Path.Combine(Path.GetTempPath(), "ProtagonistLabs", "MailLabs") : Path.GetTempPath();
+    static readonly SemaphoreSlim Gate = new(1, 1);   // one download at a time
+    static IProgress<double>? watching;   // who is shown the running download's progress
+    internal static Func<string, Task> Launch = installer =>
+        Process.Start(new ProcessStartInfo(installer, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true })?.WaitForExitAsync() ?? Task.CompletedTask;
+
+    /// <summary>Setup left its uninstaller here: a build run from source downloads nothing by itself.</summary>
+    internal static bool Installed = File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
+
+    /// <summary>The release downloaded, verified and not yet installed: offered until it is.</summary>
+    public static Release? Waiting { get; private set; }
 
     public static bool Failed(Exception ex) =>
         ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException or IOException;
@@ -49,8 +67,10 @@ public static class Updater
         using var response = await Http.SendAsync(request, cts.Token);
         response.EnsureSuccessStatusCode();
         var release = Parse(await response.Content.ReadAsStringAsync(cts.Token));
+        if (Waiting is not null && Waiting.Version != release.Version) Waiting = null;
+        if (OperatingSystem.IsWindows()) Clean(release.Version > Current ? release.SetupName : null);
         if (release.Version <= Current) return null;
-        if (!manual && release.Version == dismissed) return null;
+        if (!manual && !OperatingSystem.IsWindows() && release.Version == dismissed) return null;   // Windows shows its small line instead
         return release;
     }
 
@@ -74,36 +94,99 @@ public static class Updater
         return new Release(new Version(version.Major, version.Minor, Math.Max(0, version.Build)), Text("notes"), setup, size, sha);
     }
 
-    public static void Dismiss(Release release) => dismissed = release.Version;
+    public static void Dismiss(Release release)
+    {
+        dismissed = release.Version;
+        Note("later", release);
+    }
+
+    /// <summary>"Later" was said for this version: it is offered as one small line until it is installed.</summary>
+    public static bool IsLater(Release release) => release.Version == dismissed || File.Exists(Mark("later", release));
+
+    static string Mark(string what, Release release) => Path.Combine(Folder, $"maillabs-{what}-{release.Version}.mark");
+
+    static void Note(string what, Release release)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(Mark(what, release), "");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // then it holds until this run ends
+    }
+
+    public static string PathFor(Release release) => Path.Combine(Folder, release.SetupName);
+
+    /// <summary>
+    /// The download that asks nothing. False on a copy Setup didn't install; throws when the download failed.
+    /// </summary>
+    public static async Task<bool> Prepare(Release release, IProgress<double>? progress = null, CancellationToken token = default)
+    {
+        if (!Installed) return false;
+        await Download(release, progress, token);
+        Waiting = release;
+        return true;
+    }
 
     /// <summary>Downloads the installer, reporting 0..1, and returns its path; one already here and whole is used. Throws IOException when it isn't what was published.</summary>
-    public static async Task<string> Download(Release release, IProgress<double> progress, CancellationToken token)
+    public static async Task<string> Download(Release release, IProgress<double>? progress, CancellationToken token)
     {
-        string path = Path.Combine(Path.GetTempPath(), release.SetupName);
-        if (File.Exists(path) && new FileInfo(path).Length == release.Size)
-            try { Verify(path, release); return path; }
-            catch (IOException) { }   // not what was published: downloaded again
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        cts.CancelAfter(TimeSpan.FromMinutes(30));
-        var url = $"{Repo}download/v{release.Version}/{Uri.EscapeDataString(release.SetupName)}";
-        using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token))
+        if (progress is not null) watching = progress;
+        await Gate.WaitAsync(token);
+        try
         {
-            response.EnsureSuccessStatusCode();
-            await using var source = await response.Content.ReadAsStreamAsync(cts.Token);
-            await using var file = File.Create(path);
-            var buffer = new byte[128 * 1024];
-            long done = 0;
-            int n;
-            while ((n = await source.ReadAsync(buffer, cts.Token)) > 0)
+            if (progress is not null) watching = progress;
+            string path = PathFor(release);
+            if (File.Exists(path) && new FileInfo(path).Length == release.Size)
+                try { await Task.Run(() => Verify(path, release), token); return path; }   // hashed off the UI thread
+                catch (IOException) { }   // not what was published: downloaded again
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(TimeSpan.FromMinutes(30));
+            var url = $"{Releases}v{release.Version}/{Uri.EscapeDataString(release.SetupName)}";
+            Directory.CreateDirectory(Folder);
+            string part = path + ".part";
+            using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token))
             {
-                await file.WriteAsync(buffer.AsMemory(0, n), cts.Token);
-                done += n;
-                if (done > release.Size) break;   // more than was published: stop, Verify refuses it
-                progress.Report((double)done / release.Size);
+                response.EnsureSuccessStatusCode();
+                await using var source = await response.Content.ReadAsStreamAsync(cts.Token);
+                await using var file = File.Create(part);
+                var buffer = new byte[128 * 1024];
+                long done = 0;
+                int n;
+                while ((n = await source.ReadAsync(buffer, cts.Token)) > 0)
+                {
+                    await file.WriteAsync(buffer.AsMemory(0, n), cts.Token);
+                    done += n;
+                    if (done > release.Size) break;   // more than was published: stop, Verify refuses it
+                    watching?.Report((double)done / release.Size);
+                }
+            }
+            Verify(part, release);
+            File.Move(part, path, overwrite: true);
+            return path;
+        }
+        finally
+        {
+            watching = null;
+            Gate.Release();
+        }
+    }
+
+    /// <summary>Setups of other versions are deleted; only the one still wanted stays.</summary>
+    static void Clean(string? keep)
+    {
+        if (!Gate.Wait(0)) return;   // a download is running: next check
+        try
+        {
+            if (!Directory.Exists(Folder)) return;
+            foreach (string file in Directory.GetFiles(Folder))
+            {
+                if (Path.GetFileName(file) == keep || file.EndsWith(".mark")) continue;
+                try { File.Delete(file); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // Setup still running from it
             }
         }
-        Verify(path, release);
-        return path;
+        finally { Gate.Release(); }
     }
 
     public static void Verify(string path, Release release)
@@ -123,7 +206,36 @@ public static class Updater
         }
     }
 
-    /// <summary>Runs the installer silently; it closes this copy, replaces it and starts the new one.</summary>
-    public static void Install(string installer) =>
-        Process.Start(new ProcessStartInfo(installer, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
+    /// <summary>
+    /// Runs the installer silently; it closes this copy, replaces it and starts the new one. The file may have waited for
+    /// days where other programs can write, so it is checked again here and held open until it has started: one that
+    /// changed is deleted, never run (IOException).
+    /// </summary>
+    public static Task Install(string installer, Release release)
+    {
+        using (var held = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (held.Length == release.Size && Convert.ToHexString(SHA256.HashData(held)).Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                return Ended(Launch(installer));
+            }
+        }
+        Waiting = null;
+        File.Delete(installer);
+        throw new IOException(T("The download doesn't match the checksum published for it."));
+    }
+
+    /// <summary>Setup closes this copy before it replaces it: whoever is still here when it ends has not been updated.</summary>
+    static async Task Ended(Task setup)
+    {
+        await setup;
+        throw new IOException(T("Setup closed before it finished."));
+    }
+
+    /// <summary>The checks: as if the app had just started again.</summary>
+    internal static void Restart()
+    {
+        Waiting = null;
+        dismissed = null;
+    }
 }

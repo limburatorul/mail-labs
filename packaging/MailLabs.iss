@@ -105,6 +105,9 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
 
 [Code]
+var
+  Stopped, Installed: Boolean;   { the app was stopped for a silent update; the new files are in }
+
 { The running app (often only in the notification area) holds its files open: stop it before replacing them. }
 procedure StopApp();
 var
@@ -117,7 +120,18 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   StopApp();
+  Stopped := WizardSilent;
   Result := '';
+end;
+
+{ A silent Setup (the app's own update) that ends without installing, a file it could not replace say, has still stopped
+  the app: start the copy that is there again, and it offers the update as before. }
+procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
+begin
+  if Stopped and not Installed and FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    Exec(ExpandConstant('{app}\{#AppExe}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 function InitializeUninstall(): Boolean;
@@ -175,6 +189,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssPostInstall then Installed := True;
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('path') then UserPath(True);
 end;
 

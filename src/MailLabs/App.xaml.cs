@@ -293,7 +293,7 @@ public partial class App : Application
         try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
         catch (WebView2RuntimeNotFoundException)
         {
-            if (MessageBox.Show(Strings.T("Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again."), "Mail Labs", MessageBoxButton.OKCancel, MessageBoxImage.Error) == MessageBoxResult.OK)
+            if (Dialogs.Ask(null, Strings.T("Mail Labs needs Microsoft Edge WebView2, which isn't on this PC. Press OK to download it from Microsoft, then start Mail Labs again."), [Strings.T("OK"), Strings.T("Cancel")]) == 0)
                 Process.Start(new ProcessStartInfo("https://go.microsoft.com/fwlink/p/?LinkId=2124703") { UseShellExecute = true });
             Shutdown();
             return;
