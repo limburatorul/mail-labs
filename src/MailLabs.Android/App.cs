@@ -1017,10 +1017,11 @@ public class App : Avalonia.Application
             // A search, and the flagged ones, go through all the account's folders but the bins.
             long[] places = query.Length > 0 || flagged ? [.. all.Where(x => x.Role is not ("spam" or "trash")).Select(x => x.Id)] : f is null ? [] : [f.Id];
             var msgs = places.Length == 0 ? [] : Store.List(places, query, flagged && query.Length == 0 ? Store.Quick.Flagged : Store.Quick.None, limit: 300);
+            foreach (var m in msgs) m.ShowPlace = places.Length > 1;   // which folder each one is in
             empty.IsVisible = msgs.Count == 0;
             // The sync says something changed every few seconds: the rows are made again only if what they show did.
             var now = new HashCode();
-            foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); now.Add(m.Flagged); }
+            foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); now.Add(m.Flagged); now.Add(m.Folder); }
             if (!swiping && (now.ToHashCode() != shown || rows.ItemsSource is null)) { shown = now.ToHashCode(); rows.ItemsSource = msgs; }
 
             if (split.IsPaneOpen) FillDrawer();   // otherwise when it opens
@@ -1107,6 +1108,11 @@ public class App : Avalonia.Application
         top.Children.Add(Docked(Text(When(m.Date), 12, weight, m.Unread ? Accent : Grey, wrap: false), Side.Right));
         if (m.Unread && Classic) top.Children.Add(Docked(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Accent, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, Side.Left));
         top.Children.Add(Text(m.Sender, Classic ? 15 : 16, Ios ? FontWeight.SemiBold : weight, wrap: false));
+        if (m.Place is { Length: > 0 } place)
+        {
+            var chip = new Border { CornerRadius = new CornerRadius(6), Background = Chosen, Padding = new Thickness(6, 1), Margin = new Thickness(6, 0), MaxWidth = 130, VerticalAlignment = VerticalAlignment.Center, Child = Text(place, 11, wrap: false) };
+            top.Children.Insert(1, Docked(chip, Side.Right));
+        }
         if (m.HasAttachments && !Classic) { var clip = Icon(IconClip, 14, Grey); clip.Margin = new Thickness(6, 0); top.Children.Insert(1, Docked(clip, Side.Right)); }
         var bottom = new DockPanel();
         var star = Icon(IconStar, 18, m.Flagged ? Gold : Line, filled: true);
@@ -1130,8 +1136,8 @@ public class App : Avalonia.Application
         // No grey flash under the finger while scrolling or sliding: the row keeps its colour when touched.
         foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" })
             b.Resources[key] = Ground;
-        AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date));
-        return Swipeable(b, () => Mailer.Archive([m]), () => Mailer.Delete([m]));
+        AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date) + (m.Place.Length > 0 ? ", " + m.Place : ""));
+        return Swipeable(b, () => _ = Mailer.Archive([m]), () => Mailer.Delete([m]));
     }
 
     static string When(DateTimeOffset d)
@@ -1285,7 +1291,7 @@ public class App : Avalonia.Application
             quickStatus.Text = T("Sent");
             quickSend.IsEnabled = true;
         }, Accent);
-        Button keep = IconButton(IconArchive, T("Archive"), () => { Mailer.Archive([m]); Back(); }, Ios ? Accent : null), bin = IconButton(IconDelete, T("Delete"), () => { Mailer.Delete([m]); Back(); }, Ios ? Accent : null);
+        Button keep = IconButton(IconArchive, T("Archive"), () => { _ = Mailer.Archive([m]); Back(); }, Ios ? Accent : null), bin = IconButton(IconDelete, T("Delete"), () => { Mailer.Delete([m]); Back(); }, Ios ? Accent : null);
         Button[] three = [Answer(IconReply, T("Reply"), ComposeMode.Reply), Answer(IconReplyAll, T("Reply all"), ComposeMode.ReplyAll), Answer(IconForward, T("Forward"), ComposeMode.Forward)];
         Panel actions = Classic ? new StackPanel { Orientation = Orientation.Horizontal } : new UniformGrid { Rows = 1 };
         if (Ios) { keep.HorizontalAlignment = bin.HorizontalAlignment = HorizontalAlignment.Center; actions.Children.AddRange([keep, bin]); }   // all in one capsule at the bottom

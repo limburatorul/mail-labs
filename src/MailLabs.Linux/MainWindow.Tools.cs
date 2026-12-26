@@ -204,8 +204,11 @@ public partial class MainWindow
         bool permanent = ends?.Kind == Act.Delete && msgs.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null));
         if (permanent && !await Dialogs.Confirm(this, msgs.Count == 1 ? T("Delete this message for good? It can't be undone.")
             : N(msgs.Count, "Delete this {0} message for good? It can't be undone.", "Delete these {0} messages for good? It can't be undone."), T("Delete"), danger: true)) return;
-        if (await step.Apply(msgs)) { foreach (var r in rows) { r.Color = ColorRule.Of(r); r.Refresh(); } }
+        bool stays = true;
+        var moved = await Mailer.Moved(msgs, async () => stays = await step.Apply(msgs));
+        if (stays) { foreach (var r in rows) { r.Color = ColorRule.Of(r); r.Refresh(); } }
         else Remove(msgs);
+        ShowMoved(moved);
     }
 
     // ---------- saved searches ----------
@@ -537,7 +540,7 @@ public partial class MainWindow
     {
         if (ChosenSender is not { } r) return;
         var msgs = await SenderMail(r);
-        if (msgs.Count > 0) Mailer.Archive(msgs);
+        if (msgs.Count > 0) _ = Mailer.Archive(msgs);
         LoadSenders();
     }
 

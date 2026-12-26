@@ -433,15 +433,25 @@ public static class Mailer
         }
     }
 
-    public static void Archive(IReadOnlyList<Msg> msgs)
+    /// <summary>Does <paramref name="how"/> (a move, a delete, an archive) and says where the messages went: "Moved to Archive". Empty when none
+    /// moved (a paused account, a deletion for good). A server that refuses later says so on the account's line, and they come back.</summary>
+    public static async Task<string> Moved(IReadOnlyList<Msg> msgs, Func<Task> how)
+    {
+        var from = msgs.Select(m => m.Folder).ToList();
+        await how();
+        var to = msgs.Where((m, i) => m.Folder != from[i]).Select(m => m.Folder).Distinct().Select(Store.Folder).OfType<Store.FolderRow>().Select(f => f.Place).Distinct().ToList();
+        return to.Count == 0 ? "" : T("Moved to {0}", string.Join(", ", to));
+    }
+
+    public static Task Archive(IReadOnlyList<Msg> msgs)
     {
         if (S.ArchiveBy == 0)
         {
             foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
                 if (Store.Folder(g.Key) is { } row && Store.FolderByRole(row.Account, "archive") is { } dest) Move(g.ToList(), dest.Id);
-            return;
+            return Task.CompletedTask;
         }
-        _ = ArchiveByDate(msgs.ToList());
+        return ArchiveByDate(msgs.ToList());
     }
 
     /// <summary>Archive/2026 (or Archive/2026/12) by the message's date, the folders made when missing; Archive itself when one can't be.</summary>

@@ -241,6 +241,7 @@
   "More": "その他",
   "Move down": "下へ移動",
   "Move spam to the Spam folder automatically": "迷惑メールを自動的に迷惑メール フォルダーに移動する",
+  "Moved to {0}": "{0} に移動しました",
   "Move to": "移動先",
   "Move up (filters run in order)": "上へ移動 (フィルターは順番に実行されます)",
   "Name": "名前",

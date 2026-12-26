@@ -249,7 +249,29 @@ public static partial class Store
 
     // ---------- folders ----------
 
-    public sealed record FolderRow(long Id, string Account, string Path, string Name, string Role, long UidValidity, long ModSeq, bool Synced);
+    public sealed record FolderRow(long Id, string Account, string Path, string Name, string Role, long UidValidity, long ModSeq, bool Synced)
+    {
+        /// <summary>Its name as the sidebar shows it. Local folders keep their English names in the database: shown in the user's language.</summary>
+        public string Title
+        {
+            get
+            {
+                var english = Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
+                return Role == "inbox" ? T("Inbox") : Name == english ? T(Name) : Name;
+            }
+        }
+
+        /// <summary>Its name where the sidebar isn't there to show what it is in: "Archive › 2026", without the INBOX some servers keep everything under.</summary>
+        public string Place
+        {
+            get
+            {
+                if (Role.Length > 0) return Title;
+                var parts = Path.Split(Get("delim." + Account) is { Length: > 0 } d ? d : "/");
+                return string.Join(" › ", parts.Length > 1 && parts[0].Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? parts[1..] : parts);
+            }
+        }
+    }
 
     static FolderRow ReadFolder(SqliteDataReader r) =>
         new(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetInt64(5), r.GetInt64(6), r.GetInt64(7) != 0);

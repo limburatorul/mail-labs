@@ -40,6 +40,7 @@ public partial class MainWindow
     {
         undoId = id;
         undoMessage = (a, m, original, flag);
+        movedUntil = default;
         UndoText.Text = at - DateTime.Now > TimeSpan.FromMinutes(1) ? T("Scheduled for {0}", DayAndTime(at)) : T("Sending…");
         ShowUndoBar();
         UpdateUndo();
@@ -57,6 +58,19 @@ public partial class MainWindow
         UndoBar.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(ms / 2)));
     }
 
+    DateTime movedUntil;   // the capsule says where messages went until then
+
+    /// <summary>"Moved to Archive" in the capsule for four seconds. Not over a message in its Undo seconds: its button must stay.</summary>
+    void ShowMoved(string text)
+    {
+        if (text.Length == 0 || Store.Outgoing(undoId) is { Error: "" } o && o.SendAt - DateTime.Now <= TimeSpan.FromMinutes(1)) return;
+        movedUntil = DateTime.Now.AddSeconds(4);
+        UndoText.Text = text;
+        UndoButton.Visibility = Visibility.Collapsed;
+        ShowUndoBar();
+        (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(UndoText))?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+
     void HideUndoBar()
     {
         if (UndoBar.Visibility != Visibility.Visible) return;
@@ -67,7 +81,7 @@ public partial class MainWindow
 
     void UpdateUndo()
     {
-        if (UndoBar.Visibility != Visibility.Visible) return;
+        if (UndoBar.Visibility != Visibility.Visible || DateTime.Now < movedUntil) return;
         var o = Store.Outgoing(undoId);
         if (o is null)
         {
@@ -337,8 +351,7 @@ public partial class MainWindow
     {
         var msgs = RowOf(sender).Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
         if (msgs.Count == 0) { SyncStatus.Text = T("This account has no Archive folder."); return; }
-        Remove(msgs);
-        Mailer.Archive(msgs);
+        Shift(msgs, () => Mailer.Archive(msgs));
     }
 
     void QuickDelete_Click(object sender, RoutedEventArgs e)
@@ -347,8 +360,7 @@ public partial class MainWindow
         if (msgs.Count == 0) return;
         if (msgs[0].OutboxId > 0) { foreach (var m in msgs) Outbox.Cancel(m.OutboxId); Remove(msgs); return; }
         if (msgs.Any(m => Store.Folder(m.Folder)?.Role is "trash" or "spam")) { Messages.SelectedItem = (sender as FrameworkElement)?.DataContext; Delete_Click(sender, e); return; }
-        Remove(msgs);
-        Mailer.Delete(msgs);
+        Shift(msgs, () => { Mailer.Delete(msgs); return Task.CompletedTask; });
     }
 
     void QuickRead_Click(object sender, RoutedEventArgs e)

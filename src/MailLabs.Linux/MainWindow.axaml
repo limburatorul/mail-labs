@@ -253,6 +253,11 @@
                       <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Pin}" Foreground="{DynamicResource AccentText}" IsVisible="{Binding Pinned}" />
                     </StackPanel>
                     <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
+                      <!-- Which folder, where the list goes through several (Msg.ShowPlace). -->
+                      <Border DockPanel.Dock="Left" CornerRadius="5" Background="{DynamicResource Well}" Padding="6,0,6,1" Margin="0,0,6,0" MaxWidth="170" VerticalAlignment="Top"
+                              ToolTip.Tip="{Binding Place}" IsVisible="{Binding Place, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Text="{Binding Place}" FontSize="11" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis" />
+                      </Border>
                       <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding TagList}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -283,7 +288,7 @@
                 </Transitions>
               </Border.Transitions>
               <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="UndoText" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
+                <TextBlock x:Name="UndoText" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" MaxWidth="260" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
                 <Button x:Name="UndoButton" Classes="pill primary" Content="{local:T 'Undo'}" Click="Undo_Click" />
               </StackPanel>
             </Border>

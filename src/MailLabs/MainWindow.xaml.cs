@@ -145,9 +145,7 @@ public partial class MainWindow : Window
             var byPath = new Dictionary<string, FolderNode>();
             foreach (var r in mine.OrderBy(r => r.Path.Length))
             {
-                // Local folders keep their English names in the database: shown in the user's language.
-                var english = r.Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
-                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
+                var node = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Title, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
                 node.IsExpanded = s.Expanded.GetValueOrDefault(node.Key, false);
                 byPath[r.Path] = node;
             }
@@ -321,6 +319,7 @@ public partial class MainWindow : Window
             bool conversations = Grouped;
             var sort = SortHere;   // a search keeps the order of the view it was typed in
             list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, text, quick, k, sort: sort, words: false));
+            if (search.Length > 0 || saved is not null || folder?.Id is AllUnread or AllStarred) foreach (var m in list) m.ShowPlace = true;
         }
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -334,7 +333,7 @@ public partial class MainWindow : Window
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
                     o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Renew(n); o.Members = n.Members;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
+                    o.ShowPlace = n.ShowPlace; o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }
@@ -465,6 +464,13 @@ public partial class MainWindow : Window
     }
 
     void RefreshRows() { foreach (var r in Messages.SelectedItems.Cast<Msg>()) r.Refresh(); }
+
+    /// <summary>Takes messages out of the list, moves them as asked, and says where they went.</summary>
+    async void Shift(List<Msg> msgs, Func<Task> how)
+    {
+        Remove(msgs);
+        ShowMoved(await Mailer.Moved(msgs, how));
+    }
 
     /// <summary>Takes messages out of the list at once (moved, deleted) and selects the one that comes next, like Thunderbird.</summary>
     void Remove(List<Msg> gone)
@@ -1109,8 +1115,7 @@ public partial class MainWindow : Window
     {
         var sel = Selected().Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        Mailer.Archive(sel);
+        Shift(sel, () => Mailer.Archive(sel));
     }
 
     void Delete_Click(object sender, RoutedEventArgs e)
@@ -1129,26 +1134,23 @@ public partial class MainWindow : Window
         if (permanent && !Dialogs.Confirm(this, sel.Count == 1 ? T("Delete this message for good? It can't be undone.")
                 : N(sel.Count, "Delete this {0} message for good? It can't be undone.", "Delete these {0} messages for good? It can't be undone."),
                 T("Delete"), danger: true)) return;
-        Remove(sel);
-        Mailer.Delete(sel);
+        Shift(sel, () => { Mailer.Delete(sel); return Task.CompletedTask; });
     }
 
-    async void Spam_Click(object sender, RoutedEventArgs e)
+    void Spam_Click(object sender, RoutedEventArgs e)
     {
         var sel = Selected().Where(m => Store.Folder(m.Folder)?.Role != "spam").ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        await Mailer.MarkSpam(sel, true);
+        Shift(sel, () => Mailer.MarkSpam(sel, true));
     }
 
-    async void NotSpam_Click(object sender, RoutedEventArgs e)
+    void NotSpam_Click(object sender, RoutedEventArgs e)
     {
         var sel = Selected();
         if (sel.Count == 0 && current is not null) sel = [current];
         sel = sel.Where(m => Store.Folder(m.Folder)?.Role == "spam").ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        await Mailer.MarkSpam(sel, false);
+        Shift(sel, () => Mailer.MarkSpam(sel, false));
     }
 
     void SpamToggle_Click(object sender, RoutedEventArgs e)
@@ -1191,7 +1193,7 @@ public partial class MainWindow : Window
             var path = n.Path.Length > 0 ? n.Path : n.Name;
             var item = new MenuItem { Header = accs.Count > 1 ? s.Accounts.FirstOrDefault(a => a.Id == n.AccountId)?.Title + " › " + path : path, Tag = n.Id };
             var acc = n.AccountId;
-            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != (long)item.Tag).ToList(); Remove(list); Mailer.Move(list, (long)item.Tag); };
+            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != (long)item.Tag).ToList(); Shift(list, () => { Mailer.Move(list, (long)item.Tag); return Task.CompletedTask; }); };
             MoveMenu.Items.Add(item);
         }
         TagMenu.Items.Clear();
@@ -1491,8 +1493,7 @@ public partial class MainWindow : Window
         e.Handled = true;
         if ((sender as TreeViewItem)?.DataContext is not FolderNode { Id: > 0 } node || e.Data.GetData("MailLabs.Msgs") is not List<Msg> ms) return;
         var list = ms.Where(m => m.Folder != node.Id && Store.Folder(m.Folder)?.Account == node.AccountId).ToList();   // another account's messages stay
-        Remove(list);
-        Mailer.Move(list, node.Id);
+        Shift(list, () => { Mailer.Move(list, node.Id); return Task.CompletedTask; });
     }
 
     async void Window_Drop(object sender, DragEventArgs e)

@@ -357,7 +357,7 @@ public partial class MainWindow
     {
         if (PersonOf(sender) is not { } v) return;
         var msgs = await Task.Run(() => Senders.Messages(v.Address));
-        Mailer.Archive(msgs);
+        _ = Mailer.Archive(msgs);
     }
 
     async void Person_ReadAll(object sender, RoutedEventArgs e)
@@ -629,7 +629,10 @@ public partial class MainWindow
         if (q.Actions.Any(a => a.Kind == Act.Delete) && sel.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null))
             && !Dialogs.Confirm(this, sel.Count == 1 ? T("Delete this message for good? It can't be undone.")
                 : N(sel.Count, "Delete this {0} message for good? It can't be undone.", "Delete these {0} messages for good? It can't be undone."), T("Delete"), danger: true)) return;
-        if (!await q.Apply(sel)) Remove(sel);
-        else RefreshRows();
+        bool stays = true;
+        var moved = await Mailer.Moved(sel, async () => stays = await q.Apply(sel));
+        if (stays) RefreshRows();
+        else Remove(sel);
+        ShowMoved(moved);
     }
 }

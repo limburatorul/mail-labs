@@ -49,7 +49,7 @@ public static class Senders
     public static List<Msg> Delete(string addr, string? account = null) { var l = Messages(addr, account); Mailer.Delete(l); return l; }
 
     /// <summary>To each account's Archive; mail already there, or in accounts without one, stays.</summary>
-    public static List<Msg> Archive(string addr, string? account = null) { var l = Messages(addr, account); Mailer.Archive(l); return l; }
+    public static List<Msg> Archive(string addr, string? account = null) { var l = Messages(addr, account); _ = Mailer.Archive(l); return l; }
 
     public static void MarkRead(string addr, string? account = null) => Mailer.SetFlag(Messages(addr, account), MF.Seen, true);
 

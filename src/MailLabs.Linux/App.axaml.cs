@@ -30,7 +30,9 @@ public static class Motion
             Setters =
             {
                 new Avalonia.Styling.Setter(Avalonia.Visual.OpacityProperty, opacity),
-                new Avalonia.Styling.Setter(Avalonia.Visual.RenderTransformProperty, Avalonia.Media.Transformation.TransformOperations.Parse(FormattableString.Invariant($"translate({x}px,{y}px)"))),
+// not RenderTransform itself: Avalonia has no animator for it, and RunAsync throws
+                new Avalonia.Styling.Setter(Avalonia.Media.TranslateTransform.XProperty, x),
+                new Avalonia.Styling.Setter(Avalonia.Media.TranslateTransform.YProperty, y),
             },
         };
         _ = new Avalonia.Animation.Animation { Duration = Base, Easing = new Avalonia.Animation.Easings.CubicEaseOut(), Children = { At(0, 0, dx, dy), At(1, 1, 0, 0) } }.RunAsync(e);

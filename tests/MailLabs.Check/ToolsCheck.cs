@@ -303,7 +303,14 @@ static class ToolsCheck
         // ---- notes ----
         var noted = Store.Message(Put(inbox, Mail("ana@friend.org", "Plans")))!;
         MessageNotes.Set(noted, "call her back");
-        Mailer.Move([noted], archive);
+        noted.ShowPlace = true;
+        check(noted.Place == "Inbox", "search rows: the folder a message is in");
+        var told = Mailer.Moved([noted], () => { Mailer.Move([noted], archive); return Task.CompletedTask; }).Result;
+        check(noted.Place == "Archive" && told == "Moved to Archive", $"moves: the row and the notice say where it went ({noted.Place}; {told})");
+        check(Mailer.Moved([noted], () => Task.CompletedTask).Result == "", "moves: nothing is said when nothing moved");
+        long year = Store.EnsureFolder(Store.Folder(archive)!.Account, "INBOX/Archive/2026", "2026", "");
+        check(Store.Folder(year)!.Place == "Archive › 2026", "folders: a nested one says what it is in");
+        Store.DeleteFolder(year);
         var moved = Store.Message(noted.Id)!;
         check(moved.Folder == archive && MessageNotes.Get(moved) == "call her back" && Store.List([archive], "", Store.Quick.None).Single(m => m.Id == noted.Id).HasNote, "notes: survive a move, shown on the row");
         var again = Mail("ana@friend.org", "Plans");

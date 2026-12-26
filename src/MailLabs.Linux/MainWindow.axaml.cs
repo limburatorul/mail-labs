@@ -127,9 +127,7 @@ public partial class MainWindow : Window
             var byPath = new Dictionary<string, FolderNode>();
             foreach (var r in mine.OrderBy(r => r.Path.Length))
             {
-                // Local folders keep their English names in the database: shown in the user's language.
-                var english = r.Role switch { "sent" => /*T*/ "Sent", "drafts" => /*T*/ "Drafts", "trash" => /*T*/ "Trash", "spam" => /*T*/ "Spam", "archive" => /*T*/ "Archive", _ => null };
-                var node = byPath[r.Path] = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Role == "inbox" ? T("Inbox") : r.Name == english ? T(r.Name) : r.Name, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
+                var node = byPath[r.Path] = new FolderNode { Id = r.Id, AccountId = a.Id, Path = r.Path, Name = r.Title, Role = r.Role, Unread = counts.GetValueOrDefault(r.Id) };
                 node.IsExpanded = s.Expanded.GetValueOrDefault(node.Key, false);
             }
             foreach (var r in mine)
@@ -292,6 +290,7 @@ public partial class MainWindow : Window
             list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, search, quick, k, sort: sort, words: false));
         }
         if (version != listVersion) return;
+        if (search.Length > 0 || folder?.Id is AllUnread or AllStarred or <= SearchBase) foreach (var m in list) m.ShowPlace = true;
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
         if (keep && Messages.ItemsSource is List<Msg> old)
         {
@@ -304,7 +303,7 @@ public partial class MainWindow : Window
                     var n = list[i];
                     if (n.Members is { } mem) mem[mem.IndexOf(n)] = o;
                     o.Flags = n.Flags; o.Tags = n.Tags; o.Folder = n.Folder; o.Renew(n); o.Members = n.Members; o.Pinned = n.Pinned;
-                    o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
+                    o.ShowPlace = n.ShowPlace; o.HasNote = n.HasNote; o.Muted = n.Muted; o.RemindAt = n.RemindAt;
                     o.Refresh();
                     list[i] = o;
                 }
@@ -413,6 +412,13 @@ public partial class MainWindow : Window
     List<Msg> Selected() => [.. Rows().SelectMany(m => m.Members ?? [m])];
 
     void RefreshRows() { foreach (var r in Rows()) { r.Color = ColorRule.Of(r); r.Refresh(); } }
+
+    /// <summary>Takes messages out of the list, moves them as asked, and says where they went.</summary>
+    async void Shift(List<Msg> msgs, Func<Task> how)
+    {
+        Remove(msgs);
+        ShowMoved(await Mailer.Moved(msgs, how));
+    }
 
     /// <summary>Takes messages out of the list at once (moved, deleted) and selects the one that comes next.</summary>
     void Remove(List<Msg> gone)
@@ -921,8 +927,7 @@ public partial class MainWindow : Window
     {
         var sel = Selected().Where(m => Store.Folder(m.Folder) is { } f && Store.FolderByRole(f.Account, "archive") is { } a && a.Id != f.Id).ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        Mailer.Archive(sel);
+        Shift(sel, () => Mailer.Archive(sel));
     }
 
     async void Delete_Click(object? sender, RoutedEventArgs e)
@@ -940,26 +945,23 @@ public partial class MainWindow : Window
         bool permanent = sel.Any(m => Store.Folder(m.Folder) is { } f && (f.Role is "trash" or "spam" || Store.FolderByRole(f.Account, "trash") is null));
         if (permanent && !await Dialogs.Confirm(this, sel.Count == 1 ? T("Delete this message for good? It can't be undone.")
             : N(sel.Count, "Delete this {0} message for good? It can't be undone.", "Delete these {0} messages for good? It can't be undone."), T("Delete"), danger: true)) return;
-        Remove(sel);
-        Mailer.Delete(sel);
+        Shift(sel, () => { Mailer.Delete(sel); return Task.CompletedTask; });
     }
 
-    async void Spam_Click(object? sender, RoutedEventArgs e)
+    void Spam_Click(object? sender, RoutedEventArgs e)
     {
         var sel = Selected().Where(m => Store.Folder(m.Folder)?.Role != "spam").ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        await Mailer.MarkSpam(sel, true);
+        Shift(sel, () => Mailer.MarkSpam(sel, true));
     }
 
-    async void NotSpam_Click(object? sender, RoutedEventArgs e)
+    void NotSpam_Click(object? sender, RoutedEventArgs e)
     {
         var sel = Selected();
         if (sel.Count == 0 && current is not null) sel = [current];
         sel = sel.Where(m => Store.Folder(m.Folder)?.Role == "spam").ToList();
         if (sel.Count == 0) return;
-        Remove(sel);
-        await Mailer.MarkSpam(sel, false);
+        Shift(sel, () => Mailer.MarkSpam(sel, false));
     }
 
     void SpamToggle_Click(object? sender, RoutedEventArgs e)
@@ -981,7 +983,7 @@ public partial class MainWindow : Window
             var path = n.Path.Length > 0 ? n.Path : n.Name;
             var item = new MenuItem { Header = accs.Count > 1 ? s.Accounts.FirstOrDefault(a => a.Id == n.AccountId)?.Title + " › " + path : path };
             var (id, acc) = (n.Id, n.AccountId);
-            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != id).ToList(); Remove(list); Mailer.Move(list, id); };
+            item.Click += (_, _) => { var list = Selected().Where(m => Store.Folder(m.Folder)?.Account == acc && m.Folder != id).ToList(); Shift(list, () => { Mailer.Move(list, id); return Task.CompletedTask; }); };
             moves.Add(item);
         }
         MoveMenu.ItemsSource = moves;

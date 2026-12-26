@@ -278,6 +278,10 @@ public sealed partial class Msg : Notify
 
     /// <summary>With conversations on, the list shows one row per conversation: its messages here, newest first (this one too).</summary>
     public List<Msg>? Members { get; set; }
+    /// <summary>The list goes through several folders (a search, Unread, Starred): each row says which one its message is in.</summary>
+    public bool ShowPlace { get; set; }
+    /// <summary>The folder, for the row; a conversation's messages can be in more than one. Empty where the list is one folder's.</summary>
+    public string Place => !ShowPlace ? "" : string.Join(", ", (Members ?? [this]).Select(m => m.Folder).Distinct().Select(Store.Folder).OfType<Store.FolderRow>().Select(f => f.Place).Distinct());
     public int Count => Members?.Count ?? 1;
     public string CountText => Count > 1 ? Count.ToString(CultureInfo.CurrentCulture) : "";
     public bool Unread => Members?.Any(x => !x.flags.HasFlag(MF.Seen)) ?? !flags.HasFlag(MF.Seen);
