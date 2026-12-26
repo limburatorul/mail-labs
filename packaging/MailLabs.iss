@@ -102,9 +102,63 @@ Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueN
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; An update started from inside the app is silent: start the new version again.
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ComesBackOpen
+Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait; Check: ComesBackInTray
 
 [Code]
+{ How the app was before Setup closed it, so that a silent install (the app's own update, or Launchpad's) leaves it the same
+  way: a window comes back as a window, an app that sat in the notification area goes back there, a closed one stays closed. }
+function FindWindowExW(Parent, After: HWND; ClassName, Title: Cardinal): HWND; external 'FindWindowExW@user32.dll stdcall';
+function IsWindowVisible(Wnd: HWND): BOOL; external 'IsWindowVisible@user32.dll stdcall';
+function GetWindowTextLengthW(Wnd: HWND): Integer; external 'GetWindowTextLengthW@user32.dll stdcall';
+function GetWindowLongW(Wnd: HWND; Index: Integer): Longint; external 'GetWindowLongW@user32.dll stdcall';
+function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: Cardinal): Cardinal; external 'GetWindowThreadProcessId@user32.dll stdcall';
+function OpenProcess(Access: Cardinal; Inherit: BOOL; ProcessId: Cardinal): THandle; external 'OpenProcess@kernel32.dll stdcall';
+function QueryFullProcessImageNameW(Process: THandle; Flags: Cardinal; Name: String; var Size: Cardinal): BOOL; external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+
+var
+  WasRunning, WasOpen: Boolean;
+
+procedure NoteWindows(Exe: String);
+var
+  Wnd: HWND;
+  ProcessId, Size: Cardinal;
+  Process: THandle;
+  Name: String;
+begin
+  Wnd := FindWindowExW(0, 0, 0, 0);
+  while Wnd <> 0 do
+  begin
+    ProcessId := 0;
+    GetWindowThreadProcessId(Wnd, ProcessId);
+    Process := OpenProcess($1000, False, ProcessId);  { PROCESS_QUERY_LIMITED_INFORMATION }
+    if Process <> 0 then
+    begin
+      Size := 1024;
+      Name := StringOfChar(' ', Size);
+      if QueryFullProcessImageNameW(Process, 0, Name, Size) then if CompareText(ExtractFileName(Copy(Name, 1, Size)), Exe) = 0 then
+      begin
+        WasRunning := True;
+        { on the screen or minimized, with a title, and not a tool window (a flyout, a tooltip, a desktop widget) }
+        if IsWindowVisible(Wnd) then if (GetWindowTextLengthW(Wnd) > 0) and ((GetWindowLongW(Wnd, -20) and $80) = 0) then WasOpen := True;
+      end;
+      CloseHandle(Process);
+    end;
+    Wnd := FindWindowExW(0, Wnd, 0, 0);
+  end;
+end;
+
+function ComesBackOpen(): Boolean;
+begin
+  Result := WizardSilent and WasOpen;
+end;
+
+function ComesBackInTray(): Boolean;
+begin
+  Result := WizardSilent and WasRunning and not WasOpen;
+end;
+
 var
   Stopped, Installed: Boolean;   { the app was stopped for a silent update; the new files are in }
 
@@ -119,6 +173,13 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  NoteWindows('{#AppExe}');
+  { a command (--do, a script's) is MailLabs.exe too: without the app's mutex (Automation.MutexName) it was not running }
+  if not CheckForMutexes('Global\MailLabs.Single-' + GetUserNameString) then
+  begin
+    WasRunning := False;
+    WasOpen := False;
+  end;
   StopApp();
   Stopped := WizardSilent;
   Result := '';
@@ -128,10 +189,12 @@ end;
   the app: start the copy that is there again, and it offers the update as before. }
 procedure DeinitializeSetup();
 var
+  Again: String;
   ResultCode: Integer;
 begin
-  if Stopped and not Installed and FileExists(ExpandConstant('{app}\{#AppExe}')) then
-    Exec(ExpandConstant('{app}\{#AppExe}'), '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  if not WasOpen then Again := '--tray';
+  if Stopped and WasRunning and not Installed and FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    Exec(ExpandConstant('{app}\{#AppExe}'), Again, '', SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 function InitializeUninstall(): Boolean;
