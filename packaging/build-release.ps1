@@ -107,7 +107,10 @@ if ($Linux) {
 }
 
 if ($Publish) {
-    gh release create "v$version" @assets --repo $repo --title "Mail Labs $version" --notes $Notes
+    # From a file: Windows PowerShell breaks an argument with quotation marks in it.
+    $notesFile = "$root\publish\notes.md"
+    [IO.File]::WriteAllText($notesFile, $Notes, (New-Object Text.UTF8Encoding $false))
+    gh release create "v$version" @assets --repo $repo --title "Mail Labs $version" --notes-file $notesFile
     if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
     "released: https://github.com/$repo/releases/tag/v$version"
 }
