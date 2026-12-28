@@ -76,6 +76,8 @@ tr.AddToPath=mail-labs'i PATH'e ekle (betikler için)
 Source: "..\publish\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
+; what a silent install starts when the app sat in the notification area: explorer.exe passes no arguments, a shortcut does
+Name: "{app}\{#AppName} tray"; Filename: "{app}\{#AppExe}"; Parameters: "--tray"
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{group}\{cm:UninstallProgram,{#AppName}}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
@@ -100,10 +102,11 @@ Root: HKCU; Subkey: "Software\Clients\Mail\Mail Labs\Capabilities\URLAssociation
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "{#AppName}"; ValueData: "Software\Clients\Mail\Mail Labs\Capabilities"; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Through explorer.exe, so that the app starts as the signed-in user even when Setup runs elevated, as Launchpad runs it.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppExe}"""; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; An update started from inside the app is silent: start the new version again.
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ComesBackOpen
-Filename: "{app}\{#AppExe}"; Parameters: "--tray"; Flags: nowait; Check: ComesBackInTray
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppExe}"""; Flags: nowait runasoriginaluser; Check: ComesBackOpen
+Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppName} tray.lnk"""; Flags: nowait runasoriginaluser; Check: ComesBackInTray
 
 [Code]
 { How the app was before Setup closed it, so that a silent install (the app's own update, or Launchpad's) leaves it the same
@@ -192,9 +195,12 @@ var
   Again: String;
   ResultCode: Integer;
 begin
-  if not WasOpen then Again := '--tray';
   if Stopped and WasRunning and not Installed and FileExists(ExpandConstant('{app}\{#AppExe}')) then
-    Exec(ExpandConstant('{app}\{#AppExe}'), Again, '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  begin
+    Again := ExpandConstant('{app}\{#AppName} tray.lnk');
+    if WasOpen or not FileExists(Again) then Again := ExpandConstant('{app}\{#AppExe}');
+    ExecAsOriginalUser(ExpandConstant('{win}\explorer.exe'), '"' + Again + '"', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+  end;
 end;
 
 function InitializeUninstall(): Boolean;
