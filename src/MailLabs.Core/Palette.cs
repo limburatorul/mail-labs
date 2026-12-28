@@ -37,6 +37,20 @@ public sealed record Palette(string Key, string Name, bool Dark, string Accent, 
     public static Palette[] With(Palette? own) => own is null ? All : [.. All, own with { Key = "custom", Name = T("My theme") }];
 }
 
+/// <summary>The label with a message's folder on its row (Msg.Place): dark text on one of these light colours, the same in every theme.</summary>
+public static class FolderLabel
+{
+    public const string Ink = "#1D1D1F";
+    /// <summary>The first is the one until another is chosen.</summary>
+    public static readonly (string Hex, string Name)[] Colors =
+    [
+        ("#FFE58A", /*T*/ "Yellow"), ("#FFC78A", /*T*/ "Orange"), ("#FFB3AD", /*T*/ "Red"), ("#FFBFDC", /*T*/ "Pink"), ("#DCC6FF", /*T*/ "Purple"),
+        ("#B5D8FF", /*T*/ "Blue"), ("#A3E4E0", /*T*/ "Teal"), ("#B5E8B0", /*T*/ "Green"), ("#D5D8DD", /*T*/ "Gray"),
+    ];
+    /// <summary>The chosen colour; the first for none, or for one typed by hand into settings.json that isn't here.</summary>
+    public static string Of(Settings s) => (Colors.FirstOrDefault(c => c.Hex == s.FolderLabelColor).Hex) ?? Colors[0].Hex;
+}
+
 /// <summary>
 /// A theme of the phone's app, light and dark. The first is the app's own look; iOS and Material are looks of their own, drawn
 /// differently throughout (App.cs), and the four between are the colours of one more. Material's colours are Material Design 3's baseline.

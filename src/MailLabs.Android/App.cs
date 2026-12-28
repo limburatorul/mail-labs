@@ -65,7 +65,7 @@ public class App : Avalonia.Application
         look = PhoneTheme.All.FirstOrDefault(t => t.Key == S.PhoneTheme) ?? PhoneTheme.All[0];
         RequestedThemeVariant = S.Theme switch { "light" => ThemeVariant.Light, "dark" => ThemeVariant.Dark, _ => ThemeVariant.Default };
         var c = ActualThemeVariant == ThemeVariant.Dark ? look.Dark : look.Light;
-        foreach (var (brush, colour) in new[] { (Accent, c.Accent), (Grey, c.Muted), (Chosen, c.Chosen), (Ground, c.Ground), (Pane, c.Pane), (Ink, c.Text), (OnButton, c.OnButton) })
+        foreach (var (brush, colour) in new[] { (Accent, c.Accent), (Grey, c.Muted), (Chosen, c.Chosen), (Ground, c.Ground), (Pane, c.Pane), (Ink, c.Text), (OnButton, c.OnButton), (Label, FolderLabel.Of(S)) })
             brush.Color = Color.Parse(colour);
         Floating.Color = ActualThemeVariant == ThemeVariant.Dark && Ios ? Pane.Color : Ground.Color;   // the glass of the bar at the bottom
 
@@ -152,13 +152,15 @@ public class App : Avalonia.Application
         }
         Avalonia.Controls.RadioButton Option(string group, string name, Control content, bool on, Action set)
         {
-            var r = new Avalonia.Controls.RadioButton { GroupName = group, Content = content, IsChecked = on, MinHeight = 48, VerticalContentAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var r = new Avalonia.Controls.RadioButton { GroupName = group, Content = content, IsChecked = on, MinHeight = 48, VerticalContentAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(r, name);   // the control draws its circle in the top 32: what stands beside it is 32 high too
             if (on && group == focused) r.AttachedToVisualTree += (_, _) => r.Focus();   // where the finger or the screen reader was
             r.IsCheckedChanged += (_, _) => { if (r.IsChecked == true) Dispatcher.UIThread.Post(() => Choose(set, group)); };
             return r;
         }
         Control Named(string name, double size = 16) => new Border { Height = 32, Child = new TextBlock { Text = name, FontSize = size, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center } };
+        Control Dot(string hex, string name) => new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0),
+            Children = { new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.Parse(hex)), VerticalAlignment = VerticalAlignment.Center }, Named(name) } };
         static PhoneTheme Theme(string key) => PhoneTheme.All.First(t => t.Key == key);
 
         bool dark = Avalonia.Application.Current!.ActualThemeVariant == ThemeVariant.Dark;
@@ -172,14 +174,20 @@ public class App : Avalonia.Application
         {
             var colours = new UniformGrid { Columns = 2 };
             foreach (var t in PhoneTheme.All.Where(t => t.Key is not ("" or "ios" or "material")))
-                colours.Children.Add(Option("colour", t.Name, new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0),
-                    Children = { new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.Parse(t.Light.Button)), VerticalAlignment = VerticalAlignment.Center }, Named(t.Name) } }, t == look, () => S.PhoneTheme = t.Key));
+                colours.Children.Add(Option("colour", t.Name, Dot(t.Light.Button, t.Name), t == look, () => S.PhoneTheme = t.Key));
             body.Children.Add(Group(new StackPanel { Children = { Text(T("Color"), 14, FontWeight.SemiBold, Grey), colours } }));
         }
         var modes = new StackPanel();
         foreach (var (key, name) in new[] { ("system", T("Follow the system")), ("light", T("Light")), ("dark", T("Dark")) })
             modes.Children.Add(Option("mode", name, Named(name), S.Theme == key, () => S.Theme = key));
         body.Children.Add(Group(modes));
+        // Each colour with its label beside it, on a light card and on a dark one.
+        Control Sample(string hex, string card) => new Border { Background = new SolidColorBrush(Color.Parse(card)), BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 5), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+            Child = new Border { CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.Parse(hex)), Padding = new Thickness(6, 1), Child = Text(T("Inbox"), 11, color: LabelInk, wrap: false) } };
+        var labels = new StackPanel();
+        foreach (var (hex, name) in FolderLabel.Colors)
+            labels.Children.Add(Option("label", T(name), new DockPanel { Children = { Docked(Sample(hex, "#000000"), Side.Right), Docked(Sample(hex, "#FFFFFF"), Side.Right), Dot(hex, T(name)) } }, hex == FolderLabel.Of(S), () => S.FolderLabelColor = hex));
+        body.Children.Add(Group(new StackPanel { Children = { Text(T("Folder labels"), 14, FontWeight.SemiBold, Grey), labels } }));
         Show(BackPage(T("Theme"), new ScrollViewer { Content = body }));
     }
 
@@ -349,8 +357,8 @@ public class App : Avalonia.Application
     }
 
     // The theme's, coloured by Paint.
-    static readonly SolidColorBrush Accent = new(), Grey = new(), Chosen = new(), Ground = new(), Pane = new(), Ink = new(), OnButton = new(), Floating = new();
-    static readonly IBrush Red = new SolidColorBrush(Color.FromRgb(0xd1, 0x34, 0x38)),
+    static readonly SolidColorBrush Accent = new(), Grey = new(), Chosen = new(), Ground = new(), Pane = new(), Ink = new(), OnButton = new(), Floating = new(), Label = new();
+    static readonly IBrush LabelInk = new SolidColorBrush(Color.Parse(FolderLabel.Ink)), Red = new SolidColorBrush(Color.FromRgb(0xd1, 0x34, 0x38)),
         Line = new SolidColorBrush(Color.FromArgb(0x28, 0x80, 0x80, 0x80)), Green = new SolidColorBrush(Color.FromRgb(0x10, 0x7c, 0x41)),
         Gold = new SolidColorBrush(Color.FromRgb(0xc1, 0x9c, 0x00));
 
@@ -1110,7 +1118,7 @@ public class App : Avalonia.Application
         top.Children.Add(Text(m.Sender, Classic ? 15 : 16, Ios ? FontWeight.SemiBold : weight, wrap: false));
         if (m.Place is { Length: > 0 } place)
         {
-            var chip = new Border { CornerRadius = new CornerRadius(6), Background = Chosen, Padding = new Thickness(6, 1), Margin = new Thickness(6, 0), MaxWidth = 130, VerticalAlignment = VerticalAlignment.Center, Child = Text(place, 11, wrap: false) };
+            var chip = new Border { CornerRadius = new CornerRadius(6), Background = Label, Padding = new Thickness(6, 1), Margin = new Thickness(6, 0), MaxWidth = 130, VerticalAlignment = VerticalAlignment.Center, Child = Text(place, 11, color: LabelInk, wrap: false) };
             top.Children.Insert(1, Docked(chip, Side.Right));
         }
         if (m.HasAttachments && !Classic) { var clip = Icon(IconClip, 14, Grey); clip.Margin = new Thickness(6, 0); top.Children.Insert(1, Docked(clip, Side.Right)); }

@@ -75,6 +75,27 @@ public partial class SettingsWindow : Window
         VersionText.Text = T("Mail Labs {0}. New versions come from github.com/limburatorul/mail-labs and are checked every hour.", Updater.Current);
         ShowWaiting();
         BuildThemePicker();
+        foreach (var (hex, name) in FolderLabel.Colors)
+        {
+            var b = new RadioButton { Style = (Style)FindResource("Swatch"), Background = ColorBrush.Of(hex), GroupName = "Label", ToolTip = T(name), IsChecked = hex == FolderLabel.Of(s) };
+            System.Windows.Automation.AutomationProperties.SetName(b, T(name));
+            b.Checked += (_, _) => { s.FolderLabelColor = hex; s.Save(); Theme.Apply(s.Theme); };
+            LabelPicker.Children.Add(b);
+        }
+        // Every colour as it looks on a light card and on a dark one, in the picker's order.
+        foreach (var p in Palette.All.Where(p => p.Key is "light" or "dark"))
+        {
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 };
+            foreach (var (hex, name) in FolderLabel.Colors)
+                grid.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(5), Background = ColorBrush.Of(hex), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = T(name), FontSize = 11, Foreground = ColorBrush.Of(FolderLabel.Ink) },
+                });
+            var card = new Border { Child = grid, Background = ColorBrush.Of(p.Card), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Margin = new Thickness(12, 0, 0, 0), BorderThickness = new Thickness(1), ToolTip = p.Name };
+            card.SetResourceReference(Border.BorderBrushProperty, "Hairline");
+            LabelSamples.Children.Add(card);
+        }
         var start = s.CustomTheme ?? Theme.Current;
         CustomAccent.Text = start.Accent; CustomGround.Text = start.Ground; CustomCard.Text = start.Card; CustomDark.IsChecked = start.Dark;
         InboxCategories.IsChecked = s.InboxCategories;

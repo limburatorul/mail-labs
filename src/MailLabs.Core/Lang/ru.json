@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "Подписано как {0}, но другим сертификатом, чем раньше: возможно, это кто-то другой.",
   "A file is still uploading: send the message when it's done, so its link is in it.": "Файл ещё загружается: отправьте письмо, когда загрузка закончится, чтобы в нём была ссылка.",
   "Setup closed before it finished.": "Программа установки закрылась, не завершив работу.",
-  "Couldn't download {0}: {1}": "Не удалось загрузить {0}: {1}"
+  "Couldn't download {0}: {1}": "Не удалось загрузить {0}: {1}",
+  "Folder labels": "Метки папок",
+  "The folder shown on a message in search and in the views that gather several folders.": "Папка, которая показывается у письма в поиске и в представлениях, объединяющих несколько папок."
 }

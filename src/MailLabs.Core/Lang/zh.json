@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "以 {0} 的名义签名，但证书与之前不同：可能是其他人。",
   "A file is still uploading: send the message when it's done, so its link is in it.": "文件仍在上传：请在完成后再发送邮件，以便包含其链接。",
   "Setup closed before it finished.": "安装程序在完成前已关闭。",
-  "Couldn't download {0}: {1}": "无法下载 {0}：{1}"
+  "Couldn't download {0}: {1}": "无法下载 {0}：{1}",
+  "Folder labels": "文件夹标签",
+  "The folder shown on a message in search and in the views that gather several folders.": "在搜索以及汇集多个文件夹的视图中，邮件上显示的文件夹。"
 }

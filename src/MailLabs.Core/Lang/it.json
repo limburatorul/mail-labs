@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "Firmato come {0}, ma con un certificato diverso da prima: potrebbe essere qualcun altro.",
   "A file is still uploading: send the message when it's done, so its link is in it.": "Un file è ancora in caricamento: invia il messaggio quando ha finito, così conterrà il link.",
   "Setup closed before it finished.": "L’installazione si è chiusa prima di terminare.",
-  "Couldn't download {0}: {1}": "Impossibile scaricare {0}: {1}"
+  "Couldn't download {0}: {1}": "Impossibile scaricare {0}: {1}",
+  "Folder labels": "Etichette delle cartelle",
+  "The folder shown on a message in search and in the views that gather several folders.": "La cartella mostrata su un messaggio nella ricerca e nelle viste che riuniscono più cartelle."
 }

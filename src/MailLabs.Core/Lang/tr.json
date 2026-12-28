@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "{0} olarak imzalanmış, ancak öncekinden farklı bir sertifikayla: başka biri olabilir.",
   "A file is still uploading: send the message when it's done, so its link is in it.": "Bir dosya hâlâ yükleniyor: bağlantısı iletide olsun diye bitince gönderin.",
   "Setup closed before it finished.": "Kurulum tamamlanmadan kapandı.",
-  "Couldn't download {0}: {1}": "{0} indirilemedi: {1}"
+  "Couldn't download {0}: {1}": "{0} indirilemedi: {1}",
+  "Folder labels": "Klasör etiketleri",
+  "The folder shown on a message in search and in the views that gather several folders.": "Aramada ve birden çok klasörü bir araya getiren görünümlerde iletinin üzerinde gösterilen klasör."
 }

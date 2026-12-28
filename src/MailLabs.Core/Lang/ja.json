@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "{0} としての署名ですが、以前とは別の証明書です。別人の可能性があります。",
   "A file is still uploading: send the message when it's done, so its link is in it.": "ファイルをまだアップロード中です。リンクが入るように、完了してからメッセージを送信してください。",
   "Setup closed before it finished.": "セットアップは完了する前に終了しました。",
-  "Couldn't download {0}: {1}": "{0} をダウンロードできませんでした: {1}"
+  "Couldn't download {0}: {1}": "{0} をダウンロードできませんでした: {1}",
+  "Folder labels": "フォルダーのラベル",
+  "The folder shown on a message in search and in the views that gather several folders.": "検索と、複数のフォルダーをまとめたビューで、メッセージに表示されるフォルダーです。"
 }

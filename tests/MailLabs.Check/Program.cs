@@ -571,6 +571,8 @@ TransferCheck.Run(Check);
         double worst = grounds.Min(g => Math.Min(Ratio(text0, g), Ratio(Mix(g, on, 0.6), g)));
         Check(worst >= 4.5 && (Ratio(white, accent) >= 4.5 || brightAccent.Contains(t.Key)) && Ratio(accentText, tint) >= 4.5, $"theme {t.Key} reads (text {worst:0.0}, on accent {Ratio(white, accent):0.0}, accent on tint {Ratio(accentText, tint):0.0})");
     }
+    Check(FolderLabel.Colors.All(c => Ratio(Rgb(FolderLabel.Ink), Rgb(c.Hex)) >= 4.5) && FolderLabel.Of(new()) == "#FFE58A"
+        && FolderLabel.Of(new() { FolderLabelColor = "#B5D8FF" }) == "#B5D8FF" && FolderLabel.Of(new() { FolderLabelColor = "nonsense" }) == "#FFE58A", "folder labels read in every colour; yellow until another is chosen");
     // The phone's, but for its first look, which keeps the colours it always had.
     foreach (var t in PhoneTheme.All.Skip(1))
         foreach (var (mode, c) in new[] { ("light", t.Light), ("dark", t.Dark) })

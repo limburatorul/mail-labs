@@ -1174,5 +1174,7 @@
   "Signed as {0}, but with another certificate than before: it may be someone else.": "以 {0} 的名義簽署，但憑證與先前不同：可能是其他人。",
   "A file is still uploading: send the message when it's done, so its link is in it.": "檔案仍在上傳：請在完成後再傳送郵件，以便包含其連結。",
   "Setup closed before it finished.": "安裝程式在完成前已關閉。",
-  "Couldn't download {0}: {1}": "無法下載 {0}：{1}"
+  "Couldn't download {0}: {1}": "無法下載 {0}：{1}",
+  "Folder labels": "資料夾標籤",
+  "The folder shown on a message in search and in the views that gather several folders.": "在搜尋以及彙集多個資料夾的檢視中，郵件上顯示的資料夾。"
 }

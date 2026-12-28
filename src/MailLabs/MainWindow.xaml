@@ -676,9 +676,9 @@
                                                        Visibility="{Binding Pinned, Converter={StaticResource BoolVis}}" />
                                         </StackPanel>
                                         <DockPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,2,0,0">
-                                            <!-- Which folder, where the list goes through several (Msg.ShowPlace). -->
-                                            <Border x:Name="Place" DockPanel.Dock="Left" CornerRadius="5" Background="{DynamicResource Well}" Padding="6,0,6,1" Margin="0,0,6,0" MaxWidth="170" VerticalAlignment="Top" ToolTip="{Binding Place}">
-                                                <TextBlock Text="{Binding Place}" FontSize="11" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis" />
+                                            <!-- Which folder, where the list goes through several (Msg.ShowPlace): dark on the colour chosen in Settings > Appearance (FolderLabel). -->
+                                            <Border x:Name="Place" DockPanel.Dock="Left" CornerRadius="5" Background="{DynamicResource FolderLabel}" Padding="6,0,6,1" Margin="0,0,6,0" MaxWidth="170" VerticalAlignment="Top" ToolTip="{Binding Place}">
+                                                <TextBlock Text="{Binding Place}" FontSize="11" Foreground="{DynamicResource FolderLabelInk}" TextTrimming="CharacterEllipsis" />
                                             </Border>
                                             <ItemsControl DockPanel.Dock="Left" ItemsSource="{Binding TagList}">
                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

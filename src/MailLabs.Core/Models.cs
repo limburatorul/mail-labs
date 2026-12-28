@@ -127,6 +127,8 @@ public sealed partial class Settings
     public MarkReadWhen MarkRead { get; set; }
     /// <summary>How much of each message the list shows (Thunderbird's density): sender and subject, plus a preview line, or two.</summary>
     public Density ListDensity { get; set; } = Density.Normal;
+    /// <summary>The folder label's colour, one of <see cref="FolderLabel.Colors"/>; empty: the first.</summary>
+    public string FolderLabelColor { get; set; } = "";
     /// <summary>A coloured circle with the sender's initials beside each row, as Outlook shows.</summary>
     public bool ShowAvatars { get; set; }
     /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "senders", "attachments".</summary>

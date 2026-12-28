@@ -165,6 +165,21 @@ public partial class SettingsWindow : Window
         AllowedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddAllowed_Click(null, e); };
         BlockedNew.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) AddBlocked_Click(null, e); };
         BuildThemePicker();
+        BuildLabelPicker();
+        // Every colour as it looks on a light card and on a dark one, in the picker's order.
+        foreach (var p in Palette.All.Where(p => p.Key is "light" or "dark"))
+        {
+            var grid = new Avalonia.Controls.Primitives.UniformGrid { Columns = 3 };
+            foreach (var (hex, name) in FolderLabel.Colors)
+                grid.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Color.Parse(hex)), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = T(name), FontSize = 11, Foreground = new SolidColorBrush(Color.Parse(FolderLabel.Ink)) },
+                });
+            var card = new Border { Child = grid, Background = new SolidColorBrush(Color.Parse(p.Card)), CornerRadius = new CornerRadius(10), Padding = new Thickness(8), Margin = new Thickness(12, 0, 0, 0), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.Parse("#40808080")) };
+            ToolTip.SetTip(card, p.Name);
+            LabelSamples.Children.Add(card);
+        }
         var start = s.CustomTheme ?? AppTheme.Current;
         CustomAccent.Text = start.Accent; CustomGround.Text = start.Ground; CustomCard.Text = start.Card; CustomDark.IsChecked = start.Dark;
         ShowGroups();
@@ -875,23 +890,32 @@ public partial class SettingsWindow : Window
 
     void BuildSwatches()
     {
-        ColorSwatches.Children.Clear();
-        if (colorRule is null) return;
+        if (colorRule is null) ColorSwatches.Children.Clear();
+        else Swatches(ColorSwatches, RuleColors, colorRule.Color, Brushes.White, hex => { colorRule.Color = hex; BuildSwatches(); Relist(s.ColorRules, colorRule, ColorList); });
+    }
+
+    void BuildLabelPicker() =>
+        Swatches(LabelPicker, FolderLabel.Colors.Select(c => (c.Hex, T(c.Name))), FolderLabel.Of(s), Brushes.Black, hex => { s.FolderLabelColor = hex; s.Save(); AppTheme.Apply(s.Theme); BuildLabelPicker(); });
+
+    /// <summary>Colours to pick from, the chosen one ringed and ticked.</summary>
+    static void Swatches(Panel into, IEnumerable<(string Hex, string Name)> colors, string chosen, IBrush tick, Action<string> pick)
+    {
+        into.Children.Clear();
         var accent = Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "Accent") as IBrush;
-        foreach (var (hex, name) in RuleColors)
+        foreach (var (hex, name) in colors)
         {
-            bool on = colorRule.Color.Equals(hex, StringComparison.OrdinalIgnoreCase);
+            bool on = chosen.Equals(hex, StringComparison.OrdinalIgnoreCase);
             var dot = new Border
             {
                 Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.Parse(hex)),
-                Child = on ? new TextBlock { Text = Icons.Checkmark, Classes = { "icon" }, FontSize = 13, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center } : null,
+                Child = on ? new TextBlock { Text = Icons.Checkmark, Classes = { "icon" }, FontSize = 13, Foreground = tick, HorizontalAlignment = HorizontalAlignment.Center } : null,
             };
             var ring = new Border { Child = dot, Padding = new Thickness(2), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2), BorderBrush = on ? accent : Brushes.Transparent };
             var b = new Button { Content = ring, Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand) };
             ToolTip.SetTip(b, name);
             Avalonia.Automation.AutomationProperties.SetName(b, name);
-            b.Click += (_, _) => { if (colorRule is null) return; colorRule.Color = hex; BuildSwatches(); Relist(s.ColorRules, colorRule, ColorList); };
-            ColorSwatches.Children.Add(b);
+            b.Click += (_, _) => pick(hex);
+            into.Children.Add(b);
         }
     }
 

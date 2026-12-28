@@ -46,6 +46,7 @@ static class AppTheme
         B("AccentText", Shade(t.Dark ? 0.35 : 0.25));
         B("FocusBrush", WithAlpha(t.Dark ? Mix(accent, Colors.White, 0.25) : accent, 0xB3));
         r["Ground"] = GroundBrush(t);
+        A("FolderLabel", FolderLabel.Of(App.S)); A("FolderLabelInk", FolderLabel.Ink);
         B("Glass", card);
         B("ReaderCard", card);
         if (t.Dark)

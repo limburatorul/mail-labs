@@ -64,6 +64,7 @@ public static class Theme
             r["Ground"] = Frozen(new LinearGradientBrush(C(sky), ground, 90));
         // The main window's ground lets Windows 11's acrylic through (sidebar and the gaps between cards), tinted with the theme.
         ApplyGlass();
+        A("FolderLabel", FolderLabel.Of(S)); A("FolderLabelInk", FolderLabel.Ink);
         B("Glass", card);
         B("ReaderCard", card);
         if (t.Dark)

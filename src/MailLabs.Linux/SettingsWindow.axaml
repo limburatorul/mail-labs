@@ -734,6 +734,12 @@
           <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="28,0,0,0"
                      Text="{local:T 'For any mail, checked or not, so a forged message can show a real company\'s icon. The icons come from twenty-icons.com, which learns the domains you get mail from.'}" />
           <CheckBox x:Name="AnimationsBox" Content="{local:T 'Animations: views, folders and messages fade in'}" Margin="0,12,0,0" IsCheckedChanged="ListLook_Changed" />
+          <TextBlock Text="{local:T 'Folder labels'}" Classes="title" Margin="0,20,0,4" />
+          <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Text="{local:T 'The folder shown on a message in search and in the views that gather several folders.'}" />
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <WrapPanel x:Name="LabelPicker" Width="114" />
+            <StackPanel x:Name="LabelSamples" Orientation="Horizontal" />
+          </StackPanel>
           <TextBlock Text="{local:T 'In the sidebar'}" Classes="title" Margin="0,20,0,4" />
           <WrapPanel x:Name="ViewsPanel">
             <CheckBox Tag="inbox" Content="{local:T 'All inboxes'}" Margin="0,6,20,0" Click="Views_Changed" />
