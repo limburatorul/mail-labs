@@ -37,18 +37,20 @@ public sealed record Palette(string Key, string Name, bool Dark, string Accent, 
     public static Palette[] With(Palette? own) => own is null ? All : [.. All, own with { Key = "custom", Name = T("My theme") }];
 }
 
-/// <summary>The label with a message's folder on its row (Msg.Place): dark text on one of these light colours, the same in every theme.</summary>
+/// <summary>The label with a message's folder on its row (Msg.Place): dark text on one of these bright colours, the same in every theme.</summary>
 public static class FolderLabel
 {
     public const string Ink = "#1D1D1F";
     /// <summary>The first is the one until another is chosen.</summary>
     public static readonly (string Hex, string Name)[] Colors =
     [
-        ("#FFE58A", /*T*/ "Yellow"), ("#FFC78A", /*T*/ "Orange"), ("#FFB3AD", /*T*/ "Red"), ("#FFBFDC", /*T*/ "Pink"), ("#DCC6FF", /*T*/ "Purple"),
-        ("#B5D8FF", /*T*/ "Blue"), ("#A3E4E0", /*T*/ "Teal"), ("#B5E8B0", /*T*/ "Green"), ("#D5D8DD", /*T*/ "Gray"),
+        ("#FFD60A", /*T*/ "Yellow"), ("#FF9A1F", /*T*/ "Orange"), ("#FF5A4F", /*T*/ "Red"), ("#FF5FB0", /*T*/ "Pink"), ("#B47CFF", /*T*/ "Purple"),
+        ("#3DA5FF", /*T*/ "Blue"), ("#14D3C5", /*T*/ "Teal"), ("#3DDC5A", /*T*/ "Green"), ("#A9B0BA", /*T*/ "Gray"),
     ];
+    /// <summary>The same colours as 0.20.9 and 0.20.10 saved them, paler: a choice made there is still that colour.</summary>
+    static readonly string[] Paler = ["#FFE58A", "#FFC78A", "#FFB3AD", "#FFBFDC", "#DCC6FF", "#B5D8FF", "#A3E4E0", "#B5E8B0", "#D5D8DD"];
     /// <summary>The chosen colour; the first for none, or for one typed by hand into settings.json that isn't here.</summary>
-    public static string Of(Settings s) => (Colors.FirstOrDefault(c => c.Hex == s.FolderLabelColor).Hex) ?? Colors[0].Hex;
+    public static string Of(Settings s) => Colors.Where((c, i) => c.Hex == s.FolderLabelColor || Paler[i] == s.FolderLabelColor).Append(Colors[0]).First().Hex;
 }
 
 /// <summary>

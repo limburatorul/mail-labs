@@ -37,7 +37,7 @@ Windows sources: `src/MailLabs/App.xaml` (styles), `src/MailLabs/Theme.cs` (colo
 
 Palette (Ground, Card): light #E8EBF0/#FFFFFF, ocean #DCEAEB/#FFFFFF, rose #F1E3E7/#FFFFFF, lavender #E7E3F5/#FFFFFF,
 sand #ECE5D9/#FFFFFF, dark #161618/#28282B, midnight #0B1120/#172036, graphite #1A1B1E/#2A2B2F, forest #0E1713/#1A2922.
-No colour outside the palette except data colours (tag colours, colour rules, calendar colours), white text on the accent, and the folder label on rows (#1D1D1F on the light colour chosen in Settings, yellow #FFE58A at first; `FolderLabel` in Palette.cs).
+No colour outside the palette except data colours (tag colours, colour rules, calendar colours), white text on the accent, and the folder label on rows (#1D1D1F on the bright colour chosen in Settings, yellow #FFD60A at first; `FolderLabel` in Palette.cs).
 
 ## Elevation (shadows)
 
