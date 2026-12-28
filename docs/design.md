@@ -65,10 +65,13 @@ Concentric: an inner radius is the outer radius minus the padding between them.
 | --- | --- |
 | Card (sidebar, list, reader, settings, compose, dialog content) | 16 |
 | Popup, context menu, notice in the reader page | 12 |
-| Notice in the window, well of a segmented control, list of found accounts | 10 |
-| Row (message, folder, sidebar item, conversation row), segment, text field, combo box | 8 |
+| Notice in the window, list of found accounts | 10 |
+| Undo bar | 14 (a button's 6 + 8 around it) |
+| Rail button | 10 |
+| Row (message, folder, sidebar item, conversation row), well of a segmented control, attachment chip, quick actions | 8 |
+| Button, icon button, chip, segment, text field, combo box | 6 (`ControlCornerRadius`, one value for all) |
 | Tag, small badge | 5 to 8 |
-| Pill button, chip, icon button, scroll thumb | capsule: half the short side (never a fixed large number: WPF draws that as an ellipse) |
+| Scroll thumb | capsule: half the short side (never a fixed large number: WPF draws that as an ellipse) |
 
 ## Spacing (4/8 grid)
 
@@ -94,16 +97,16 @@ Text colours: Text0 for primary, Text2 for secondary lines and times. Times righ
 ## Components
 
 - Buttons: Pill (Capsule fill), PrimaryPill (accent, white semibold), DangerPill (Danger text), DangerFill (red, for the answer that destroys). Hover and press lay a shade over the fill (HoverFill, then PressFill), so a pill given another fill (Raised inside notices) still answers.
-- Icon buttons: round, transparent, HoverFill on hover, PressFill on press.
-- Segmented control: a Well (radius 10, padding 2); the chosen segment is a Raised capsule (radius 8) with the Lift shadow and the ring; its text Text0 semibold, others Text1. The well is inset (flat fill), the segment floats. Settings' tabs and sub-tabs use it.
-- Chips (quick filters, Sign, Encrypt): Well capsule; on = accent fill, white text, Lift shadow behind.
+- Icon buttons: radius 6, transparent, HoverFill on hover, PressFill on press.
+- Segmented control: a Well (radius 8, padding 2); the chosen segment is a Raised block (radius 6) with the Lift shadow and the ring; its text Text0 semibold, others Text1. The well is inset (flat fill), the segment floats. When another is chosen the block slides there from the old one, under the words, changing its width on the way (`Motion.Base`; `Motion.Slides`, on Linux `Motion`'s class handler). Settings' tabs and sub-tabs use it.
+- Chips (quick filters, Sign, Encrypt): Well fill, radius 6; on = accent fill, white text, Lift shadow behind.
 - Message row: unread dot (8 px, accent) in a 14 px left column; sender semibold; subject (semibold when unread); preview in Text2; time right; colour rule as an 8 px dot before the time; status icons (note, replied, clip, star, pin) under the time; tags as small filled capsules before the preview.
 - Selection: AccentTint on a radius 8 row; AccentTintHover when hovered while selected; sidebar text turns AccentText.
 - Notices (screener, blocked pictures, spam, links off, PGP, invitation, reader-page warnings): tinted rounded block with a level icon; Info = AccentTint + accent icon, Warning = AmberTint + amber icon, Danger = DangerTint + red icon; text Text0; buttons inside are Raised pills.
 - Scroll bars: a 14 px lane of their own beside the content (never over rows), no track, no arrows; thumb 6 px wide, 10 px while the pointer is in the lane (120 ms ease-out), at least 32 px long, radius half its width.
-- Text fields and combo boxes: radius 8, a hairline all round (21% black / 16% white), the accent all round when focused.
+- Text fields and combo boxes: radius 6, a hairline all round (21% black / 16% white), the accent all round when focused.
 - Context menus and popups: GlassStrong surface, radius 12, level 2 shadow, 4 px inner padding.
-- Focus: a 2 px FocusBrush ring 3 px outside the control (radius 11, or capsule for pills); keyboard focus only.
+- Focus: a 2 px FocusBrush ring 3 px outside the control (radius 9, or 11 for rows); keyboard focus only.
 - Splitters between cards: invisible; resize cursor; a 4 x 40 grip appears on hover.
 
 ## Motion

@@ -612,7 +612,7 @@
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
-                    <Border CornerRadius="14" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
+                    <Border CornerRadius="8" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Classes="icon" FontSize="12" Text="{x:Static local:Icons.Attach}" />
                         <TextBlock Text="{Binding Converter={x:Static local:Conv.FileName}}" VerticalAlignment="Center" ToolTip.Tip="{Binding}" />

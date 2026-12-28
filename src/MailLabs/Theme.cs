@@ -120,9 +120,9 @@ public static class Theme
         foreach (var k in new[] { "AccentFillColorDefaultBrush", "AccentFillColorSelectedTextBackgroundBrush", "TextControlFocusedBorderBrush", "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked" })
             B(k, accent);
         B("AccentTextFillColorPrimaryBrush", Shade(0.3));
-        // Fluent's text boxes and combo boxes in the same shape as ours: radius 8, a quiet hairline all round, the accent
+        // Fluent's text boxes and combo boxes in the same shape as ours: radius 6, a quiet hairline all round, the accent
         // all round when focused (Fluent's default is a darker bottom line, a Windows tell).
-        r["ControlCornerRadius"] = new CornerRadius(8);
+        r["ControlCornerRadius"] = new CornerRadius(6);   // our buttons, chips and segments take it from here too
         r["OverlayCornerRadius"] = new CornerRadius(12);
         var field = C(t.Dark ? "#29FFFFFF" : "#21000000");
         foreach (var k in new[] { "TextControlElevationBorderBrush", "ControlElevationBorderBrush", "CircleElevationBorderBrush" }) B(k, field);

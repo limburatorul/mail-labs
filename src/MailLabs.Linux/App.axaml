@@ -1,12 +1,12 @@
 <!-- Mail Labs' look, as on Windows (docs/design.md): opaque cards floating on a deeper ground, lifted by soft layered
-     shadows; capsule buttons; selection a soft tint of the accent, never a stripe; scroll bars in a lane of their own.
+     shadows; buttons with a small radius; selection a soft tint of the accent, never a stripe; scroll bars in a lane of their own.
      Every colour and shadow is a DynamicResource that AppTheme.Apply sets, so the ten themes switch live. -->
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:MailLabs"
              x:Class="MailLabs.App" RequestedThemeVariant="Light">
   <Application.Resources>
     <FontFamily x:Key="IconFont">avares://mail-labs/Assets/FluentSystemIcons-Regular.ttf#FluentSystemIcons-Regular</FontFamily>
-    <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
     <CornerRadius x:Key="OverlayCornerRadius">12</CornerRadius>
     <SolidColorBrush x:Key="Accent" Color="#0068D9" />
     <SolidColorBrush x:Key="Ground" Color="#E8EBF0" />
@@ -194,13 +194,13 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
-    <!-- Capsule button: a quiet fill. Hover and press lay a shade over whatever fill it has (the accent, red, or Raised
+    <!-- Button: a quiet fill, the radius every control has (ControlCornerRadius). Hover and press lay a shade over whatever fill it has (the accent, red, or Raised
          inside a notice), darker the instant it is pressed: no animation on press. -->
     <Style Selector="Button.pill">
       <Setter Property="Background" Value="{DynamicResource Capsule}" />
       <Setter Property="Foreground" Value="{DynamicResource Text0}" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="99" />   <!-- more than half the height: drawn as a capsule -->
+      <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
       <Setter Property="Padding" Value="14,6" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
@@ -239,7 +239,7 @@
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
-    <!-- Round icon buttons (toolbars, rows). -->
+    <!-- Icon buttons (toolbars, rows). -->
     <Style Selector="Button.icon">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource Text1}" />
@@ -247,7 +247,7 @@
       <Setter Property="Width" Value="32" />
       <Setter Property="Height" Value="32" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="99" />
+      <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
       <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
       <Setter Property="FontSize" Value="16" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -273,7 +273,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Text1}" />
     </Style>
 
-    <!-- On/off capsules: quick filters, Sign and Encrypt, repeat days. On: the accent, lifted off the card a little. -->
+    <!-- On/off chips: quick filters, Sign and Encrypt, repeat days. On: the accent, lifted off the card a little. -->
     <Style Selector="ToggleButton.chip">
       <Setter Property="Background" Value="{DynamicResource Well}" />
       <Setter Property="Foreground" Value="{DynamicResource Text1}" />
@@ -285,7 +285,7 @@
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="bd" Background="{TemplateBinding Background}" CornerRadius="99" Padding="{TemplateBinding Padding}">
+          <Border Name="bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" Foreground="{TemplateBinding Foreground}"
                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
           </Border>
@@ -309,42 +309,42 @@
       <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
     </Style>
 
-    <!-- Segmented control: a well (radius 10, padding 2); the chosen segment a raised capsule with a small shadow, its text
+    <!-- Segmented control: a well (radius 8, padding 2); the chosen segment a raised block with a small shadow, its text
          primary and semibold. -->
     <Style Selector="RadioButton.segment">
+      <Setter Property="ClipToBounds" Value="False" />   <!-- the block starts outside its segment -->
       <Setter Property="Foreground" Value="{DynamicResource Text1}" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Padding" Value="14,5" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="bd" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
-            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
-          </Border>
+          <Panel Background="Transparent">
+            <Border Name="lift" CornerRadius="{DynamicResource ControlCornerRadius}" IsVisible="False" Background="{DynamicResource Raised}" BoxShadow="{DynamicResource Lift}" />
+            <ContentPresenter Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+          </Panel>
         </ControlTemplate>
       </Setter>
     </Style>
     <Style Selector="RadioButton.segment:pointerover"><Setter Property="Foreground" Value="{DynamicResource Text0}" /></Style>
-    <Style Selector="RadioButton.segment:checked /template/ Border#bd">
-      <Setter Property="Background" Value="{DynamicResource Raised}" />
-      <Setter Property="BoxShadow" Value="{DynamicResource Lift}" />
-    </Style>
+    <Style Selector="RadioButton.segment:checked /template/ Border#lift"><Setter Property="IsVisible" Value="True" /></Style>
     <Style Selector="RadioButton.segment:checked">
+      <Setter Property="ZIndex" Value="-1" />   <!-- sliding in (Motion.Slide), the block passes under the other segments' words -->
       <Setter Property="Foreground" Value="{DynamicResource Text0}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Border.well">
-      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Background" Value="{DynamicResource Well}" />
       <Setter Property="Padding" Value="2" />
     </Style>
 
     <!-- Keyboard focus: a ring 3 px outside the control, in the accent; never on a click. -->
-    <Style Selector="Button.pill, Button.icon, ToggleButton.chip">
+    <Style Selector="Button.pill, Button.icon, ToggleButton.chip, RadioButton.segment">
       <Setter Property="FocusAdorner">
-        <FocusAdornerTemplate><Border Margin="-3" CornerRadius="99" BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" /></FocusAdornerTemplate>
+        <FocusAdornerTemplate><Border Margin="-3" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" /></FocusAdornerTemplate>
       </Setter>
     </Style>
-    <Style Selector="RadioButton.segment, ListBoxItem, TreeViewItem">
+    <Style Selector="ListBoxItem, TreeViewItem">
       <Setter Property="FocusAdorner">
         <FocusAdornerTemplate><Border Margin="-3" CornerRadius="11" BorderThickness="2" BorderBrush="{DynamicResource FocusBrush}" /></FocusAdornerTemplate>
       </Setter>
@@ -356,7 +356,7 @@
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="Bd" Width="44" Height="44" CornerRadius="12" Background="Transparent" Margin="0,4">
+          <Border Name="Bd" Width="44" Height="44" CornerRadius="10" Background="Transparent" Margin="0,4">
             <!-- Not Classes="icon": inside a template its 16 would win over this 22. -->
             <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource IconFont}" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
           </Border>

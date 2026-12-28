@@ -20,6 +20,26 @@ public static class Motion
     public static TimeSpan Base => TimeSpan.FromMilliseconds(On ? 200 : 0);
     public static void Use(bool animations) => On = animations && Desktop.Animations;
 
+    /// <summary>Segmented controls (RadioButton.segment): the raised block comes sliding from where the segment chosen before stands.</summary>
+    static Motion() => Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty.Changed.AddClassHandler<Avalonia.Controls.RadioButton>((b, e) =>
+    {
+        if (!On || !b.Classes.Contains("segment") || Avalonia.VisualTree.VisualExtensions.GetVisualParent(b) is not { } row) return;
+        if (e.NewValue is not true) { left.AddOrUpdate(row, b); return; }
+        // The group unchecks the other one before or after this: it is still checked, or the last that was left.
+        var before = Avalonia.VisualTree.VisualExtensions.GetVisualChildren(row).OfType<Avalonia.Controls.RadioButton>().FirstOrDefault(r => r != b && r.IsChecked == true);
+        if (before is null && !left.TryGetValue(row, out before) || before == b || !before.IsEffectivelyVisible || !b.IsArrangeValid
+            || Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(b).OfType<Avalonia.Controls.Border>().FirstOrDefault(x => x.Name == "lift") is not { } lift) return;
+        Avalonia.Rect from = before.Bounds, to = b.Bounds;
+        static Avalonia.Animation.KeyFrame At(double cue, Avalonia.Thickness margin) => new() { Cue = new Avalonia.Animation.Cue(cue), Setters = { new Avalonia.Styling.Setter(Avalonia.Layout.Layoutable.MarginProperty, margin) } };
+        // A margin, not a scale: the corners and the shadow keep their shape while the width changes.
+        _ = new Avalonia.Animation.Animation
+        {
+            Duration = Base, Easing = new Avalonia.Animation.Easings.CubicEaseOut(),
+            Children = { At(0, new(from.Left - to.Left, from.Top - to.Top, to.Right - from.Right, to.Bottom - from.Bottom)), At(1, default) },
+        }.RunAsync(lift);
+    });
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Avalonia.Visual, Avalonia.Controls.RadioButton> left = [];
+
     /// <summary>Something that just appeared (a view, a folder's list, a settings page, opened subfolders) fades in while sliding into place.</summary>
     public static void Enter(Avalonia.Visual e, double dx = 0, double dy = 8)
     {

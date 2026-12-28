@@ -24,9 +24,9 @@
         <DataTemplate x:Key="QuickActionsTemplate">
             <!-- Floats over the row: a shadow all around (seen on light themes), and on dark ones a lighter surface with a clear edge. -->
             <Grid>
-            <Border CornerRadius="10" Background="{DynamicResource Raised}" Effect="{DynamicResource Ambient2}" />
-            <Border CornerRadius="10" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
-            <Border CornerRadius="10" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource HoverRing}" BorderThickness="1" Padding="2">
+            <Border CornerRadius="8" Background="{DynamicResource Raised}" Effect="{DynamicResource Ambient2}" />
+            <Border CornerRadius="8" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
+            <Border CornerRadius="8" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource HoverRing}" BorderThickness="1" Padding="2">
                 <StackPanel Orientation="Horizontal" Loaded="QuickActions_Loaded">
                     <Button Content="&#xE7B8;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Archive'}" Tag="archive" Click="QuickArchive_Click" Loaded="QuickArchive_Loaded" DataContextChanged="QuickArchive_Context" />
                     <Button Content="&#xE823;" Style="{StaticResource ToolButton}" Width="30" Height="30" ToolTip="{local:T 'Snooze'}" Tag="snooze" Click="QuickSnooze_Click" />
@@ -49,7 +49,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="12" Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="10" Background="Transparent">
                             <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Icon}" FontSize="18" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -67,12 +67,12 @@
             </Setter>
         </Style>
 
-        <!-- A view mode, not a filter: stays a quiet capsule, the icon turns accent when on. -->
+        <!-- A view mode, not a filter: stays quiet, the icon turns accent when on. -->
         <Style x:Key="ModeChip" TargetType="ToggleButton" BasedOn="{StaticResource Chip}">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -92,11 +92,11 @@
             <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingCapsule}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingControl}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="13" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource Well}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -506,7 +506,7 @@
                                  the clear button is ours (ClearSearchButton). -->
                             <TextBox.Template>
                                 <ControlTemplate TargetType="TextBox">
-                                    <Border x:Name="Bd" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Hairline}" Background="{DynamicResource TextControlBackground}">
+                                    <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" BorderThickness="1" BorderBrush="{DynamicResource Hairline}" Background="{DynamicResource TextControlBackground}">
                                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False"
                                                       HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" />
                                     </Border>
@@ -543,7 +543,7 @@
                         </StackPanel>
                     </DockPanel>
                     <!-- Inbox split by kind of mail; only when turned on in Settings. -->
-                    <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
+                    <Border x:Name="KindBar" DockPanel.Dock="Top" CornerRadius="8" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
                         <UniformGrid Rows="1">
                             <RadioButton x:Name="KindAll" Content="{local:T 'All'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" IsChecked="True" Checked="Kind_Checked" />
                             <RadioButton x:Name="KindPeople" Content="{local:T 'People'}" GroupName="Kind" Style="{StaticResource Segment}" Padding="8,4" Checked="Kind_Checked" />
@@ -552,7 +552,7 @@
                         </UniformGrid>
                     </Border>
                     <!-- Senders: the order, as a segmented control. -->
-                    <Border x:Name="SenderSortBar" DockPanel.Dock="Top" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
+                    <Border x:Name="SenderSortBar" DockPanel.Dock="Top" CornerRadius="8" Background="{DynamicResource Well}" Padding="2" Margin="4,0,4,8" Visibility="Collapsed">
                         <UniformGrid Rows="1">
                             <RadioButton Content="{local:T 'Messages'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" IsChecked="True" Tag="Count" Checked="SenderSort_Checked" />
                             <RadioButton Content="{local:T 'Unread'}" GroupName="SenderSort" Style="{StaticResource Segment}" Padding="6,4" Tag="Unread" Checked="SenderSort_Checked" />
@@ -764,13 +764,13 @@
                         </ListBox>
                         <TextBlock x:Name="ListEmpty" Text="{local:T 'Nothing here'}" Style="{StaticResource Hint}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
                         <local:Skeleton x:Name="ListSkeleton" Kind="List" Visibility="Collapsed" />
-                        <!-- Undo send: a floating glass capsule, like Cron Labs' save capsule, in the theme's colours.
+                        <!-- Undo send: a floating bar in the theme's colours; its radius 14 is the button's 6 and the 8 around it.
                              The shadows sit on empty borders behind it, so text and button are never drawn through an effect. -->
                         <Grid x:Name="UndoBar" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18" Visibility="Collapsed" RenderTransformOrigin="0.5,1">
                             <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
-                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" Effect="{DynamicResource Ambient2}" />
-                            <Border CornerRadius="24" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
-                            <Border CornerRadius="24" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" Padding="22,8,8,8">
+                            <Border CornerRadius="14" Background="{DynamicResource GlassStrong}" Effect="{DynamicResource Ambient2}" />
+                            <Border CornerRadius="14" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact2}" />
+                            <Border CornerRadius="14" Background="{DynamicResource GlassStrong}" BorderBrush="{DynamicResource GlassEdge}" BorderThickness="1" Padding="16,8,8,8">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="UndoText" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" MaxWidth="260" VerticalAlignment="Center" Foreground="{DynamicResource Text1}" Margin="0,0,16,0" MinWidth="104" />
                                     <Button x:Name="UndoButton" Content="{local:T 'Undo'}" Style="{StaticResource PrimaryPill}" Click="Undo_Click" />

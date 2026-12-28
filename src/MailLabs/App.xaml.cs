@@ -20,6 +20,27 @@ public static class Motion
 
     static readonly System.Windows.Media.Animation.CubicEase Out = new() { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
 
+    /// <summary>On the raised block of a segmented control (Segment, Settings' tabs), one per segment and shown on the
+    /// chosen one: it comes sliding from where the segment chosen before it stands.</summary>
+    public static readonly DependencyProperty SlidesProperty = DependencyProperty.RegisterAttached("Slides", typeof(bool), typeof(Motion), new PropertyMetadata(false, (d, _) =>
+        ((FrameworkElement)d).IsVisibleChanged += (o, e) => { if ((bool)e.NewValue) Slide((FrameworkElement)o); }));
+    public static void SetSlides(DependencyObject d, bool on) => d.SetValue(SlidesProperty, on);
+    public static bool GetSlides(DependencyObject d) => (bool)d.GetValue(SlidesProperty);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DependencyObject, FrameworkElement> chosen = [];
+    static void Slide(FrameworkElement lift)
+    {
+        if (lift.TemplatedParent is not FrameworkElement now || System.Windows.Media.VisualTreeHelper.GetParent(now) is not UIElement row) return;
+        bool moved = chosen.TryGetValue(row, out var before) && before != now && before.IsVisible && now.IsArrangeValid;
+        chosen.AddOrUpdate(row, now);
+        if (!On || !moved) return;
+        Rect from = new(before!.TranslatePoint(default, row), before.RenderSize), to = new(now.TranslatePoint(default, row), now.RenderSize);
+        // A margin, not a scale: the corners and the shadow keep their shape while the width changes.
+        var start = new Thickness(from.Left - to.Left, from.Top - to.Top, to.Right - from.Right, to.Bottom - from.Bottom);
+        System.Windows.Media.Animation.ThicknessAnimation Move(Duration length) => new(start, length.TimeSpan == TimeSpan.Zero ? start : default, length) { EasingFunction = Out };
+        lift.BeginAnimation(FrameworkElement.MarginProperty, Move(TimeSpan.Zero));
+        AfterLayout(lift, () => lift.BeginAnimation(FrameworkElement.MarginProperty, Move(Base)));
+    }
+
     /// <summary>A tree's subfolders opening or closing: they grow from their row or shrink into it. Closing keeps them shown
     /// (a local value, above the template's trigger that hides them) until they have shrunk.</summary>
     public static void Fold(FrameworkElement kids, bool open)

@@ -14,13 +14,13 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource SidebarItem}" />
         </Style>
-        <!-- Tabs as a segmented control: a well, the open tab a raised capsule in it. -->
+        <!-- Tabs as a segmented control: a well, the open tab a raised block in it that slides from tab to tab. -->
         <Style TargetType="TabControl">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <DockPanel>
-                            <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="10" Background="{DynamicResource Well}" Padding="2" Margin="0,0,0,8">
+                            <Border DockPanel.Dock="Top" HorizontalAlignment="Left" CornerRadius="8" Background="{DynamicResource Well}" Padding="2" Margin="0,0,0,8">
                                 <TabPanel IsItemsHost="True" />
                             </Border>
                             <!-- By this name WPF finds the open tab's content for screen readers and UI Automation. -->
@@ -33,16 +33,16 @@
         <Style TargetType="TabItem">
             <Setter Property="Foreground" Value="{DynamicResource Text1}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingControl}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
                         <Grid>
-                            <Grid x:Name="Lift" Visibility="Collapsed">
-                                <Border CornerRadius="8" Background="{DynamicResource Raised}" Effect="{DynamicResource AmbientLift}" />
-                                <Border CornerRadius="8" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact1}" />
+                            <Grid x:Name="Lift" local:Motion.Slides="True" Visibility="Collapsed">
+                                <Border CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource Raised}" Effect="{DynamicResource AmbientLift}" />
+                                <Border CornerRadius="{DynamicResource ControlCornerRadius}" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource ShadowRing}" BorderThickness="1" Effect="{DynamicResource Contact1}" />
                             </Grid>
-                            <Border x:Name="Bd" CornerRadius="8" Padding="16,6" Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="16,6" Background="Transparent">
                                 <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" />
                             </Border>
                         </Grid>
@@ -50,6 +50,7 @@
                             <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text0}" /></Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Lift" Property="Visibility" Value="Visible" />
+                                <Setter Property="Panel.ZIndex" Value="-1" />
                                 <Setter Property="Foreground" Value="{DynamicResource Text0}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -956,7 +957,7 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="13" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6" ToolTip="{Binding Value}">
+                                        <Border CornerRadius="8" Background="{DynamicResource Well}" Padding="10,3,4,3" Margin="0,0,6,6" ToolTip="{Binding Value}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE723;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,6,0" />
                                                 <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
