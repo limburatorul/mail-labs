@@ -333,7 +333,7 @@
   "Scheduled": "Запланированные",
   "Scheduled for {0}": "Запланировано на {0}",
   "Search": "Поиск",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "Поиск по всем папкам. Попробуйте from:, to:, subject: (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "Поиск по всем папкам. Попробуйте from:, to:, subject:, tag: (Ctrl+K)",
   "Search contacts": "Поиск контактов",
   "Search mail": "Поиск в почте",
   "Security": "Безопасность",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "Программа установки закрылась, не завершив работу.",
   "Couldn't download {0}: {1}": "Не удалось загрузить {0}: {1}",
   "Folder labels": "Метки папок",
-  "The folder shown on a message in search and in the views that gather several folders.": "Папка, которая показывается у письма в поиске и в представлениях, объединяющих несколько папок."
+  "The folder shown on a message in search and in the views that gather several folders.": "Папка, которая показывается у письма в поиске и в представлениях, объединяющих несколько папок.",
+  "Tags": "Метки"
 }

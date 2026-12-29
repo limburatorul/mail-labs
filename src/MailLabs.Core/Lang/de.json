@@ -333,7 +333,7 @@
   "Scheduled": "Geplant",
   "Scheduled for {0}": "Geplant für {0}",
   "Search": "Suche",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "Alle Ordner durchsuchen. Probieren Sie from:, to:, subject: (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "Alle Ordner durchsuchen. Probieren Sie from:, to:, subject:, tag: (Ctrl+K)",
   "Search contacts": "Kontakte durchsuchen",
   "Search mail": "E-Mails durchsuchen",
   "Security": "Sicherheit",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "Setup wurde beendet, bevor es fertig war.",
   "Couldn't download {0}: {1}": "{0} konnte nicht heruntergeladen werden: {1}",
   "Folder labels": "Ordneretiketten",
-  "The folder shown on a message in search and in the views that gather several folders.": "Der Ordner, der bei einer Nachricht in der Suche und in Ansichten mit mehreren Ordnern steht."
+  "The folder shown on a message in search and in the views that gather several folders.": "Der Ordner, der bei einer Nachricht in der Suche und in Ansichten mit mehreren Ordnern steht.",
+  "Tags": "Schlagwörter"
 }

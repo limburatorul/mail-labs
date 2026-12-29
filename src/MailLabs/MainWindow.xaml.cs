@@ -249,7 +249,7 @@ public partial class MainWindow : Window
         return folder.Id switch
         {
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
-            AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
+            var v when v is AllUnread or AllStarred || Tags.IsView(v) => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             0 => [.. rows.Where(r => r.Account == folder.AccountId && r.Role == "inbox").Select(r => r.Id)],
             var g when GroupOf(g) is { } grp => [.. rows.Where(r => r.Role == "inbox" && grp.Accounts.Contains(r.Account)).Select(r => r.Id)],
             ScreenerView or SendersView or AttachmentsView or Reminded => [],   // they span every folder: any change reloads them
@@ -315,11 +315,11 @@ public partial class MainWindow : Window
             var k = kind;
             var saved = search.Length == 0 ? SearchOf(folder) : null;   // a saved search: its own text and quick filters, plus the chips
             var quick = Quick | (saved?.Quick ?? 0);
-            var text = saved?.Query ?? search;
+            var text = saved?.Query ?? (search.Length == 0 && Tags.IsView(folder?.Id) ? Tags.Query(folder!.Id) : search);
             bool conversations = Grouped;
             var sort = SortHere;   // a search keeps the order of the view it was typed in
             list = await Task.Run(() => conversations ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, text, quick, k, sort: sort, words: false));
-            if (search.Length > 0 || saved is not null || folder?.Id is AllUnread or AllStarred) foreach (var m in list) m.ShowPlace = true;
+            if (search.Length > 0 || saved is not null || folder?.Id is AllUnread or AllStarred || Tags.IsView(folder?.Id)) foreach (var m in list) m.ShowPlace = true;
         }
         if (version != listVersion) return;   // a newer reload started meanwhile
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
@@ -1201,7 +1201,7 @@ public partial class MainWindow : Window
         {
             var on = sel.All(m => m.TagList.Contains(key));
             var item = new MenuItem { Header = T(name), IsCheckable = true, IsChecked = on, Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = (Brush)new BrushConverter().ConvertFromString(color)! } };
-            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
+            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); if (Tags.IsView(folder?.Id)) Reload(keep: true); };
             TagMenu.Items.Add(item);
         }
         // A Gmail account's labels, ticked where every selected message carries one; one account at a time.

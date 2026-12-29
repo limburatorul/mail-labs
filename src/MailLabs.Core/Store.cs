@@ -589,7 +589,7 @@ public static partial class Store
     static bool IsExclusion(string w) => w.Length > 1 && w[0] == '-';
 
     /// <summary>
-    /// The search's operators that aren't words, as SQL on messages m: is:unread / read / starred / pinned, has:attachment,
+    /// The search's operators that aren't words, as SQL on messages m: is:unread / read / starred / pinned, has:attachment, tag: a tag,
     /// after: / before: a date (yyyy-mm-dd, this computer's day), larger: / smaller: a size (5M, 200K). The rest are words.
     /// </summary>
     public static (List<string> Words, string Sql) Operators(string text)
@@ -604,6 +604,7 @@ public static partial class Store
             {
                 "is" => value switch { "unread" => "(m.flags & 1)=0", "read" => "(m.flags & 1)<>0", "starred" or "flagged" => "(m.flags & 2)<>0", "pinned" => "m.pinned<>0", _ => null },
                 "has" when value is "attachment" or "attachments" => "m.attach<>0",
+                "tag" => Tags.Sql(value),
                 "after" or "before" when DateTime.TryParseExact(value, ["yyyy-MM-dd", "yyyy/MM/dd", "yyyy-M-d", "yyyy/M/d"], System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.AssumeLocal, out var day) => $"m.date{(key == "after" ? ">=" : "<")}{new DateTimeOffset(day).ToUnixTimeSeconds()}",
                 "larger" or "smaller" when Bytes(value) is { } n => $"m.size{(key == "larger" ? ">" : "<")}{n}",

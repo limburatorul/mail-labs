@@ -745,6 +745,7 @@
             <CheckBox Tag="inbox" Content="{local:T 'All inboxes'}" Margin="0,6,20,0" Click="Views_Changed" />
             <CheckBox Tag="all" Content="{local:T 'Unread'}" Margin="0,6,20,0" Click="Views_Changed" />
             <CheckBox Tag="flagged" Content="{local:T 'Starred'}" Margin="0,6,20,0" Click="Views_Changed" />
+            <CheckBox Tag="tags" Content="{local:T 'Tags'}" Margin="0,6,20,0" Click="Views_Changed" />
           </WrapPanel>
           <TextBlock Text="{local:T 'Account groups'}" Classes="title" Margin="0,20,0,4" />
           <TextBlock Classes="hint" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Text="{local:T 'A group shows the inboxes of its accounts together in the sidebar, as Work or Personal.'}" />

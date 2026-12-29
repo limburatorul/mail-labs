@@ -333,7 +333,7 @@
   "Scheduled": "送信予定",
   "Scheduled for {0}": "{0} に送信予定",
   "Search": "検索",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "すべてのフォルダーを検索します。from:、to:、subject: も使えます (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "すべてのフォルダーを検索します。from:、to:、subject:、tag: も使えます (Ctrl+K)",
   "Search contacts": "連絡先を検索",
   "Search mail": "メールを検索",
   "Security": "セキュリティ",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "セットアップは完了する前に終了しました。",
   "Couldn't download {0}: {1}": "{0} をダウンロードできませんでした: {1}",
   "Folder labels": "フォルダーのラベル",
-  "The folder shown on a message in search and in the views that gather several folders.": "検索と、複数のフォルダーをまとめたビューで、メッセージに表示されるフォルダーです。"
+  "The folder shown on a message in search and in the views that gather several folders.": "検索と、複数のフォルダーをまとめたビューで、メッセージに表示されるフォルダーです。",
+  "Tags": "タグ"
 }

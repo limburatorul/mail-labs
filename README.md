@@ -9,9 +9,10 @@ A mail client for Windows and Linux, with an app for Android (the same "macOS 27
 - Everything is cached locally in SQLite: the list opens instantly and scrolls smoothly with 100,000+ messages, and mail you have read stays readable offline. Every message is downloaded in the background after the folders are read (inbox first, then sent, the other folders, Spam and Trash last; new mail as soon as it arrives), so the whole mailbox reads and searches offline; a message you open before its turn is fetched at once on a connection of its own, and the next few in the list with it.
 - Actions (read, star, move, delete, spam, tags) apply to the list at once and go to the server in the background; if the server refuses, they are undone.
 - Mark as read / unread from the reader's envelope button, the list's menu or M; opening a message marks it read at once, after 3 seconds, or never (Settings › General), like Outlook's reading pane.
-- Full-text search across every folder, accents ignored (`sedinta` finds "Ședință"), with `from:` `to:` `subject:` `body:`. Quick filters: unread, starred, with attachments.
+- Full-text search across every folder, accents ignored (`sedinta` finds "Ședință"), with `from:` `to:` `subject:` `body:` `tag:`. Quick filters: unread, starred, with attachments.
 - Reader: HTML mail with scripts off and remote images blocked until you allow them (per message, or always for a sender). Links show where they go and open in the browser; links in Spam don't open. Conversation strip, attachments (open/save, marked as downloaded from the internet), calendar invitations ("Add to calendar"), view source, print, save as .eml.
 - Compose: rich text (bold, lists, quote, links, pictures), reply/reply all/forward with the original quoted, attachments by button or drag & drop, address completion from contacts and from people you write to, drafts.
+- Tags in the sidebar: a click lists every message with a tag, from all accounts; `tag:work` finds them in search.
 - Folders: drag messages onto them, Move to / Tag menus, Archive, Empty Trash/Spam, mark all read.
 - Thunderbird-style keyboard: Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+L, Del, M, S, J / Shift+J, A, Enter, Ctrl+K, F5.
 - Notification-area icon with new-mail notifications; can be the default mail app (mailto: links).

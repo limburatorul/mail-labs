@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         if (waiting) roots.Add(new FolderNode { Id = Waiting, Name = T("Awaiting reply"), Role = "waiting" });
         if (reminders) roots.Add(new FolderNode { Id = Reminded, Name = T(Reminders.ViewName), Role = "reminders", Unread = Reminders.List().Count });
         if (s.ScreenerOn) roots.Add(new FolderNode { Id = ScreenerView, Name = T(Screener.ViewName), Role = "screener", Unread = Screener.Count() });
+        roots.Add(Tags.Node(s));
         if (s.SavedSearches.Count > 0)
         {
             var header = new FolderNode { Id = SearchesHeader, Name = T("Saved searches"), Role = "searches" };
@@ -220,7 +221,7 @@ public partial class MainWindow : Window
         return folder.Id switch
         {
             AllInboxes => [.. rows.Where(r => r.Role == "inbox").Select(r => r.Id)],
-            AllUnread or AllStarred => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
+            var v when v is AllUnread or AllStarred || Tags.IsView(v) => [.. rows.Where(r => r.Role is not ("spam" or "trash")).Select(r => r.Id)],
             Scheduled or Snoozed or Waiting or ScreenerView or SendersView or FilesView or SearchesHeader or Reminded => [],
             var g when GroupOf(g) is { } grp => [.. rows.Where(r => r.Role == "inbox" && grp.Accounts.Contains(r.Account)).Select(r => r.Id)],
             <= SearchBase => SavedSearchOf(folder.Id)?.Folders() ?? [],
@@ -287,10 +288,11 @@ public partial class MainWindow : Window
             if (search.Length == 0 && folders.Count == 0) { SetList([], null); return; }
             var quick = Quick;
             int k = kind;
-            list = await Task.Run(() => grouped ? Group(Store.List(folders, search, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, search, quick, k, sort: sort, words: false));
+            var text = search.Length == 0 && Tags.IsView(folder?.Id) ? Tags.Query(folder!.Id) : search;
+            list = await Task.Run(() => grouped ? Group(Store.List(folders, text, quick, k, sort: sort, threads: true, words: false)) : Store.List(folders, text, quick, k, sort: sort, words: false));
         }
         if (version != listVersion) return;
-        if (search.Length > 0 || folder?.Id is AllUnread or AllStarred or <= SearchBase) foreach (var m in list) m.ShowPlace = true;
+        if (search.Length > 0 || folder?.Id is AllUnread or AllStarred or <= SearchBase || Tags.IsView(folder?.Id)) foreach (var m in list) m.ShowPlace = true;
         ListCount.Text = list.Count > 0 ? list.Count.ToString("N0") : "";
         if (keep && Messages.ItemsSource is List<Msg> old)
         {
@@ -992,7 +994,7 @@ public partial class MainWindow : Window
         {
             var on = sel.All(m => m.TagList.Contains(key));
             var item = new MenuItem { Header = (on ? "✓ " : "") + T(name), Icon = new Avalonia.Controls.Shapes.Ellipse { Width = 10, Height = 10, Fill = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(color)) } };
-            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); };
+            item.Click += (_, _) => { Mailer.SetTag(Selected(), key, !on); RefreshRows(); if (Tags.IsView(folder?.Id)) Reload(keep: true); };
             tags.Add(item);
         }
         TagMenu.ItemsSource = tags;

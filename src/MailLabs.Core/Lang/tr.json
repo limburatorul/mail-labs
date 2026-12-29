@@ -333,7 +333,7 @@
   "Scheduled": "Zamanlanmış",
   "Scheduled for {0}": "{0} için zamanlandı",
   "Search": "Ara",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "Tüm klasörlerde ara. from:, to:, subject: deneyin (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "Tüm klasörlerde ara. from:, to:, subject:, tag: deneyin (Ctrl+K)",
   "Search contacts": "Kişilerde ara",
   "Search mail": "Postada ara",
   "Security": "Güvenlik",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "Kurulum tamamlanmadan kapandı.",
   "Couldn't download {0}: {1}": "{0} indirilemedi: {1}",
   "Folder labels": "Klasör etiketleri",
-  "The folder shown on a message in search and in the views that gather several folders.": "Aramada ve birden çok klasörü bir araya getiren görünümlerde iletinin üzerinde gösterilen klasör."
+  "The folder shown on a message in search and in the views that gather several folders.": "Aramada ve birden çok klasörü bir araya getiren görünümlerde iletinin üzerinde gösterilen klasör.",
+  "Tags": "Etiketler"
 }

@@ -34,6 +34,7 @@ public static class Icons
     public static readonly string Shield = "\uEAC8";   // shield_checkmark
     public static readonly string Dismiss = "\uF369";   // dismiss
     public static readonly string Add = "\uF109";   // add
+    public static readonly string Tag = "\uEC70";   // tag
     public static readonly string Folder = "\uF418";   // folder
     public static readonly string Inbox = "\uF514";   // mail_inbox
     public static readonly string Send = "\uF699";   // send

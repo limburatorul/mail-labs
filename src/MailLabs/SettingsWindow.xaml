@@ -744,7 +744,7 @@
                             <TextBlock Text="{local:T 'Name'}" Style="{StaticResource Label}" />
                             <TextBox x:Name="SearchName" TextChanged="SearchField_Changed" />
                             <TextBlock Text="{local:T 'Search'}" Style="{StaticResource Label}" />
-                            <TextBox x:Name="SearchQuery" TextChanged="SearchField_Changed" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}" />
+                            <TextBox x:Name="SearchQuery" TextChanged="SearchField_Changed" ToolTip="{local:T 'Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)'}" />
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <StackPanel>
@@ -1046,6 +1046,7 @@
                         <CheckBox Tag="inbox" Content="{local:T 'All inboxes'}" Margin="0,6,20,0" Click="Views_Changed" />
                         <CheckBox Tag="all" Content="{local:T 'Unread'}" Margin="0,6,20,0" Click="Views_Changed" />
                         <CheckBox Tag="flagged" Content="{local:T 'Starred'}" Margin="0,6,20,0" Click="Views_Changed" />
+                        <CheckBox Tag="tags" Content="{local:T 'Tags'}" Margin="0,6,20,0" Click="Views_Changed" />
                         <CheckBox Tag="senders" Content="{local:T 'Senders'}" Margin="0,6,20,0" Click="Views_Changed" />
                         <CheckBox Tag="attachments" Content="{local:T 'Attachments'}" Margin="0,6,20,0" Click="Views_Changed" />
                     </WrapPanel>

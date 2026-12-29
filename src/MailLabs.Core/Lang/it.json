@@ -333,7 +333,7 @@
   "Scheduled": "Programmati",
   "Scheduled for {0}": "Programmato per {0}",
   "Search": "Ricerca",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "Cerca in tutte le cartelle. Prova from:, to:, subject: (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "Cerca in tutte le cartelle. Prova from:, to:, subject:, tag: (Ctrl+K)",
   "Search contacts": "Cerca contatti",
   "Search mail": "Cerca nella posta",
   "Security": "Sicurezza",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "L’installazione si è chiusa prima di terminare.",
   "Couldn't download {0}: {1}": "Impossibile scaricare {0}: {1}",
   "Folder labels": "Etichette delle cartelle",
-  "The folder shown on a message in search and in the views that gather several folders.": "La cartella mostrata su un messaggio nella ricerca e nelle viste che riuniscono più cartelle."
+  "The folder shown on a message in search and in the views that gather several folders.": "La cartella mostrata su un messaggio nella ricerca e nelle viste che riuniscono più cartelle.",
+  "Tags": "Etichette"
 }

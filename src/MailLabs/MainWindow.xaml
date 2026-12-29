@@ -446,6 +446,7 @@
                                         <RowDefinition Height="Auto" />
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="{Binding Converter={x:Static local:FolderIcon.Instance}}" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Opacity="0.7" />
+                                    <Ellipse Width="10" Height="10" Fill="{Binding Color, Converter={x:Static local:ColorBrush.Instance}}" />
                                     <!-- Room under the letters: scaled below 100% the row is rounded to whole pixels, and a tight one cut the tails of g, y, p. -->
                                     <TextBlock x:Name="Nm" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Padding="0,1,0,2" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -501,7 +502,7 @@
             <ContentControl Grid.Column="2" Style="{StaticResource Card}" Padding="8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,70,7" Foreground="{DynamicResource Text0}" CaretBrush="{DynamicResource Text0}" ToolTip="{local:T 'Search all folders. Try from:, to:, subject: (Ctrl+K)'}">
+                        <TextBox x:Name="Search" TextChanged="Search_TextChanged" Padding="34,7,70,7" Foreground="{DynamicResource Text0}" CaretBrush="{DynamicResource Text0}" ToolTip="{local:T 'Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)'}">
                             <!-- Its own template: Fluent's draws a grey line along the bottom on hover and a 2 px one on focus. One even edge here;
                                  the clear button is ours (ClearSearchButton). -->
                             <TextBox.Template>

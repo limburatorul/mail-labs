@@ -333,7 +333,7 @@
   "Scheduled": "Programmés",
   "Scheduled for {0}": "Envoi programmé : {0}",
   "Search": "Recherche",
-  "Search all folders. Try from:, to:, subject: (Ctrl+K)": "Rechercher dans tous les dossiers. Essayez from:, to:, subject: (Ctrl+K)",
+  "Search all folders. Try from:, to:, subject:, tag: (Ctrl+K)": "Rechercher dans tous les dossiers. Essayez from:, to:, subject:, tag: (Ctrl+K)",
   "Search contacts": "Rechercher des contacts",
   "Search mail": "Rechercher dans le courrier",
   "Security": "Sécurité",
@@ -1176,5 +1176,6 @@
   "Setup closed before it finished.": "Le programme d’installation s’est fermé avant d’avoir terminé.",
   "Couldn't download {0}: {1}": "Impossible de télécharger {0} : {1}",
   "Folder labels": "Étiquettes de dossier",
-  "The folder shown on a message in search and in the views that gather several folders.": "Le dossier affiché sur un message dans la recherche et dans les vues qui réunissent plusieurs dossiers."
+  "The folder shown on a message in search and in the views that gather several folders.": "Le dossier affiché sur un message dans la recherche et dans les vues qui réunissent plusieurs dossiers.",
+  "Tags": "Étiquettes"
 }

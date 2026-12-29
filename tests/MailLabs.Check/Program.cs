@@ -233,6 +233,11 @@ Check(Found("is:unread") == 1 && Found("is:read sedinta") == 1 && Found("IS:UNRE
 Check(Found("-budget") == 1 && Found("budget OR sedinta") == 2 && Found("budget sedinta") == 0, "search: -word leaves out, OR takes either");
 Check(Found("larger:50") == 2 && Found("larger:1k") == 0 && Found("smaller:1k") == 2, "search: larger: / smaller: a size");
 Check(Found("after:2000-01-01") == 2 && Found("before:2000/01/01") == 0 && Found("after:someday") == 0, "search: after: / before: a date; a bad one is a word");
+Store.SetTags(ids[0], "$label4 Projekt_X"); Store.SetTags(ids[1], "$Label1 $label10");
+Check(Found("tag:todo") == 1 && Found("tag:important") == 1 && Found("TAG:Important sedinta") == 1 && Found("tag:work") == 0 && Found("tag:projekt_x") == 1, "search: tag: a tag by its name or keyword, with words");
+Check(Found("tag:*") == 2 && Found(Tags.Query(-12)) == 1 && Found(Tags.Query(-11)) == 2 && Found("tag:x')OR(1=1") == 0 && !Tags.IsView(-10) && Tags.IsView(-16) && !Tags.IsView(-17), "the sidebar's tags; what isn't a tag stays out of the SQL");
+Store.SetTags(ids[0], ""); Store.SetTags(ids[1], "");
+Check(Found("tag:*") == 0, "no tags, no messages");
 Check(Store.UnreadCounts()[folder] == 1, "unread count");
 
 // ---- html ----

@@ -91,7 +91,7 @@ public sealed class FolderIcon : System.Windows.Data.IValueConverter
     public static readonly FolderIcon Instance = new();
     public object Convert(object value, Type t, object p, CultureInfo c) => value is not FolderNode n ? "" : n.Role switch
     {
-        "screener" => "", "senders" => "", "attachments" => "", "search" => "", "header" => "", _ => n.Icon,
+        "screener" => "", "senders" => "", "attachments" => "", "search" => "", "header" or "tag" => "", "tags" => "\uE8EC", _ => n.Icon,
     };
     public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
 }

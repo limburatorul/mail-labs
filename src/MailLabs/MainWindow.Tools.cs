@@ -98,12 +98,13 @@ public partial class MainWindow
 
     // ---------- the folder tree ----------
 
-    /// <summary>Screener (when on), Senders, Attachments, and the saved searches under their header.</summary>
+    /// <summary>Screener (when on), Senders, Attachments, Tags, and the saved searches under their header.</summary>
     void AddToolNodes()
     {
         if (s.ScreenerOn) roots.Add(new FolderNode { Id = ScreenerView, Name = T(Screener.ViewName), Role = "screener", Unread = Screener.Count() });
         roots.Add(new FolderNode { Id = SendersView, Name = T(Senders.ViewName), Role = "senders" });
         roots.Add(new FolderNode { Id = AttachmentsView, Name = T("Attachments"), Role = "attachments" });
+        roots.Add(Tags.Node(s));
         if (s.SavedSearches.Count == 0) return;
         var header = new FolderNode { Id = SearchesHeader, Name = T("Saved searches"), Role = "header" };
         for (int i = 0; i < s.SavedSearches.Count; i++) header.Children.Add(new FolderNode { Id = FirstSearch - i, Name = s.SavedSearches[i].Name, Role = "search" });

@@ -131,7 +131,7 @@ public sealed partial class Settings
     public string FolderLabelColor { get; set; } = "";
     /// <summary>A coloured circle with the sender's initials beside each row, as Outlook shows.</summary>
     public bool ShowAvatars { get; set; }
-    /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "senders", "attachments".</summary>
+    /// <summary>Views above the accounts that the user took out of the sidebar, by role: "inbox" (All inboxes), "all" (Unread), "flagged", "tags", "senders", "attachments".</summary>
     public List<string> HiddenViews { get; set; } = [];
     /// <summary>Folders taken out of the sidebar, as "accountId|path" (FolderNode.Key); their subfolders go with them.</summary>
     public List<string> HiddenFolders { get; set; } = [];
@@ -329,6 +329,8 @@ public sealed class FolderNode : Notify
     public string Path { get; init; } = "";
     public string Name { get; init; } = "";
     public string Role { get; init; } = "";  // inbox sent drafts trash spam archive, or ""
+    /// <summary>A tag's colour, drawn as a dot in the icon's place; empty for the rest.</summary>
+    public string Color { get; init; } = "";
     public List<FolderNode> Children { get; } = [];
     bool expanded = true;
     public bool IsExpanded { get => expanded; set { if (expanded == value) return; expanded = value; Raise(); Folded?.Invoke(this); } }
@@ -572,6 +574,33 @@ public static class Tags
     ];
     public static string Name(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Name is { } n ? T(n) : key.TrimStart('$');
     public static string Color(string key) => Standard.FirstOrDefault(t => t.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Color ?? "#6E6E73";
+
+    /// <summary>The sidebar's Tags row (every tagged message) and, under it, each tag: ids -11 to -16.</summary>
+    const long View = -11;
+    public static bool IsView(long? id) => id <= View && id >= View - Standard.Length;
+    public static FolderNode Node(Settings s)
+    {
+        var all = new FolderNode { Id = View, Name = T("Tags"), Role = "tags" };
+        for (int i = 0; i < Standard.Length; i++) all.Children.Add(new FolderNode { Id = View - 1 - i, Name = T(Standard[i].Name), Role = "tag", Color = Standard[i].Color });
+        all.IsExpanded = s.Expanded.GetValueOrDefault(all.Key, false);
+        return all;
+    }
+    /// <summary>The search a view stands for.</summary>
+    public static string Query(long id) => id == View ? "tag:*" : "tag:" + Standard[View - 1 - id].Key;
+
+    /// <summary>
+    /// tag: in a search, as SQL on messages m: a standard tag by its English or shown name without spaces ("tag:todo"),
+    /// another one by its keyword, * for any of the standard ones. Null when it can't be a tag.
+    /// </summary>
+    public static string? Sql(string value)
+    {
+        static string Plain(string s) => new([.. Store.Fold(s).ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        static string Has(string key) => $"instr(' '||lower(replace(m.tags,'$',''))||' ', ' {key} ')>0";
+        if (value == "*") return "(m.tags<>'' AND (" + string.Join(" OR ", Standard.Select(t => Has(t.Key[1..]))) + "))";
+        if (Plain(value) is { Length: > 0 } v && Standard.FirstOrDefault(t => Plain(t.Name) == v || Plain(T(t.Name)) == v).Key is { } key) value = key;
+        value = value.TrimStart('$').ToLowerInvariant();
+        return value.Length > 0 && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ? $"(m.tags<>'' AND {Has(value)})" : null;   // nothing that could end the SQL string
+    }
 }
 
 /// <summary>Why a compose window opened: a new message, an answer, a forward, or a draft (or an undone send) to finish.</summary>
