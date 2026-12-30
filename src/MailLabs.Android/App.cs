@@ -36,9 +36,9 @@ public class App : Avalonia.Application
     static readonly Stack<(Control Page, Action? Redraw)> back = [];
     static Action? refresh;   // the page on screen, drawn again when its mail changes
     static string? accountId;   // the account and folder shown; the first account's inbox until another is chosen
-    static long folderId;
+    static long folderId;   // or one of the Tags views (Tags.IsView)
     static bool flagged;   // the account's flagged messages instead of a folder's
-    static Func<bool>? unsearch;   // back, on the first page: out of a search or the flagged ones; false when in neither
+    static Func<bool>? unsearch;   // back, on the first page: out of a search, the flagged ones or a tag; false when in none
     static (string? Text, bool Error) note;   // what the last scan came to, until the next
 
     public override void Initialize()
@@ -386,6 +386,7 @@ public class App : Avalonia.Application
         IconArchive = "M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z",
         IconSearch = "M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
         IconClip = "M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z",
+        IconTag = "M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z",
         IconSpam = "M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM12 17.3c-.72 0-1.3-.58-1.3-1.3 0-.72.58-1.3 1.3-1.3.72 0 1.3.58 1.3 1.3 0 .72-.58 1.3-1.3 1.3zm1-4.3h-2V7h2v6z";
 
     // The same icons in lines, our own drawings, for the modern look and iOS, and for what isn't chosen in a bar.
@@ -407,6 +408,7 @@ public class App : Avalonia.Application
         [IconFolder] = "M3 7A2 2 0 0 1 5 5H9L11 8H19A2 2 0 0 1 21 10V17A2 2 0 0 1 19 19H5A2 2 0 0 1 3 17Z",
         [IconDrafts] = "M7 3H14L19 8V19A2 2 0 0 1 17 21H7A2 2 0 0 1 5 19V5A2 2 0 0 1 7 3Z M14 3V8H19 M9 13H15 M9 17H13",
         [IconArchive] = "M3 4H21V9H3Z M5 9V18A2 2 0 0 0 7 20H17A2 2 0 0 0 19 18V9 M10 13H14",
+        [IconTag] = "M4 4H11L20 13L13 20L4 11Z M8 7.9V8.1",
         [IconSpam] = "M8 3H16L21 8V16L16 21H8L3 16V8Z M12 8V13 M12 16V16.2",
     };
     static readonly Dictionary<string, Geometry> drawn = [];
@@ -998,6 +1000,9 @@ public class App : Avalonia.Application
 
         static List<Store.FolderRow> Folders(Account a) => Store.Folders(a.Id).OrderBy(f => Array.IndexOf(RoleOrder, f.Role) is var i and >= 0 ? i : RoleOrder.Length).ThenBy(f => f.Path, StringComparer.CurrentCultureIgnoreCase).ToList();
 
+        // The tag, or all of them, on screen instead of a folder.
+        static FolderNode? TagView() => flagged || !Tags.IsView(folderId) ? null : Tags.Node(S) is var all && all.Id == folderId ? all : all.Children.First(t => t.Id == folderId);
+
         void Fill()
         {
             if (Current() is not { } a) { ShowMain(note.Text, note.Error); return; }   // its last account gone
@@ -1007,8 +1012,9 @@ public class App : Avalonia.Application
             me.Content = Classic ? AccountAvatar(a, 34) : Icon(IconMenu, 22);
             var query = Classic ? "" : search.Text?.Trim() ?? "";
             if (Classic) flagged = false;
+            var tag = TagView();
             face.Content = AccountAvatar(a, 34);
-            title.Text = query.Length > 0 ? T("Search") : flagged ? T("Flagged") : f is null ? a.Title : FolderName(f);
+            title.Text = query.Length > 0 ? T("Search") : flagged ? T("Flagged") : tag is not null ? tag.Name : f is null ? a.Title : FolderName(f);
             subtitle.Text = a.Email.Length > 0 ? a.Email : a.Title;
 
             statusArea.Children.Clear();
@@ -1020,16 +1026,16 @@ public class App : Avalonia.Application
             if (progress is double part)   // a first sync of thousands of messages: how far it has got
                 statusArea.Children.Add(new Avalonia.Controls.ProgressBar { IsIndeterminate = part < 0, Minimum = 0, Maximum = 1, Value = Math.Max(0, part), Margin = new Thickness(0, 4) });
 
-            if (!Classic) FillTabs(all, f);
+            if (!Classic) FillTabs(all, tag is null ? f : null);
 
-            // A search, and the flagged ones, go through all the account's folders but the bins.
-            long[] places = query.Length > 0 || flagged ? [.. all.Where(x => x.Role is not ("spam" or "trash")).Select(x => x.Id)] : f is null ? [] : [f.Id];
-            var msgs = places.Length == 0 ? [] : Store.List(places, query, flagged && query.Length == 0 ? Store.Quick.Flagged : Store.Quick.None, limit: 300);
+            // A search, the flagged ones and the tagged ones go through all the account's folders but the bins.
+            long[] places = query.Length > 0 || flagged || tag is not null ? [.. all.Where(x => x.Role is not ("spam" or "trash")).Select(x => x.Id)] : f is null ? [] : [f.Id];
+            var msgs = places.Length == 0 ? [] : Store.List(places, query.Length == 0 && tag is not null ? Tags.Query(tag.Id) : query, flagged && query.Length == 0 ? Store.Quick.Flagged : Store.Quick.None, limit: 300);
             foreach (var m in msgs) m.ShowPlace = places.Length > 1;   // which folder each one is in
             empty.IsVisible = msgs.Count == 0;
             // The sync says something changed every few seconds: the rows are made again only if what they show did.
             var now = new HashCode();
-            foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); now.Add(m.Flagged); now.Add(m.Folder); }
+            foreach (var m in msgs) { now.Add(m.Id); now.Add(m.Unread); now.Add(m.Flagged); now.Add(m.Folder); now.Add(m.Tags); }
             if (!swiping && (now.ToHashCode() != shown || rows.ItemsSource is null)) { shown = now.ToHashCode(); rows.ItemsSource = msgs; }
 
             if (split.IsPaneOpen) FillDrawer();   // otherwise when it opens
@@ -1075,29 +1081,42 @@ public class App : Avalonia.Application
             paneTop.Children.Add(Text(a.Title, 20, FontWeight.SemiBold, wrap: false));
             if (a.Email.Length > 0 && a.Email != a.Title) paneTop.Children.Add(Text(a.Email, 14, color: Grey, wrap: false));
 
-            folders.Children.Clear();
-            foreach (var x in all)
+            var shownTag = TagView();
+            Button Place(Control icon, string name, int count, bool on, Action go, double inset = 0)
             {
-                int count = unread.GetValueOrDefault(x.Id);
                 var row = new DockPanel();
                 if (count > 0) { var c = Text(count.ToString(), 14, FontWeight.SemiBold, Accent); c.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(Docked(c, Side.Right)); }
-                row.Children.Add(Docked(Icon(FolderIcon(x.Role), 20, Ios ? Accent : null), Side.Left));
-                row.Children.Add(new TextBlock { Text = FolderName(x), FontSize = 16, Margin = new Thickness(16, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-                                                 FontWeight = x == f && !flagged ? FontWeight.SemiBold : Material ? FontWeight.Medium : FontWeight.Normal });
-                var folder = x;
-                var b = Row(row, () => { split.IsPaneOpen = false; Go(folder.Id, false); }, new Thickness(16, 0));
+                row.Children.Add(Docked(icon, Side.Left));
+                row.Children.Add(new TextBlock { Text = name, FontSize = 16, Margin = new Thickness(16, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                                                 FontWeight = on ? FontWeight.SemiBold : Material ? FontWeight.Medium : FontWeight.Normal });
+                var b = Row(row, () => { split.IsPaneOpen = false; go(); }, new Thickness(16 + inset, 0, 16, 0));
                 b.Margin = new Thickness(8, 1);
                 b.Height = RowHeight;
                 b.CornerRadius = Corner(26);
-                if (x == f && !flagged) { b.Background = Chosen; if (!Material) b.Foreground = Accent; }
-                folders.Children.Add(b);
+                if (on) { b.Background = Chosen; if (!Material) b.Foreground = Accent; }
+                return b;
             }
+            folders.Children.Clear();
+            foreach (var x in all)
+                folders.Children.Add(Place(Icon(FolderIcon(x.Role), 20, Ios ? Accent : null), FolderName(x), unread.GetValueOrDefault(x.Id), x == f && !flagged && shownTag is null, () => Go(x.Id, false)));
+
+            // After the folders everyone has, before the account's own, which can be many.
+            var tags = Tags.Node(S);
+            var open = IconButton(IconChevron, T("Tags") + ", " + T("More"), () => { S.Expanded[tags.Key] = !tags.IsExpanded; S.Save(); FillDrawer(); }, Grey);
+            open.Content = new PathIcon { Data = Shape(IconChevron), Width = 14, Height = 14, Foreground = Grey, RenderTransform = new RotateTransform(tags.IsExpanded ? -90 : 180) };
+            open.Margin = new Thickness(0, 0, 8, 0);
+            List<Control> tagRows = [new DockPanel { Children = { Docked(open, Side.Right), Place(Icon(IconTag, 20, Ios ? Accent : null), tags.Name, 0, shownTag?.Id == tags.Id, () => Go(tags.Id, false)) } }];
+            if (tags.IsExpanded)
+                foreach (var t in tags.Children)
+                    tagRows.Add(Place(TagDot(t.Color), t.Name, 0, shownTag?.Id == t.Id, () => Go(t.Id, false), 28));
+            folders.Children.InsertRange(all.Count(x => RoleOrder.Contains(x.Role)), tagRows);
         }
         typed.Tick += (_, _) => { typed.Stop(); Fill(); scroll.Offset = default; };
         search.TextChanged += (_, _) => { clear.IsVisible = !string.IsNullOrEmpty(search.Text); typed.Stop(); typed.Start(); };
         unsearch = () =>
         {
-            if (string.IsNullOrEmpty(search.Text) && !flagged) return false;
+            if (string.IsNullOrEmpty(search.Text) && !flagged && TagView() is null) return false;
+            if (string.IsNullOrEmpty(search.Text) && TagView() is not null) folderId = 0;
             flagged = false; search.Text = ""; Fill();
             return true;
         };
@@ -1108,6 +1127,11 @@ public class App : Avalonia.Application
     static T Docked<T>(T c, Side side) where T : Control { DockPanel.SetDock(c, side); return c; }
 
     static Account? Current() => S.Accounts.FirstOrDefault(a => a.Id == accountId) ?? S.Accounts.FirstOrDefault();
+
+    static Control TagDot(string color) => new Avalonia.Controls.Shapes.Ellipse { Width = 12, Height = 12, Fill = Brush.Parse(color), VerticalAlignment = VerticalAlignment.Center };
+
+    static Control TagChip(string key) => new Border { CornerRadius = new CornerRadius(6), Background = Brush.Parse(Tags.Color(key)), Padding = new Thickness(6, 1), MaxWidth = 130, VerticalAlignment = VerticalAlignment.Center,
+                                                       Child = Text(Tags.Name(key), 11, color: Brushes.White, wrap: false) };
 
     static Control MessageRow(Msg m)
     {
@@ -1128,7 +1152,10 @@ public class App : Avalonia.Application
         star.IsVisible = Classic || m.Flagged;
         bottom.Children.Add(Docked(star, Side.Right));
         var subject = Text(m.ShownSubject, Classic ? 14 : 15, Ios ? FontWeight.Normal : weight, wrap: false);
-        bottom.Children.Add(new StackPanel { Spacing = Classic ? 0 : 3, Children = { subject, Text(m.Preview, Classic ? 13 : 14, color: Grey, wrap: false) } });
+        var under = new DockPanel { HorizontalSpacing = 6 };   // the tags, then how the message starts
+        foreach (var key in m.TagList) under.Children.Add(Docked(TagChip(key), Side.Left));
+        under.Children.Add(Text(m.Preview, Classic ? 13 : 14, color: Grey, wrap: false));
+        bottom.Children.Add(new StackPanel { Spacing = Classic ? 0 : 3, Children = { subject, under } });
         var avatar = Avatar(m.Sender, Classic || Ios ? 36 : 44);
         avatar.VerticalAlignment = Classic ? VerticalAlignment.Center : VerticalAlignment.Top;
         var row = new DockPanel { Children = { Docked(avatar, Side.Left),
@@ -1144,7 +1171,7 @@ public class App : Avalonia.Application
         // No grey flash under the finger while scrolling or sliding: the row keeps its colour when touched.
         foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" })
             b.Resources[key] = Ground;
-        AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date) + (m.Place.Length > 0 ? ", " + m.Place : ""));
+        AutomationProperties.SetName(b, (m.Unread ? T("Unread") + ", " : "") + (m.Flagged ? T("Flagged") + ", " : "") + m.Sender + ", " + m.ShownSubject + ", " + When(m.Date) + (m.Place.Length > 0 ? ", " + m.Place : "") + string.Concat(m.TagList.Select(k => ", " + Tags.Name(k))));
         return Swipeable(b, () => _ = Mailer.Archive([m]), () => Mailer.Delete([m]));
     }
 
@@ -1258,6 +1285,10 @@ public class App : Avalonia.Application
                                    Children = { Text(m.Sender, 16, FontWeight.SemiBold, wrap: false), Text(m.FromAddr + " · " + m.Date.LocalDateTime.ToString("g"), 13, color: Grey, wrap: false) } };
         Control sender = new DockPanel { Children = { Docked(Avatar(m.Sender, 40), Side.Left), who } };
         head.Children.Add(Modern ? new Border { BorderBrush = Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10), Child = sender } : sender);
+        var chips = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
+        void ShowTags() { chips.Children.Clear(); chips.Children.AddRange(m.TagList.Select(TagChip)); chips.IsVisible = chips.Children.Count > 0; }
+        ShowTags();
+        head.Children.Add(chips);
         var loading = Status(T("Loading…"));
         var place = new ContentControl { Content = new Border { Padding = new Thickness(16, 8), Child = loading } };
         var notes = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6, IsVisible = false };
@@ -1317,6 +1348,15 @@ public class App : Avalonia.Application
         Item(T("Mark as unread"), () => { Mailer.SetFlag([m], MF.Seen, false); Back(); });
         Item(m.Flagged ? T("Unflag") : T("Flag"), () => { Mailer.SetFlag([m], MF.Flagged, !m.Flagged); Back(); });
         Item(inSpamFolder ? T("Not spam") : T("Spam"), () => { Back(); _ = Mailer.MarkSpam([m], !inSpamFolder); });
+        menu.Items.Add(new Separator());
+        foreach (var (key, name, color) in Tags.Standard)
+        {
+            var i = new MenuItem { FontSize = 16, MinHeight = 48, Icon = TagDot(color) };
+            void Say() => i.Header = (m.TagList.Contains(key) ? "✓ " : "") + T(name);
+            Say();
+            i.Click += (_, _) => { Mailer.SetTag([m], key, !m.TagList.Contains(key)); Say(); ShowTags(); };
+            menu.Items.Add(i);
+        }
         var more = IconButton(IconMore, T("More"), () => { });
         more.Flyout = menu;
         // The message is the system's own web view, drawn over anything of the app's: out of the way while the menu is open.
