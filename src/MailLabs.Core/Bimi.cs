@@ -180,7 +180,7 @@ public static class Bimi
     }
 }
 
-/// <summary>A TXT lookup over UDP from this computer's own DNS servers (.NET has none built in): the records (empty for
+/// <summary>A TXT lookup from this computer's own DNS servers (.NET has none built in): the records (empty for
 /// none), or null when no server answered.</summary>
 static class DnsTxt
 {
@@ -189,7 +189,7 @@ static class DnsTxt
         foreach (var server in Servers())
         {
             try { return await Query(server, name); }
-            catch (Exception e) when (e is SocketException or TimeoutException or OperationCanceledException or IndexOutOfRangeException or ArgumentException) { }
+            catch (Exception e) when (e is SocketException or IOException or TimeoutException or OperationCanceledException or IndexOutOfRangeException or ArgumentException) { }
         }
         return null;
     }
@@ -221,6 +221,17 @@ static class DnsTxt
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         await udp.SendAsync(q.ToArray(), new IPEndPoint(server, 53), cts.Token);
         var r = (await udp.ReceiveAsync(cts.Token)).Buffer;
+        if (r.Length > 2 && (r[2] & 0x02) != 0)   // cut short to fit the packet (a DKIM key often is): the same question over TCP, each side's length first
+        {
+            using var tcp = new TcpClient(server.AddressFamily);
+            await tcp.ConnectAsync(server, 53, cts.Token);
+            var s = tcp.GetStream();
+            await s.WriteAsync((byte[])[(byte)(q.Count >> 8), (byte)q.Count, .. q], cts.Token);
+            var size = new byte[2];
+            await s.ReadExactlyAsync(size, cts.Token);
+            r = new byte[size[0] << 8 | size[1]];
+            await s.ReadExactlyAsync(r, cts.Token);
+        }
         return Parse(r, id);
     }
 

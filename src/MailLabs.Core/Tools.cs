@@ -134,6 +134,8 @@ public static class MailTools
     public static bool IsAllowed(string addr) => Listed(Mailer.S.ScreenerAllowed, addr);
     public static bool IsVip(string addr) => Listed(Mailer.S.VipSenders, addr);
 
+    public static bool IsNotSpam(string addr) => Listed(Mailer.S.NotSpam, addr);
+
     static string Key(Store.FolderRow f) => f.Account + "|" + f.Path;
     /// <summary>Whether new mail in a folder notifies: inboxes do, other folders (where filters or the server file mail) don't, unless switched.</summary>
     public static bool Notifies(Store.FolderRow f) => (f.Role == "inbox") != Mailer.S.NotifyToggled.Contains(Key(f));

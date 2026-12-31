@@ -423,7 +423,15 @@ public static class Mailer
     public static async Task MarkSpam(IReadOnlyList<Msg> msgs, bool spam)
     {
         foreach (var m in msgs)
-            if (await LoadBody(m) is { } mime) await Task.Run(() => Spam.Train(mime, spam, undo: true));
+        {
+            var before = Store.Verdict(m);
+            if (before == (spam ? 1 : 0) || await LoadBody(m) is not { } mime) continue;   // learned already
+            await Task.Run(() => Spam.Train(mime, spam, undo: before == (spam ? 0 : 1)));   // taken back only if it was learned the other way
+            Store.SetVerdict(m, spam ? 1 : 0);
+        }
+        var senders = msgs.Select(m => m.FromAddr.Trim()).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        S.NotSpam = [.. S.NotSpam.Where(x => !senders.Contains(x, StringComparer.OrdinalIgnoreCase)), .. spam ? [] : senders];
+        S.Save();
         foreach (var g in msgs.GroupBy(m => m.Folder).ToList())
         {
             var acc = Store.Folder(g.Key)?.Account;
@@ -615,12 +623,24 @@ public static class Mailer
 
     // ---------- what happens to new mail ----------
 
+    /// <summary>
+    /// New mail the server put in Spam, from a sender the user marked Not spam: treated as if it had come to the inbox
+    /// (<see cref="Process"/>). Only when its DKIM signature says it is really theirs, and once per message: marked as spam
+    /// afterwards, on the phone say, it stays there. Returns whether to announce it.
+    /// </summary>
+    internal static async Task<bool> Rescue(Account a, Msg msg, MimeMessage mime, Func<string, Task<List<string>?>>? dns = null)
+    {
+        if (!MailTools.IsNotSpam(msg.FromAddr) || MailTools.IsBlocked(msg.FromAddr) || Store.Verdict(msg) is not null || !await Safety.Signed(mime, dns)) return false;
+        Store.SetVerdict(msg, -1);
+        return Process(a, msg, mime);
+    }
+
     /// <summary>Spam filter, then the user's filters. Returns true when the message stayed where it arrived.</summary>
     internal static bool Process(Account a, Msg msg, MimeMessage mime, bool feed = true)
     {
         arrivals.AddOrUpdate(a.Id, 1, (_, n) => n + 1);   // counted for --do check, also when IDLE brought it
         if (MailTools.Blocked(a, msg)) return false;   // blocked senders go to Trash or Spam (Tools.cs)
-        if (S.SpamFilter && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
+        if (S.SpamFilter && !MailTools.IsNotSpam(msg.FromAddr) && Spam.Score(mime) * 100 >= S.SpamThreshold && Store.FolderByRole(a.Id, "spam") is { } spamFolder)
         {
             Move([msg], spamFolder.Id);
             return false;
@@ -630,6 +650,7 @@ public static class Mailer
         var acts = Filters.Plan(Sieve.Here(S, a), a.Id, mime, msg.Size, matched);
         bool stays = Apply(a, [msg], acts);
         bool shown = !stays || MailTools.Arrived(a, msg, mime);   // muted conversations, the Screener: no notification (Tools.cs)
+        if (stays && Store.Folder(msg.Folder)?.Role == "spam" && Store.FolderByRole(a.Id, "inbox") is { } inbox) Move([msg], inbox.Id);   // Rescue
         if (shown && feed) Family.NewMail(a, msg, matched);       // what Cron Labs' "new mail" trigger reads (Family.cs)
         return stays && shown;
     }
@@ -1362,9 +1383,9 @@ public sealed class AccountSync(Account account)
             var ids = Store.Insert(row.Id, rows);
             Store.Touch(row.Id); Store.Touch(0);
             bodiesTotal = -1;   // more to download: counted again
-            if (!fresh && (row.Role == "inbox" || MailTools.Notifies(row)))
+            if (!fresh && (row.Role is "inbox" or "spam" || MailTools.Notifies(row)))
                 for (int k = 0; k < rows.Count; k++)
-                    if (ids[k] > 0 && !rows[k].Flags.HasFlag(MF.Seen)) arrived.Add((Store.Message(ids[k])!, (uint)rows[k].Uid));
+                    if (ids[k] > 0 && !rows[k].Flags.HasFlag(MF.Seen) && (row.Role != "spam" || MailTools.IsNotSpam(rows[k].FromAddr))) arrived.Add((Store.Message(ids[k])!, (uint)rows[k].Uid));
             // Let a click on a message (or any other job) in between, then carry on where we were.
             if (jobs.Reader.Count > 0) { await RunJobs(c, ct); f = await Open(c, row.Path, FolderAccess.ReadOnly, ct); }
         }
@@ -1416,8 +1437,8 @@ public sealed class AccountSync(Account account)
             foreach (var (msg, uid) in arrived)
             {
                 var raw = await Fetch(c, row.Path, msg.Id, uid, ct);
-                // Filters run on the inbox only; mail the server filed elsewhere is just announced where it is.
-                bool stayed = row.Role != "inbox" || Mailer.Process(Account, msg, Html.Parse(raw));
+                // Filters run on the inbox only (and on what comes back from Spam); mail the server filed elsewhere is just announced where it is.
+                bool stayed = row.Role switch { "inbox" => Mailer.Process(Account, msg, Html.Parse(raw)), "spam" => await Mailer.Rescue(Account, msg, Html.Parse(raw)), _ => true };
                 if (Store.Message(msg.Id) is { } now && (stayed || now.Folder != msg.Folder) && MailTools.Announces(now)) notify.Add(now);   // where a filter moved it, too
             }
             Mailer.Announce(Account, notify);

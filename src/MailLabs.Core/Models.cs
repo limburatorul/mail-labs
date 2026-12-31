@@ -100,6 +100,8 @@ public sealed partial class Settings
     public bool SpamFilter { get; set; } = true;
     /// <summary>Messages scoring above this go to Spam (0..100), like Thunderbird's junk threshold.</summary>
     public int SpamThreshold { get; set; } = 90;
+    /// <summary>Senders (addresses) whose mail the user marked Not spam: it isn't judged here again, and what their server puts in Spam comes back (<see cref="Mailer.Rescue"/>). Spam takes them off.</summary>
+    public List<string> NotSpam { get; set; } = [];
     public int SyncMinutes { get; set; } = 5;
     /// <summary>Days a message stays in Trash before it goes for good (Mailer.PurgeTrash); 0: until Trash is emptied by hand.</summary>
     public int TrashDays { get; set; }

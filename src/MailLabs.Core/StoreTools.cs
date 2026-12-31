@@ -16,8 +16,13 @@ public static partial class Store
             size INTEGER NOT NULL, cid TEXT NOT NULL, inline INTEGER NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(msg, part)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS messages_from ON messages(from_addr COLLATE NOCASE);
         CREATE TABLE IF NOT EXISTS verified(id INTEGER PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS verdicts(msgid TEXT PRIMARY KEY, verdict INTEGER NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS trash_since(folder INTEGER NOT NULL, key TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY(folder, key)) WITHOUT ROWID;
         """);
+
+    /// <summary>What was already decided about a message: 1 the user said Spam, 0 Not spam, -1 it was taken back out of Spam on its own; null nothing yet.</summary>
+    public static int? Verdict(Msg m) => Scalar("SELECT verdict FROM verdicts WHERE msgid=$1", MessageNotes.Key(m)) is long v ? (int)v : null;
+    public static void SetVerdict(Msg m, int verdict) => Run("INSERT OR REPLACE INTO verdicts(msgid, verdict) VALUES($1,$2)", MessageNotes.Key(m), verdict);
 
     /// <summary>
     /// Trash's messages that have been there longer than <paramref name="age"/>, counted from the first time this was

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 using MimeKit;
+using MimeKit.Cryptography;
 using static MailLabs.Strings;
 
 namespace MailLabs;
@@ -268,6 +270,40 @@ public static partial class Safety
     }
 
     [GeneratedRegex(@"\bdmarc\s*=\s*pass\b[^;]*?\bheader\.from\s*=\s*""?([A-Za-z0-9.-]+)", RegexOptions.IgnoreCase)] private static partial Regex DmarcPass();
+
+    /// <summary>
+    /// Whether the message carries a valid DKIM signature of its From domain (or of its parent or a part of it), checked here
+    /// with the key in the domain's DNS: many servers don't say what they found, and a sender could write that header.
+    /// A signature over only the start of the text (l=) doesn't count: anything could follow it.
+    /// </summary>
+    internal static async Task<bool> Signed(MimeMessage m, Func<string, Task<List<string>?>>? dns = null)
+    {
+        if (m.Headers.Count(h => h.Id == HeaderId.From) != 1 || m.From.Count != 1 || m.From.Mailboxes.FirstOrDefault()?.Domain is not { Length: > 0 } from) return false;
+        // The user's server writes its verdict into the subject ("***SPAM*** Hello"), which breaks the signature: checked as it was sent.
+        if (m.Headers.FirstOrDefault(h => h.Id == HeaderId.Subject) is { } subject && Encoding.Latin1.GetString(subject.RawValue) is var written && SpamMark().Replace(written, " ", 1) is var sent && sent != written)
+        {
+            using var copy = new MemoryStream(Html.Bytes(m));
+            m = await MimeMessage.LoadAsync(copy);
+            m.Headers[m.Headers.IndexOf(HeaderId.Subject)].SetRawValue(Encoding.Latin1.GetBytes(sent));
+        }
+        var verifier = new DkimVerifier(new TxtResolver(dns ?? DnsTxt.Ask));
+        foreach (var h in m.Headers.Where(h => h.Id == HeaderId.DkimSignature).Take(5))
+        {
+            var tags = h.Value.Split(';').Select(t => t.Split('=', 2)).Where(t => t.Length == 2).ToLookup(t => t[0].Trim(), t => t[1].Trim());
+            if (tags.Contains("l") || tags["d"].FirstOrDefault() is not { Length: > 0 } d || BaseDomain(d) != BaseDomain(from)) continue;
+            if ((await verifier.VerifyAsync(m, h)).Status == DkimSignatureStatus.Pass) return true;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"^\s*(?:\*{2,}\s*SPAM\s*\*{2,}|\[SPAM\])\s*", RegexOptions.IgnoreCase)] private static partial Regex SpamMark();
+
+    sealed class TxtResolver(Func<string, Task<List<string>?>> ask) : IDnsResolver
+    {
+        public DnsTxtResponse QueryTxt(string name, CancellationToken ct = default) => QueryTxtAsync(name, ct).GetAwaiter().GetResult();
+        public async Task<DnsTxtResponse> QueryTxtAsync(string name, CancellationToken ct = default) =>
+            await ask(name) is { } records ? new(records) : new(DnsQueryStatus.TemporaryFailure);
+    }
 
     static readonly HashSet<string> SecondLevel = ["co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go", "gob", "mil", "nom"];
 

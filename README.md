@@ -55,7 +55,7 @@ A mail client for Windows and Linux, with an app for Android (the same "macOS 27
 
 **Filters and spam**
 - Filters like Thunderbird's: conditions (from, to, cc, subject, body, anywhere, attachments, size; contains, is, begins/ends with, regex…), all/any, actions (move, copy, mark read, star, tag, spam, delete, stop). They run on new mail, or on a folder on demand.
-- Adaptive spam filter (Bayesian, Robinson–Fisher, like Thunderbird's): learns from Spam / Not spam.
+- Adaptive spam filter (Bayesian, Robinson–Fisher, like Thunderbird's): learns from Spam / Not spam. Not spam also remembers the sender: what your mail server puts in Spam from them comes back to the inbox (and through your filters), when its DKIM signature shows it is really theirs. Spam forgets them again.
 
 **Import**
 - Thunderbird: accounts (IMAP, POP, Local Folders) with their identities and signatures, local mail (mbox, with read/replied/starred marks), filters (`msgFilterRules.dat`), address books, local calendar, spam training (`training.dat`).

@@ -26,6 +26,9 @@ public static class Spam
             foreach (var (t, g, b) in Store.Query("SELECT token, good, bad FROM bayes", r => (r.GetString(0), r.GetInt32(1), r.GetInt32(2)))) tokens[t] = (g, b);
             goodMsgs = int.TryParse(Store.Get("bayes.good"), out var g2) ? g2 : 0;
             badMsgs = int.TryParse(Store.Get("bayes.bad"), out var b2) ? b2 : 0;
+            // No word is in more messages than were learned. Until 0.20.15 each Not spam also took one off the spam count, down to
+            // 0, where the filter stops judging: the words still say how many there were at least.
+            foreach (var (g, b) in tokens.Values) (goodMsgs, badMsgs) = (Math.Max(goodMsgs, g), Math.Max(badMsgs, b));
             loaded = true;
         }
     }

@@ -44,6 +44,73 @@ static class ToolsCheck
         return Store.Insert(folder, [NewMsg.From(m, Store.NextLocalUid(folder), flags, raw.Length)], body ? [raw] : null)[0];
     }
 
+    /// <summary>What the server puts in Spam from a sender marked Not spam comes back, once, when it is really theirs; and what the filter counts.</summary>
+    static void NotSpam(Action<bool, string> check, Settings s, Account acc, long inbox, long spam, long other)
+    {
+        var keys = new Org.BouncyCastle.Crypto.Generators.RsaKeyPairGenerator();
+        keys.Init(new Org.BouncyCastle.Crypto.KeyGenerationParameters(new Org.BouncyCastle.Security.SecureRandom(), 2048));
+        var pair = keys.GenerateKeyPair();
+        var record = "v=DKIM1; k=rsa; p=" + Convert.ToBase64String(Org.BouncyCastle.X509.SubjectPublicKeyInfoFactory.CreateSubjectPublicKeyInfo(pair.Public).GetDerEncoded());
+        Task<List<string>?> Dns(string name) => Task.FromResult<List<string>?>(name.StartsWith("k1._domainkey.") ? [record] : []);
+        MimeMessage Signed(string from, string subject, string domain)
+        {
+            var m = Mail(from, subject, "New comment on your post");
+            m.Prepare(EncodingConstraint.SevenBit);
+            new MimeKit.Cryptography.DkimSigner(pair.Private, domain, "k1") { HeaderCanonicalizationAlgorithm = MimeKit.Cryptography.DkimCanonicalizationAlgorithm.Relaxed }
+                .Sign(m, new[] { HeaderId.From, HeaderId.To, HeaderId.Subject, HeaderId.Date });
+            return m;
+        }
+        // As it reaches the Spam folder: the message, and whether it was to be announced.
+        (Msg Now, bool Told) Comes(MimeMessage m)
+        {
+            var id = Put(spam, m);
+            var told = Mailer.Rescue(acc, Store.Message(id)!, MailLabs.Html.Parse(Store.Body(id)!), Dns).GetAwaiter().GetResult();
+            return (Store.Message(id)!, told);
+        }
+        void Mark(long id, bool asSpam) => Mailer.MarkSpam([Store.Message(id)!], asSpam).GetAwaiter().GetResult();
+
+        check(Comes(Signed("news@blog.com", "Before", "blog.com")).Now.Folder == spam, "not spam: a sender nobody vouched for stays in Spam");
+        var (good, bad) = Spam.Trained;
+        var first = Put(spam, Signed("news@blog.com", "First", "blog.com"));
+        Mark(first, false);
+        check(s.NotSpam.SequenceEqual(["news@blog.com"]) && Store.Message(first)!.Folder == inbox && Spam.Trained == (good + 1, bad), "not spam: the sender is remembered, and the spam count stays as it was");
+        Mark(first, false);
+        check(Spam.Trained == (good + 1, bad) && s.NotSpam.Count == 1, "not spam: said twice, it is learned once");
+
+        var back = Comes(Signed("News <News@Blog.com>", "Second", "blog.com"));
+        check(back.Told && back.Now.Folder == inbox, "not spam: their next mail comes back from Spam, and is announced");
+        Mailer.Move([back.Now], spam);
+        check(!Mailer.Rescue(acc, back.Now, MailLabs.Html.Parse(Store.Body(back.Now.Id)!), Dns).GetAwaiter().GetResult() && Store.Message(back.Now.Id)!.Folder == spam, "not spam: put in Spam again elsewhere, it stays there");
+        var marked = Signed("news@blog.com", "Third", "mail.blog.com");
+        marked.Headers[marked.Headers.IndexOf(HeaderId.Subject)].SetRawValue(System.Text.Encoding.ASCII.GetBytes("  ***SPAM***  Third\r\n"));
+        check(Comes(marked).Now.Folder == inbox, "not spam: also when the server wrote its verdict into the subject, or a part of the domain signed");
+        var changed = Signed("news@blog.com", "Fourth", "blog.com");
+        changed.Subject = "Pay here";
+        check(Comes(changed).Now.Folder == spam && Comes(Signed("news@blog.com", "Fifth", "evil.com")).Now.Folder == spam && Comes(Mail("news@blog.com", "Sixth")).Now.Folder == spam,
+            "not spam: changed on the way, signed by someone else or not signed, it stays in Spam");
+        var part = Signed("news@blog.com", "Part", "blog.com");
+        var sig = part.Headers[HeaderId.DkimSignature]!;
+        part.Headers[part.Headers.IndexOf(HeaderId.DkimSignature)].Value = sig.Replace("v=1;", "v=1; l=5;");
+        check(Comes(part).Now.Folder == spam, "not spam: a signature over a part of the text doesn't count");
+
+        s.Rules.Add(new Rule { Name = "Blog", Conds = { new Cond { Value = "blog.com" } }, Actions = { new RuleAction { Kind = Act.Move, Value = "T1|" + Store.Folder(other)!.Path } } });
+        check(Comes(Signed("news@blog.com", "Seventh", "blog.com")).Now.Folder == other, "not spam: the user's filters apply to what comes back");
+        s.Rules.Clear();
+        s.Blocked.Add("news@blog.com");
+        check(Comes(Signed("news@blog.com", "Eighth", "blog.com")).Now.Folder == spam, "not spam: a blocked sender's mail doesn't come back");
+        s.Blocked.Clear();
+
+        Mark(first, true);
+        check(s.NotSpam.Count == 0 && Spam.Trained == (good, bad + 1) && Comes(Signed("news@blog.com", "Ninth", "blog.com")).Now.Folder == spam, "not spam: Spam takes it all back");
+
+        // A cache whose spam count was worn down to 0 by older versions: the words put it right at the next start.
+        var most = Store.Query("SELECT max(bad) FROM bayes", r => r.GetInt32(0))[0];
+        Store.Set("bayes.bad", "0");
+        typeof(Spam).GetField("loaded", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.SetValue(null, false);
+        check(Spam.Trained.Bad == most && most > 0, "spam filter: a count below what its words say is put right");
+        foreach (var m in Store.List([inbox, spam, other], "", Store.Quick.None).Where(m => m.FromAddr.Equals("news@blog.com", StringComparison.OrdinalIgnoreCase))) Store.DeleteMessages([m.Id]);
+    }
+
     public static void Run(Action<bool, string> check)
     {
         var s = new Settings();
@@ -71,6 +138,8 @@ static class ToolsCheck
         check(Senders.Messages("news@shop.com", "T1").All(m => m.Folder == archive) && Senders.Messages("news@shop.com").Count == 3, "tools: archive all by sender");
         var gone = Senders.Delete("news@shop.com", "T1");
         check(gone.Count == 3 && gone.All(m => Store.Message(m.Id)!.Folder == trash) && Senders.List("T1").All(x => x.Address != "news@shop.com"), "tools: delete all by sender goes to Trash, out of the counts");
+
+        NotSpam(check, s, acc, inbox, spam, archive);
 
         // ---- blocking ----
         Senders.Block("@spam.biz");
