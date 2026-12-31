@@ -2,6 +2,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Microsoft.Web.WebView2.Core;
 
 namespace MailLabs;
@@ -308,6 +310,7 @@ public partial class App : Application
         // The text's language, or Chinese is drawn with Japanese glyph shapes on a Windows that isn't Chinese.
         FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
             new FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage(Strings.TextLanguage)));
+        EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.SubmenuOpenedEvent, new RoutedEventHandler(BesideItsItem));
         Theme.Use(settings);
         Theme.Apply(settings.Theme);   // before any window: they take their colours from it
         // Part of Windows 11 and of current Windows 10, but a stripped-down system lacks it, and without it no message can be shown.
@@ -343,6 +346,42 @@ public partial class App : Application
         }).Task;
         Automation.Serve();
         if (mailto is not null) window.OpenLinkArg(mailto);
+    }
+
+    /// <summary>
+    /// Every submenu opens right beside the item it belongs to, its first row level with that item, moved up only as far
+    /// as it must to stay on the item's screen, and no taller than the screen (it scrolls). Left to itself, one near the
+    /// bottom of the screen ended above its item, and a long one was put away from it: both closed on the way to them.
+    /// </summary>
+    static void BesideItsItem(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || e.OriginalSource != item || item.Template?.FindName("PART_Popup", item) is not Popup { Child: FrameworkElement inside } popup) return;
+        // In screen pixels, like everything below.
+        (Point At, System.Drawing.Rectangle Screen) Place()
+        {
+            var at = item.PointToScreen(new Point(0, 0));
+            return (at, System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)at.X, (int)at.Y)).WorkingArea);
+        }
+        inside.MaxHeight = Place().Screen.Height / (PresentationSource.FromVisual(item)?.CompositionTarget.TransformToDevice.M22 ?? 1);
+        if (popup.Placement == PlacementMode.Custom) return;   // opened before
+        popup.CustomPopupPlacementCallback = (size, target, _) =>
+        {
+            var (at, screen) = Place();
+            // The popup is larger than what it shows by its shadow on each side: that much is laid over the item, so the two touch.
+            var shadow = popup.Tag is double known ? known : 0;
+            double y = Math.Max(screen.Top - at.Y, Math.Min(0, screen.Bottom - at.Y - size.Height));
+            bool room = at.X + target.Width + size.Width <= screen.Right;
+            return [new(new Point(room ? target.Width - shadow : shadow - size.Width, y), PopupPrimaryAxis.Vertical)];
+        };
+        popup.PlacementTarget = item;   // not the part of it the theme names
+        popup.Placement = PlacementMode.Custom;
+        // Once it is drawn, the shadow's width is known: the popup is put again.
+        item.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+        {
+            if (!inside.IsVisible || Enumerable.Range(0, item.Items.Count).Select(item.ItemContainerGenerator.ContainerFromIndex).OfType<FrameworkElement>().FirstOrDefault(x => x.IsVisible) is not { } first) return;
+            popup.Tag = Math.Max(0, first.PointToScreen(new Point(0, 0)).X - inside.PointToScreen(new Point(0, 0)).X);   // not its height: the menu is still sliding down
+            popup.HorizontalOffset += 0.01;   // asks for the placement again
+        });
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool AttachConsole(int processId);
