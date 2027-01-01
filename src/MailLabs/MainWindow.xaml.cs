@@ -463,7 +463,16 @@ public partial class MainWindow : Window
         return rows;
     }
 
-    void RefreshRows() { foreach (var r in Messages.SelectedItems.Cast<Msg>()) r.Refresh(); }
+    /// <summary>After flags changed in place: the rows, and the reader's star and envelope.</summary>
+    void RefreshRows()
+    {
+        foreach (var r in Messages.SelectedItems.Cast<Msg>()) r.Refresh();
+        if (current is null) return;
+        // A message picked in its conversation is another object than the one in the row, which is what changed.
+        var open = Selected().Find(x => x.Id == current.Id) ?? current;
+        StarButton.Content = open.Flagged ? "\uE735" : "\uE734";
+        UpdateReadButton();
+    }
 
     /// <summary>Takes messages out of the list, moves them as asked, and says where they went.</summary>
     async void Shift(List<Msg> msgs, Func<Task> how)
@@ -1089,7 +1098,6 @@ public partial class MainWindow : Window
         var sel = ReadTargets();
         if (sel.Count > 0) Mailer.SetFlag(sel, MF.Seen, ReadMarker.MarksRead(sel));
         RefreshRows();
-        UpdateReadButton();
     }
 
     /// <summary>The reader's envelope button says what it will do: "Mark as unread" on a read message, "Mark as read" on an unread one.</summary>
@@ -1108,7 +1116,6 @@ public partial class MainWindow : Window
         if (sel.Count == 0) return;
         Mailer.SetFlag(sel, MF.Flagged, sel.Any(m => !m.Flagged));
         RefreshRows();
-        if (current is not null) StarButton.Content = current.Flagged ? "" : "";
     }
 
     void Archive_Click(object sender, RoutedEventArgs e)

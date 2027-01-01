@@ -972,7 +972,7 @@
                                         <Button x:Name="InviteAdd" Content="{local:T 'Add to calendar'}" Style="{StaticResource Pill}" Background="{DynamicResource Raised}" Padding="12,3" MinHeight="26" Click="AddInvite_Click" />
                                     </StackPanel>
                                     <TextBlock Text="&#xE787;" Style="{StaticResource NoticeIcon}" />
-                                    <TextBlock x:Name="InviteText" Style="{StaticResource NoticeText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="InviteText" Style="{StaticResource NoticeText}" />
                                 </DockPanel>
                             </Border>
                             <!-- A read receipt the sender asked for (Send / Don't send), or what a delivery notice or receipt that came back reports. -->
