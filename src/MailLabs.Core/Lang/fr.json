@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "Impossible de télécharger {0} : {1}",
   "Folder labels": "Étiquettes de dossier",
   "The folder shown on a message in search and in the views that gather several folders.": "Le dossier affiché sur un message dans la recherche et dans les vues qui réunissent plusieurs dossiers.",
-  "Tags": "Étiquettes"
+  "Tags": "Étiquettes",
+  "Minimize": "Réduire",
+  "Maximize": "Agrandir",
+  "Restore down": "Niveau inférieur"
 }

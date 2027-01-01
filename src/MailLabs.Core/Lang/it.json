@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "Impossibile scaricare {0}: {1}",
   "Folder labels": "Etichette delle cartelle",
   "The folder shown on a message in search and in the views that gather several folders.": "La cartella mostrata su un messaggio nella ricerca e nelle viste che riuniscono più cartelle.",
-  "Tags": "Etichette"
+  "Tags": "Etichette",
+  "Minimize": "Riduci a icona",
+  "Maximize": "Ingrandisci",
+  "Restore down": "Ripristina giù"
 }

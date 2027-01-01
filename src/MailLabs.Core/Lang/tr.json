@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "{0} indirilemedi: {1}",
   "Folder labels": "Klasör etiketleri",
   "The folder shown on a message in search and in the views that gather several folders.": "Aramada ve birden çok klasörü bir araya getiren görünümlerde iletinin üzerinde gösterilen klasör.",
-  "Tags": "Etiketler"
+  "Tags": "Etiketler",
+  "Minimize": "Simge Durumuna Küçült",
+  "Maximize": "Ekranı Kapla",
+  "Restore down": "Aşağı Geri Getir"
 }

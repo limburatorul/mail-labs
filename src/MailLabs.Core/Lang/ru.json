@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "Не удалось загрузить {0}: {1}",
   "Folder labels": "Метки папок",
   "The folder shown on a message in search and in the views that gather several folders.": "Папка, которая показывается у письма в поиске и в представлениях, объединяющих несколько папок.",
-  "Tags": "Метки"
+  "Tags": "Метки",
+  "Minimize": "Свернуть",
+  "Maximize": "Развернуть",
+  "Restore down": "Свернуть в окно"
 }

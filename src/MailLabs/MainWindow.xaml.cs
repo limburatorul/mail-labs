@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     bool early;   // the inbox's list was asked for before the tree selected it
     readonly HashSet<long> dirty = [];
     readonly DispatcherTimer reloadTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(220) };
+    readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     readonly ReadMarker readMarker = new();
     bool exiting;
     System.Windows.Forms.NotifyIcon? tray;
@@ -518,7 +518,7 @@ public partial class MainWindow : Window
         searchTimer.Start();
     }
 
-    void ClearSearch_Click(object sender, RoutedEventArgs e) => Search.Clear();
+    void ClearSearch_Click(object sender, RoutedEventArgs e) { Search.Clear(); searchTimer.Stop(); Reload(); }   // nothing more is coming: no wait
 
     void Quick_Click(object sender, RoutedEventArgs e) => Reload();
 
@@ -584,6 +584,7 @@ public partial class MainWindow : Window
         });
         if (current is not null && currentMime is not null) Render(current, currentMime);
         else w.Navigate("https://mail.local/blank");   // a first page while nobody looks, so the first message's is quick
+        WebEditor.Warm(s.ReaderDark);   // and the first reply's editor
     }
 
     bool pageWanted;     // Render asked for a message's page and it hasn't come yet

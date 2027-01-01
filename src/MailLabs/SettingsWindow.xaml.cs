@@ -54,6 +54,7 @@ public partial class SettingsWindow : Window
         ColorFields = [.. Fields, new(T("Tag"), Field.Tags), new(T("Unread"), Field.Unread), new(T("Starred"), Field.Flagged)];
         if (Family.OfferJobs(s)) Acts.Add(new(T("Start a Cron Labs job"), Act.CronJob));   // only with Cron Labs installed
         InitializeComponent();
+        SourceInitialized += (_, _) => MainWindow.Glass(this);
         InitTools();
         InitDav();
         InitSignatures();

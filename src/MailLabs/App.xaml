@@ -269,6 +269,67 @@
                 <Setter Property="Foreground" Value="{DynamicResource Danger}" />
             </Style>
 
+            <!-- A window with its own title bar (MainWindow.Chrome fills Bar). A template, so that the window's content stays where it is: moving it under the bar cost 30 ms at every opening. -->
+            <ControlTemplate x:Key="Chromed" TargetType="Window">
+                <Border Background="{TemplateBinding Background}">
+                    <Grid x:Name="All">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="32" />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <DockPanel x:Name="Bar" />
+                        <AdornerDecorator Grid.Row="1">
+                            <ContentPresenter />
+                        </AdornerDecorator>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+            <!-- Minimize, maximize and close in the title bar a window draws itself (MainWindow.Chrome): Windows 11's sizes and glyphs. -->
+            <Style x:Key="Caption" TargetType="Button">
+                <Setter Property="Width" Value="46" />
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="10" />
+                <Setter Property="Foreground" Value="{DynamicResource Text0}" />
+                <Setter Property="Background" Value="{DynamicResource Text0}" />
+                <Setter Property="IsTabStop" Value="False" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <Border x:Name="Hover" Background="{TemplateBinding Background}" Opacity="0" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.08" /></Trigger>
+                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.16" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- Close turns Windows' red under the pointer. -->
+            <Style x:Key="CaptionClose" TargetType="Button" BasedOn="{StaticResource Caption}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <Border x:Name="Hover" Background="#C42B1C" Opacity="0" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Hover" Property="Opacity" Value="1" />
+                                    <Setter Property="Foreground" Value="White" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.8" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- Small icon button for card actions (move up/down, remove). -->
             <Style x:Key="IconButton" TargetType="Button">
                 <Setter Property="Foreground" Value="{DynamicResource Text1}" />

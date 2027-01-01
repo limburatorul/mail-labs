@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "No se pudo descargar {0}: {1}",
   "Folder labels": "Etiquetas de carpeta",
   "The folder shown on a message in search and in the views that gather several folders.": "La carpeta que se muestra en un mensaje en la búsqueda y en las vistas que reúnen varias carpetas.",
-  "Tags": "Etiquetas"
+  "Tags": "Etiquetas",
+  "Minimize": "Minimizar",
+  "Maximize": "Maximizar",
+  "Restore down": "Restaurar"
 }

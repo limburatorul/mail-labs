@@ -158,10 +158,14 @@ public partial class MainWindow
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Thickness4 margins);
     record struct Thickness4(int L, int R, int T, int B);
 
-    void Window_SourceInitialized(object? sender, EventArgs e)
+    void Window_SourceInitialized(object? sender, EventArgs e) => Glass(this);
+
+    /// <summary>The window's own title bar, and on Windows 11 the backdrop behind its GroundGlass. The compose and settings windows use it too.</summary>
+    internal static void Glass(Window w)
     {
+        Chrome(w);
         if (!Theme.Mica) return;
-        var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this);
+        var src = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(w);
         src.CompositionTarget.BackgroundColor = System.Windows.Media.Colors.Transparent;
         var m = new Thickness4(-1, -1, -1, -1);
         DwmExtendFrameIntoClientArea(src.Handle, ref m);
@@ -174,5 +178,77 @@ public partial class MainWindow
         }
         Apply();
         Theme.Changed += Apply;
+        w.Closed += (_, _) => Theme.Changed -= Apply;   // or every closed window stays alive
+    }
+
+    record struct ThemeOptions(uint Flags, uint Mask);
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll")] static extern int SetWindowThemeAttribute(IntPtr hwnd, int attribute, ref ThemeOptions options, uint size);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+    /// <summary>
+    /// The title bar, drawn by the window itself over its own ground, so that bar and window are one colour: the bar Windows
+    /// draws shows the backdrop alone (or Windows' own grey), not the theme's ground. Icon, title, and the buttons a window
+    /// of its kind has. Called from SourceInitialized, before the first frame. (As Backup Labs does.)
+    /// </summary>
+    // ponytail: the pointer over Maximize doesn't open Windows 11's snap layouts (Win+Z does), and Alt+Space opens no menu; that takes answering WM_NCHITTEST.
+    internal static void Chrome(Window w)
+    {
+        var h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        // The frame reaches over the whole window, and Windows draws its own buttons in it, faintly, behind these. The theme
+        // attribute stops that in a normal window; maximized, only a window without the system-menu style is spared.
+        SetWindowLong(h, -16 /* GWL_STYLE */, GetWindowLong(h, -16) & ~0x00080000 /* WS_SYSMENU */);
+        var bare = new ThemeOptions(1 | 2 | 4, 1 | 2 | 4);   // NODRAWCAPTION | NODRAWICON | NOSYSMENU
+        SetWindowThemeAttribute(h, 1 /* WTA_NONCLIENT */, ref bare, 8);
+        bool sized = w.ResizeMode != ResizeMode.NoResize;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(w, new()
+        {
+            CaptionHeight = 32, GlassFrameThickness = new Thickness(-1), UseAeroCaptionButtons = false,
+            ResizeBorderThickness = sized ? SystemParameters.WindowResizeBorderThickness : default,
+        });
+        w.Template = (System.Windows.Controls.ControlTemplate)Application.Current.FindResource("Chromed");
+        w.ApplyTemplate();
+        var all = (System.Windows.Controls.Grid)w.Template.FindName("All", w);
+        var bar = (System.Windows.Controls.DockPanel)w.Template.FindName("Bar", w);
+        var faded = new List<UIElement>();   // what a window that isn't the active one shows paler, as Windows does
+
+        System.Windows.Controls.Button Cap(string glyph, string name, Action act, string style = "Caption")
+        {
+            var b = new System.Windows.Controls.Button { Content = glyph, Style = (Style)Application.Current.FindResource(style), ToolTip = name };
+            System.Windows.Automation.AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => act();
+            System.Windows.Controls.DockPanel.SetDock(b, System.Windows.Controls.Dock.Right);
+            bar.Children.Add(b);
+            faded.Add(b);
+            return b;
+        }
+        Cap("\uE8BB", T("Close"), w.Close, "CaptionClose");
+        if (sized)
+        {
+            var max = Cap("\uE922", T("Maximize"), () => w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+            void State()
+            {
+                bool full = w.WindowState == WindowState.Maximized;
+                // maximized, Windows pushes the window's frame past the screen's edges: its resize border and 4 more
+                var b = SystemParameters.WindowResizeBorderThickness;
+                all.Margin = full ? new Thickness(b.Left + 4, b.Top + 4, b.Right + 4, b.Bottom + 4) : default;
+                max.Content = full ? "\uE923" : "\uE922";
+                max.ToolTip = full ? T("Restore down") : T("Maximize");
+                System.Windows.Automation.AutomationProperties.SetName(max, (string)max.ToolTip);
+            }
+            w.StateChanged += (_, _) => State();
+            State();
+            Cap("\uE921", T("Minimize"), () => w.WindowState = WindowState.Minimized);
+        }
+        var mark = new System.Windows.Controls.Image { Source = w.Icon, Width = 16, Height = 16, Margin = new Thickness(12, 0, 8, 0) };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(mark, System.Windows.Media.BitmapScalingMode.HighQuality);
+        bar.Children.Add(mark);
+        var title = new System.Windows.Controls.TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        title.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding("Title") { Source = w });
+        bar.Children.Add(title);
+        faded.Add(title);
+        void Active() { foreach (var e in faded) e.Opacity = w.IsActive ? 1 : 0.5; }
+        w.Activated += (_, _) => Active();
+        w.Deactivated += (_, _) => Active();
     }
 }

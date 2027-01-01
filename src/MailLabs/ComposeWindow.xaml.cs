@@ -48,6 +48,8 @@ public partial class ComposeWindow : Window
         this.om = om;
         messageId = mode == ComposeMode.Draft && om?.MessageId is { Length: > 0 } was ? was : MimeUtils.GenerateMessageId();
         InitializeComponent();
+        SourceInitialized += (_, _) => MainWindow.Glass(this);
+        if (WebEditor.Spare(s.ReaderDark) is { } ready) EditorBacking.Child = Editor = ready;   // an editor started ahead of time, in place of the one not started yet
         // Every address of every sending account; the picker shows only when there is a choice.
         var ids = s.Accounts.Where(a => a.Kind != "local").SelectMany(a => a.Identities).ToList();
         From.ItemsSource = ids;
@@ -156,15 +158,20 @@ public partial class ComposeWindow : Window
     {
         await WebEditor.Init(Editor, () => body, EditorFailed, () => s.ReaderDark);
         var w = Editor.CoreWebView2;
-        w.NavigationCompleted += async (_, _) =>
+        async Task Ready()
         {
-            await w.ExecuteScriptAsync("document.getElementById('ed').addEventListener('input', () => document.title = 'changed')");
+            // The page tells of each edit through its title, a new one every time, so that one after a saved draft counts too.
+            await w.ExecuteScriptAsync("{let n=0;document.getElementById('ed').addEventListener('input',()=>document.title='changed'+ ++n)}");
             await w.ExecuteScriptAsync(Html.DarkScript(s.ReaderDark));
             if (To.Text.Length > 0 && mode != ComposeMode.Forward) { Editor.Focus(); await w.ExecuteScriptAsync("var e=document.getElementById('ed');e.focus();var r=document.createRange();r.setStart(e,0);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);"); }
             else To.Focus();
-        };
-        w.DocumentTitleChanged += (_, _) => changed = true;
-        w.Navigate(WebEditor.Page);
+            WebEditor.Warm(s.ReaderDark);   // for the next window
+        }
+        w.NavigationCompleted += async (_, _) => await Ready();
+        w.DocumentTitleChanged += (_, _) => { if (w.DocumentTitle.StartsWith("changed", StringComparison.Ordinal)) changed = true; };   // the page's own title, as it loads, is no edit
+        // Started ahead of time, the page is already there, empty: only the text goes in.
+        if (w.Source == WebEditor.Page) { await w.ExecuteScriptAsync($"document.getElementById('ed').innerHTML={System.Text.Json.JsonSerializer.Serialize(body)}"); await Ready(); }
+        else w.Navigate(WebEditor.Page);
         // What is written is remembered every few seconds: if WebView2 dies, the editor comes back with it.
         keep ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(5), System.Windows.Threading.DispatcherPriority.Background,
             async (_, _) => { if (await BodyHtml() is { Length: > 0 } now) body = now; }, Dispatcher);
@@ -183,7 +190,7 @@ public partial class ComposeWindow : Window
 
     void ShowDark()
     {
-        var bg = s.ReaderDark ? System.Drawing.Color.FromArgb(0x13, 0x13, 0x13) : System.Drawing.Color.White;   // the page's own, as the reader's
+        var bg = WebEditor.Background(s.ReaderDark);
         EditorBacking.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(bg.R, bg.G, bg.B));
         Editor.DefaultBackgroundColor = bg;
         var tip = s.ReaderDark ? T("Light background") : T("Dark background");

@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "Nie udało się pobrać {0}: {1}",
   "Folder labels": "Etykiety folderów",
   "The folder shown on a message in search and in the views that gather several folders.": "Folder pokazywany przy wiadomości w wyszukiwaniu i w widokach łączących kilka folderów.",
-  "Tags": "Etykiety"
+  "Tags": "Etykiety",
+  "Minimize": "Minimalizuj",
+  "Maximize": "Maksymalizuj",
+  "Restore down": "Przywróć w dół"
 }

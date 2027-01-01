@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "{0} をダウンロードできませんでした: {1}",
   "Folder labels": "フォルダーのラベル",
   "The folder shown on a message in search and in the views that gather several folders.": "検索と、複数のフォルダーをまとめたビューで、メッセージに表示されるフォルダーです。",
-  "Tags": "タグ"
+  "Tags": "タグ",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore down": "元に戻す (縮小)"
 }

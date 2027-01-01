@@ -1177,5 +1177,8 @@
   "Couldn't download {0}: {1}": "无法下载 {0}：{1}",
   "Folder labels": "文件夹标签",
   "The folder shown on a message in search and in the views that gather several folders.": "在搜索以及汇集多个文件夹的视图中，邮件上显示的文件夹。",
-  "Tags": "标签"
+  "Tags": "标签",
+  "Minimize": "最小化",
+  "Maximize": "最大化",
+  "Restore down": "向下还原"
 }

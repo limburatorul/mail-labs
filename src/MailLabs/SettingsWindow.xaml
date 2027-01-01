@@ -6,7 +6,7 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="{local:T 'Settings'}" Icon="maillabs.ico" Width="1120" Height="740" MinWidth="1000" MinHeight="560"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
-        Background="{DynamicResource Ground}" UseLayoutRounding="True" ShowInTaskbar="False" Closing="Window_Closing">
+        Background="{DynamicResource GroundGlass}" UseLayoutRounding="True" ShowInTaskbar="False" Closing="Window_Closing">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVis" />
         <Style x:Key="Side" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">

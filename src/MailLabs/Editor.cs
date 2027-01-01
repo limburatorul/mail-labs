@@ -73,13 +73,13 @@ static class WebEditor
     /// </summary>
     public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed, Func<bool>? dark = null)
     {
+        bool started = owners.TryGetValue(view, out _);
+        owners.AddOrUpdate(view, new(body, failed, dark));
+        if (started) return;   // started ahead of time (Warm): it only changes hands
         // Never hidden while it loads (its background colour covers that): shown again, its surface was made anew,
         // which on some graphics cards left a blank box for seconds after the page was ready.
-        // Its first frame takes this colour: DefaultBackgroundColor alone only arrives after it, a white flash on a dark page.
-        var c = view.DefaultBackgroundColor;
-        System.Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", $"{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}");
-        var env = await Environment();
-        await view.EnsureCoreWebView2Async(env);
+        await Start(view);
+        var env = view.CoreWebView2.Environment;
         var w = view.CoreWebView2;
         w.Settings.IsReputationCheckingRequired = false;   // SmartScreen's look-up of mail.local cost each load about 2 s (see the reader)
         w.Settings.AreDevToolsEnabled = false;
@@ -97,13 +97,20 @@ static class WebEditor
         };
         w.AddWebResourceRequestedFilter("https://mail.local/*", CoreWebView2WebResourceContext.All);
         w.WebResourceRequested += (_, e) =>
+        {
+            if (!owners.TryGetValue(view, out var o)) return;
             // Scripts off for the page itself (quoted mail can't run anything); the window's own formatting commands come in through ExecuteScriptAsync.
-            e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Html.ComposePage(body(), dark?.Invoke() == true))), 200, "OK",
+            e.Response = env.CreateWebResourceResponse(new MemoryStream(Encoding.UTF8.GetBytes(Html.ComposePage(o.Body(), o.Dark?.Invoke() == true))), 200, "OK",
                 "Content-Type: text/html; charset=utf-8\r\nContent-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'none'");
+        };
         w.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://mail.local/", StringComparison.Ordinal)) e.Cancel = true; };
         w.NewWindowRequested += (_, e) => e.Handled = true;
-        OnFailure(view, failed);
+        OnFailure(view, gone => { if (owners.TryGetValue(view, out var o)) o.Failed(gone); });
     }
+
+    /// <summary>Whose editor a WebView2 is now: what its page holds and who hears when it fails. One started ahead of time changes hands.</summary>
+    sealed record Owner(Func<string> Body, Action<bool> Failed, Func<bool>? Dark);
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WebView2, Owner> owners = [];
 
     public const string Page = "https://mail.local/compose";
 
@@ -111,9 +118,67 @@ static class WebEditor
     /// The browser every WebView2 of the app shares (one data folder, so one set of options for all): thin overlay scroll
     /// bars, as the window's own, instead of Chromium's classic ones with arrows.
     /// </summary>
-    public static Task<CoreWebView2Environment> Environment() =>
+    public static Task<CoreWebView2Environment> Environment() => environment is { IsFaulted: false } ? environment : environment =
         CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "WebView2"),
             new CoreWebView2EnvironmentOptions { ScrollBarStyle = CoreWebView2ScrollbarStyle.FluentOverlay });
+
+    static Task<CoreWebView2Environment>? environment;   // made once: a WebView2 started ahead of time has to be of the same one as its window's
+
+    /// <summary>The editor page's ground, dark or light (the reader's own).</summary>
+    public static System.Drawing.Color Background(bool dark) => dark ? System.Drawing.Color.FromArgb(0x13, 0x13, 0x13) : System.Drawing.Color.White;
+
+    static WebView2? spare;
+    static bool spareReady;   // its empty page is loaded
+    static System.Windows.Interop.HwndSource? park;
+
+    /// <summary>
+    /// Starts an editor ahead of time, with its page loaded and empty, for the next compose window, which takes it with
+    /// <see cref="Spare"/> and only puts its text in: starting the browser's side and loading the page was most of what
+    /// a reply waited for. Until then it sits in a message-only window: never on screen, in no list of windows.
+    /// </summary>
+    public static async void Warm(bool dark)
+    {
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);   // after what the user is waiting for
+        if (spare is not null) return;
+        WebView2? view = null;
+        try
+        {
+            park ??= new(new System.Windows.Interop.HwndSourceParameters("Mail Labs editor") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });   // HWND_MESSAGE
+            park.RootVisual = view = spare = new WebView2 { DefaultBackgroundColor = Background(dark) };
+            await Init(view, () => "", _ => { if (spare == view) Drop(); }, () => dark);
+            view.CoreWebView2.NavigationCompleted += (_, e) => { if (spare == view) spareReady = e.IsSuccess; };
+            view.CoreWebView2.Navigate(Page);
+        }
+        catch (Exception) { if (view is not null && spare == view) Drop(); }   // it is only a head start: without it the window starts its own, and says what is wrong
+    }
+
+    static void Drop()
+    {
+        var view = spare!;
+        spare = null;
+        spareReady = false;
+        park!.RootVisual = null;
+        view.Dispose();
+    }
+
+    /// <summary>The WebView2 that <see cref="Warm"/> started, when it is ready and of this ground; it is the caller's from here.</summary>
+    public static WebView2? Spare(bool dark)
+    {
+        if (spare is not { } view || !spareReady) return null;   // none, or still starting
+        if (view.DefaultBackgroundColor.ToArgb() != Background(dark).ToArgb()) { Drop(); return null; }
+        spare = null;
+        spareReady = false;
+        park!.RootVisual = null;
+        return view;
+    }
+
+    /// <summary>The browser's side of a WebView2. Its first frame takes the control's colour: DefaultBackgroundColor alone only arrives after it, a white flash on a dark page.</summary>
+    static async Task Start(WebView2 view)
+    {
+        var c = view.DefaultBackgroundColor;
+        System.Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", $"{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}");
+        await view.EnsureCoreWebView2Async(await Environment());
+    }
 
     /// <summary>
     /// WebView2 runs in processes of its own, and they can die (a crash, the Edge runtime updating itself, low memory).
@@ -124,6 +189,7 @@ static class WebEditor
     /// </summary>
     public static void OnFailure(WebView2 view, Action<bool> failed) => view.CoreWebView2.ProcessFailed += (_, e) =>
     {
+        if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) environment = null;   // the next WebView2 starts a browser of its own
         if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited)
             view.Dispatcher.BeginInvoke(() => failed(e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited));
     };
