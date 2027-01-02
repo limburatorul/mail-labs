@@ -244,6 +244,10 @@ Check(Store.UnreadCounts()[folder] == 1, "unread count");
 Check(Html.HasRemote("<img src=\"https://t.example/p.gif\">") && !Html.HasRemote("<img src=\"cid:logo\">"), "remote image detection");
 var q = Html.Quotable(new MimeMessage { Body = new TextPart("html") { Text = "<html><head><style>p{}</style></head><body onload=\"x()\"><p onclick='y()'>Hi</p><script>z()</script></body></html>" } });
 Check(!q.Contains("script") && !q.Contains("onclick") && !q.Contains("onload") && !q.Contains("<style") && q.Contains("Hi"), "quoted HTML is stripped of scripts, handlers and styles");
+foreach (var x in new[] { "<img/onerror=alert(1) src=x>", "<img src=\"x\"onerror=alert(1)>", "<img src='x'/onerror='alert(1)'>", "<img //onerror=alert(1)>", "<img onerror=\"alert(1)>", "<b on onx=\"\"click=alert(1)>" })
+    Check(Html.Safe(x) is var r && !System.Text.RegularExpressions.Regex.IsMatch(r, @"on(error|click)\s*="), $"no handler left in {x}: {Html.Safe(x)}");
+foreach (var x in new[] { "<a href=\"https://shop.example/online=1\">shop</a>", "<a href='https://shop.example/a/onsale=1&on=2'>shop</a>", "<p>version=2, on time</p>" })
+    Check(Html.Safe(x) == x, $"a link with \"on…=\" in its address is quoted as it is: {Html.Safe(x)}");
 Check(Files.Safe("..\\..\\evil.exe") == "evil.exe" && Files.Safe("a:b?.txt") == "a_b_.txt", "attachment names can't leave the folder");
 
 // ---- update feed ----

@@ -236,6 +236,8 @@ static class ToolsCheck
               && Bimi.Clean(Logo.Replace("<rect", "<use href=\"#a\"/><rect style=\"fill:url('#a')\"/><rect")) is not null
               && Bimi.Clean("<html>not a logo</html>") is null,
             "bimi: a logo drawing nothing from outside is kept (a DTD line dropped); scripts, handlers, outside images, entities refused");
+        // This project has no WPF to draw with, so the source is read: a square with neither brush nor pen has empty bounds, and the logo is stretched over the whole circle.
+        check(!File.ReadAllText(Path.Combine(StringsCheck.SourceFolders()[0], "Converters.cs")).Contains("GeometryDrawing(null, null"), "logos: the square that keeps the margin around a logo has a brush, so it counts in the drawing's bounds");
         // A DNS answer: id 0x1234, one question (default._bimi.x.com TXT), one TXT answer in two strings, the name as a pointer.
         byte[] q = [0x12, 0x34, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0, 7, .. "default"u8, 5, .. "_bimi"u8, 1, (byte)'x', 3, .. "com"u8, 0, 0, 16, 0, 1];
         byte[] txt = [8, .. "v=BIMI1;"u8, 9, .. " l=https:"u8];

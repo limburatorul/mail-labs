@@ -379,7 +379,20 @@ public static partial class Sig
     /// <summary>The largest signatures file read: every picture in it is at most <see cref="MaxPicture"/>, as data: URIs.</summary>
     public const int MaxFile = 32 * 1024 * 1024;
 
-    [GeneratedRegex(@"url\(\s*['""]?\s*(?!data:)[^)]*\)", RegexOptions.IgnoreCase)] private static partial Regex CssUrl();
+    [GeneratedRegex(@"url\((?!\s*(?:['""]|&quot;|&#39;)?\s*data:)[^)]*\)", RegexOptions.IgnoreCase)] private static partial Regex CssUrl();
+    // srcset always goes: it can list addresses after a picture from inside, and src has the picture anyway.
+    [GeneratedRegex(@"(?<=[\s/""'])(?:srcset\s*=|(?:src|background|poster)\s*=(?!\s*[""']?\s*data:))\s*(?:""[^""]*""|'[^']*'|[^\s>""']*)", RegexOptions.IgnoreCase)] private static partial Regex Fetched();
+    // What loads inside a drawing. Dropped whole, as no other element needs it.
+    [GeneratedRegex(@"<(?:image|use|feimage)\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex SvgFetched();
+    // The ways to write url( so that the patterns above don't see it: letters as entities, and CSS escapes in a function's name.
+    [GeneratedRegex(@"&#(?:x([0-9a-f]+)|([0-9]+));?", RegexOptions.IgnoreCase)] private static partial Regex CharCode();
+    [GeneratedRegex(@"\\(?=[^""'<>(]{0,200}\()")] private static partial Regex CssEscape();
+
+    /// <summary>Letters and signs written as entities, as themselves; those that mean something to HTML stay, closed with ";" so that what follows can't become part of them.</summary>
+    static string Plain(string html) => CharCode().Replace(html, m =>
+            (m.Groups[1].Success ? uint.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, null, out var c) : uint.TryParse(m.Groups[2].Value, out c))
+            && c is > ' ' and < 127 && !"<>&\"'#;".Contains((char)c) ? ((char)c).ToString() : m.Value.TrimEnd(';') + ";")
+        .Replace("&lpar;", "(").Replace("&bsol;", "\\");
 
     /// <summary>Every address that sends, with the account it belongs to: an account's own address keeps its defaults on the account.</summary>
     static IEnumerable<Identity> Senders(Settings s) => s.Accounts.Where(a => a.Kind != "local").SelectMany(a => a.Identities);
@@ -462,9 +475,10 @@ public static partial class Sig
     /// <summary>A signature from a file: <see cref="Html.Safe"/>, no javascript: links, pictures only from inside, no CSS that fetches.</summary>
     static string Clean(string html)
     {
-        html = ScriptLink().Replace(Html.Safe(html), "$1#");
+        html = CssEscape().Replace(Plain(html), "");
+        html = ScriptLink().Replace(SvgFetched().Replace(Html.Safe(html), ""), "$1#");
         html = Img().Replace(html, m => Src().Match(m.Value) is { Success: true } s && DataUri().Match(s.Groups[1].Value) is { Success: true } d && d.Groups[1].Length * 3L / 4 <= MaxPicture ? m.Value : "");
-        return CssUrl().Replace(html, "none");
+        return CssUrl().Replace(Fetched().Replace(html, ""), "none").Replace("image-set(", "none(", StringComparison.OrdinalIgnoreCase);   // no such function: the browser skips the rule
     }
 
     /// <summary>Plain text as a signature's HTML: its lines stay lines.</summary>

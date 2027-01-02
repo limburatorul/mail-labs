@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -371,7 +372,32 @@ static class SignaturesCheck
             + $"<img src=\"data:image/png;base64,{Png}\"><div style=\"background:url(https://tracker.example/b.png)\">x</div>" } } }));
         var bad = new Settings();
         check(Sig.Import(bad, file) == 1 && bad.Signatures[0].Html is var h && !h.Contains("script") && !h.Contains("onclick") && !h.Contains("javascript:") && !h.Contains("tracker.example")
-            && !h.Contains("file:") && h.Contains("data:image/png") && h.Contains("<b>Hi</b>"), "signatures file: scripts, handlers, javascript: links and anything fetched or local are left out; pictures inside stay");
+            && !h.Contains("file:") && h.Contains("data:image/png") && h.Contains("<b >Hi</b>"), "signatures file: scripts, handlers, javascript: links and anything fetched or local are left out; pictures inside stay");
+
+        // Every attribute that loads, in every way of writing it; the same attributes with a picture inside stay.
+        string In(string html)
+        {
+            File.WriteAllText(file, JsonSerializer.Serialize(new { format = "mail-labs-signatures", version = 1, signatures = new[] { new { name = "x", html } } }));
+            var one = new Settings();
+            return Sig.Import(one, file) == 1 ? one.Signatures[0].Html : "not read";
+        }
+        var data = "data:image/png;base64," + Png;
+        foreach (var x in new[] { "<td background=\"https://t.example/b.png\">x</td>", "<td title=\">\" background='//t.example/b.png'>x</td>", "<table/background=https://t.example/b.png>", "<video poster = \"http://t.example/p.png\"></video>",
+            "<video src=\"https://t.example/v.mp4\"></video>", $"<img src=\"{data}\" srcset=\"https://t.example/2x.png 2x\">", $"<img src=\"{data}\"srcset=\"{data} 1x, https://t.example/2x.png 2x\">",
+            $"<img data-src=\"{data}\" src=\"https://t.example/p.gif\">", "<div style='background:url(\"https://t.example/b.png\")'>x</div>", "<div style=\"background:url(&quot;https://t.example/b.png&quot;)\">x</div>" })
+            check(In(x) is var r && !r.Contains("t.example") && r != "not read", $"signatures file: no address left to load from in {x.Replace(data, "data:…")}: {In(x).Replace(data, "data:…")}");
+        foreach (var x in new[] { "<svg><image href=\"https://t.example/p.png\"/></svg>", "<svg><image title=\">\" xlink:href='https://t.example/p.png'/></svg>", "<svg><use href=\"https://t.example/p.svg#a\"/></svg>", "<svg><filter><feImage href=\"https://t.example/p.png\"/></filter></svg>",
+            "<div style=\"background:u&#114;l(https://t.example/b.png)\">x</div>", "<div style=\"background:&#x75rl&lpar;https://t.example/b.png)\">x</div>", "<div style=\"background:u\\72 l(https://t.example/b.png)\">x</div>",
+            "<div style=\"background:\\75&#32;\\000072l(https://t.example/b.png)\">x</div>", "<div style=\"background:&#92;75 rl(https://t.example/b.png)\">x</div>", "<div style=\"background:&#1&#49;7;rl(https://t.example/b.png)\">x</div>",
+            "<div style='background:image-set(\"https://t.example/b.png\" 1x)'>x</div>", "<div style='background:-webkit-image&#45;s\\65t(\"https://t.example/b.png\" 1x)'>x</div>" })
+            // What a browser reads: entities, then CSS escapes. An address may stay as dead text, but not in a tag or function that loads it.
+            check(In(x) is var r && r != "not read" && !Regex.IsMatch(Regex.Replace(System.Net.WebUtility.HtmlDecode(Regex.Replace(r.Replace("&lpar;", "("), "&#(x[0-9a-f]{1,6}|[0-9]+);?", "&#$1;")), @"\\([0-9a-fA-F]{1,6})\s?", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString()),
+                @"<(image|use|feimage)\b|url\(|image-set\(", RegexOptions.IgnoreCase), $"signatures file: nothing that loads in {x}: {In(x)}");
+        foreach (var x in new[] { "<b>Ana &amp; Co &lt;ana@work.example&gt; &#8226; \\\\server\\share</b>", "<div style=\"color:rgb(1,2,3);font-family:&quot;Segoe UI&quot;\">&#39;x&#39;</div>", "<svg><path d=\"M0 0h9\" fill=\"#0f8c8c\"/></svg>" })
+            check(In(x) == x, $"signatures file: ordinary text, colours and drawings stay as they are: {x}: {In(x)}");
+        foreach (var x in new[] { $"<td background=\"{data}\">x</td>", $"<video poster='{data}'></video>", $"<div style='background:url(\"{data}\")'>x</div>", $"<div style=\"background:url( '{data}' )\">x</div>",
+            $"<div style=\"background:url(&quot;{data}&quot;)\">x</div>", $"<div style=\"background:url({data})\">x</div>", "<a href=\"https://work.example/a/b?background=1\">work</a>" })
+            check(In(x) == x, $"signatures file: unchanged, nothing in it is fetched: {x.Replace(data, "data:…")}: {In(x).Replace(data, "data:…")}");
 
         var none = new Settings();
         foreach (var junk in new[] { "not json", "{}", "[]", "{\"format\":\"other\",\"signatures\":[]}", "{\"format\":\"mail-labs-signatures\",\"signatures\":[{\"name\":1,\"html\":\"x\"}]}" })

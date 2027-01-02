@@ -19,7 +19,8 @@ public static partial class Html
     [GeneratedRegex(@"\s+")] private static partial Regex AnySpace();
     [GeneratedRegex(@"(src|background|poster)\s*=\s*[""']?\s*(https?:)?//|url\(\s*[""']?\s*(https?:)?//", RegexOptions.IgnoreCase)] private static partial Regex Remote();
     [GeneratedRegex(@"<\s*/?\s*(html|body|head|meta|link|base|script|style|iframe|object|embed|form)\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Unsafe();
-    [GeneratedRegex(@"\son\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>]+)", RegexOptions.IgnoreCase)] private static partial Regex Handlers();
+    // An attribute also starts after a slash or right after a closing quote. What stands before it stays: taken out too, it could join its neighbours into a new handler.
+    [GeneratedRegex(@"on(?<=([\s""']/*|<[a-z][^\s/>""']*/+)on)\w+\s*=\s*(""[^""]*""|'[^']*'|[^\s>""']*)", RegexOptions.IgnoreCase)] private static partial Regex Handlers();
     [GeneratedRegex(@"\b(https?://[^\s<>""']+)", RegexOptions.IgnoreCase)] private static partial Regex Urls();
     [GeneratedRegex(@"<img\b[^>]*>", RegexOptions.IgnoreCase)] private static partial Regex Images();
     // A page that sends itself elsewhere needs no script and no click: the reader would open that address in the browser just for showing the mail.
