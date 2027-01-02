@@ -82,6 +82,7 @@ static class SyncCheck
             check(!GoogleAuth.Offered("ana@gmail.com", ""), "google: with no client id the sign-in isn't offered");
             GoogleAuth.ClientId = "check-client";
             GoogleAuth.TokenUrl = $"http://localhost:{port}/token";
+            check(GoogleAuth.Offered("", "") && GoogleAuth.Offered("ana@firma.example", ""), "google: offered on a new account before its address or server is known");
             check(GoogleAuth.Offered("ana@gmail.com", "") && GoogleAuth.Offered("ana@firma.example", "imap.gmail.com") && !GoogleAuth.Offered("ana@example.com", "mail.example.com"),
                 "google: offered for a Gmail address or Gmail's server, and for no other");
             using var browser = new System.Net.Http.HttpClient();

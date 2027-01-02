@@ -266,6 +266,7 @@ public partial class SettingsWindow : Window
         AEvery.Text = a.SyncMinutes > 0 ? a.SyncMinutes.ToString() : "";
         SetPicker(ASigNew, a.SignatureNew); SetPicker(ASigReply, a.SignatureReply);
         AAutoCc.Text = a.AutoCc; AAutoBcc.Text = a.AutoBcc;
+        GoogleOffer(this, null!);   // a new account's empty boxes may not have changed
         AccountStatus.Text = DetectStatus.Text = "";
         aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply, ReplyTo = x.ReplyTo })];
         BuildAliases();

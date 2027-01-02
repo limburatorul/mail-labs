@@ -51,9 +51,10 @@ public static partial class GoogleAuth
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
     static readonly ConcurrentDictionary<string, (string Token, DateTime Until)> access = new();   // by refresh token
 
-    /// <summary>Whether "Sign in with Google" is shown for this address or incoming server.</summary>
-    public static bool Offered(string email, string inHost) => ClientId.Length > 0 &&
-        new[] { email.Trim(), inHost.Trim() }.Any(x => x.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase) || x.EndsWith("googlemail.com", StringComparison.OrdinalIgnoreCase));
+    /// <summary>Whether "Sign in with Google" is shown for this address or incoming server. While no server is written yet, always:
+    /// a new account has to show it before the address is typed, and a company's own domain can be Gmail too.</summary>
+    public static bool Offered(string email, string inHost) => ClientId.Length > 0 && (inHost.Trim().Length == 0 ||
+        new[] { email.Trim(), inHost.Trim() }.Any(x => x.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase) || x.EndsWith("googlemail.com", StringComparison.OrdinalIgnoreCase)));
 
     static string Refused(bool microsoft, string why) => microsoft ? T("Microsoft didn't sign you in: {0}", why) : T("Google didn't sign you in: {0}", why);
 

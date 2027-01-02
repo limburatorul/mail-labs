@@ -177,6 +177,7 @@ public partial class SettingsWindow : Window
         AAutoCc.Text = a.AutoCc; AAutoBcc.Text = a.AutoBcc;
         aliases = [.. a.Aliases.Select(x => new Identity { Name = x.Name, Email = x.Email, ReplyTo = x.ReplyTo, Signature = x.Signature, SignatureNew = x.SignatureNew, SignatureReply = x.SignatureReply })];
         ShowIdentities();
+        GoogleOffer(this, null!);   // a new account's empty boxes may not have changed
         AccountStatus.Text = DetectStatus.Text = "";
     }
 
