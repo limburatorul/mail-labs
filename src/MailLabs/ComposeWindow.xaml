@@ -5,7 +5,7 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="{local:T 'New message'}" Icon="maillabs.ico" Width="860" Height="720" MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" FontSize="13" Foreground="{DynamicResource Text0}"
-        Background="{DynamicResource GroundGlass}" UseLayoutRounding="True" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" AllowDrop="True" Drop="Window_Drop">
+        Background="{DynamicResource GroundGlass}" UseLayoutRounding="True" PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" AllowDrop="True" PreviewDragEnter="Window_DragOver" PreviewDragOver="Window_DragOver" PreviewDrop="Window_Drop">
     <Window.Resources>
         <Style x:Key="Field" TargetType="TextBlock">
             <Setter Property="Width" Value="64" />

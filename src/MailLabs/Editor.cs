@@ -70,11 +70,12 @@ static class WebEditor
     /// Makes a WebView2 the editor: the page (<see cref="Html.ComposePage"/> of <paramref name="body"/>, asked for on
     /// every load) can run nothing and go nowhere; the window drives it through ExecuteScriptAsync. The caller navigates
     /// to <see cref="Page"/> when its own handlers are on. <paramref name="failed"/>: see <see cref="OnFailure"/>.
+    /// <paramref name="dropped"/> gets the paths of files dropped on the page.
     /// </summary>
-    public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed, Func<bool>? dark = null)
+    public static async Task Init(WebView2 view, Func<string> body, Action<bool> failed, Func<bool>? dark = null, Action<IEnumerable<string>>? dropped = null)
     {
         bool started = owners.TryGetValue(view, out _);
-        owners.AddOrUpdate(view, new(body, failed, dark));
+        owners.AddOrUpdate(view, new(body, failed, dark, dropped));
         if (started) return;   // started ahead of time (Warm): it only changes hands
         // Never hidden while it loads (its background colour covers that): shown again, its surface was made anew,
         // which on some graphics cards left a blank box for seconds after the page was ready.
@@ -88,9 +89,21 @@ static class WebEditor
         // Pasted HTML is cleaned here, not by Chromium: its own paste can't reach Office's pictures (temp files) and
         // keeps Word's leftovers. The page runs no script of its own, so only this one posts a message.
         await w.AddScriptToExecuteOnDocumentCreatedAsync(
-            "document.addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');if(h){e.preventDefault();chrome.webview.postMessage(h)}},true)");
+            "document.addEventListener('paste',e=>{const h=e.clipboardData&&e.clipboardData.getData('text/html');if(h){e.preventDefault();chrome.webview.postMessage(h)}},true);" +
+            // The page is a window of its own, so files dropped on it never reach WPF: it hands them over. A picture
+            // dragged from a page (this one too) comes as HTML as well as a file, and stays Chromium's to insert.
+            "const files=e=>{const t=e.dataTransfer.types;return t.includes('Files')&&!t.includes('text/html')};" +
+            "document.addEventListener('dragover',e=>{if(files(e)){e.preventDefault();e.dataTransfer.dropEffect='copy'}},true);" +
+            "document.addEventListener('drop',e=>{if(files(e)){e.preventDefault();chrome.webview.postMessageWithAdditionalObjects('files',e.dataTransfer.files)}},true)");
         w.WebMessageReceived += async (_, e) =>
         {
+            if (e.AdditionalObjects is { Count: > 0 } objects)
+            {
+                var paths = objects.OfType<CoreWebView2File>().Select(f => f.Path).ToList();
+                // Later: what it asks (a large file as a link) can't open a window inside WebView2's own event.
+                _ = view.Dispatcher.BeginInvoke(() => { if (owners.TryGetValue(view, out var o)) o.Dropped?.Invoke(paths); });
+                return;
+            }
             string html;
             try { html = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
             await w.ExecuteScriptAsync($"document.execCommand('insertHTML',false,{JsonSerializer.Serialize(Sig.Pasted(html))})");
@@ -109,7 +122,7 @@ static class WebEditor
     }
 
     /// <summary>Whose editor a WebView2 is now: what its page holds and who hears when it fails. One started ahead of time changes hands.</summary>
-    sealed record Owner(Func<string> Body, Action<bool> Failed, Func<bool>? Dark);
+    sealed record Owner(Func<string> Body, Action<bool> Failed, Func<bool>? Dark, Action<IEnumerable<string>>? Dropped);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<WebView2, Owner> owners = [];
 
     public const string Page = "https://mail.local/compose";

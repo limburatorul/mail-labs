@@ -156,7 +156,7 @@ public partial class ComposeWindow : Window
 
     async Task InitEditor()
     {
-        await WebEditor.Init(Editor, () => body, EditorFailed, () => s.ReaderDark);
+        await WebEditor.Init(Editor, () => body, EditorFailed, () => s.ReaderDark, TakeFiles);
         var w = Editor.CoreWebView2;
         async Task Ready()
         {
@@ -511,9 +511,27 @@ public partial class ComposeWindow : Window
         if (d.ShowDialog(this) == true) AddFiles(d.FileNames);
     }
 
+    // Previews: the address and subject boxes would refuse files before the window heard of them.
+    void Window_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;   // text goes to the box under it
+        e.Effects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
     void Window_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) AddFiles(paths.Where(File.Exists));
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        e.Effects = DragDropEffects.Copy;   // not Move, its default: the program they came from could delete them
+        e.Handled = true;
+        TakeFiles(paths);
+    }
+
+    /// <summary>Files dropped on the window, or on the editor in it; folders are left out.</summary>
+    void TakeFiles(IEnumerable<string> paths)
+    {
+        var dropped = paths.Where(File.Exists).ToList();
+        if (dropped.Count > 0) AddFiles(dropped);
     }
 
     void AddFiles(IEnumerable<string> paths)
