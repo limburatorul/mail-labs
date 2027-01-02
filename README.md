@@ -159,8 +159,8 @@ On Windows, Mail Labs leaves its card and two small files next to the other Prot
 
 ## Not yet
 
-- OAuth sign-in. Gmail, Yahoo and iCloud work with an app password. Outlook.com, Hotmail and Microsoft 365 accept only Microsoft sign-in (OAuth2) for IMAP, POP and SMTP since September 2024, so those accounts can't be added yet.
-- Google calendars and contacts: Google requires OAuth for CalDAV/CardDAV, which Mail Labs doesn't do yet.
+- Sign in with Google works for Gmail (Settings, Accounts, Add account), but Google is still reviewing the app: until it approves, its page warns that the app isn't verified, and at most 100 people can use it. An app password works too, as for Yahoo and iCloud. A build from source has no Google sign-in, only the app password. Outlook.com, Hotmail and Microsoft 365 accept only Microsoft sign-in (OAuth2) for IMAP, POP and SMTP since September 2024, so those accounts can't be added yet.
+- Google calendars and contacts can be added on Windows only, through Sign in with Google.
 - On Linux: messages can't be dragged onto folders yet (use Move to), Outlook import is Windows only, and updates are installed by hand.
 - eM Client's storage isn't documented and wasn't available to test against; its import reads what looks like account rows from its SQLite files. Outlook PST files and Exchange accounts aren't imported (add Exchange/Outlook.com by address).
 - S/MIME, newsgroups and feeds.
