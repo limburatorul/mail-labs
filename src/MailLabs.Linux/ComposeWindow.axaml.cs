@@ -67,6 +67,11 @@ public partial class ComposeWindow : Window
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         Closing += Window_Closing;
         ShowDark();
+        // Files dropped anywhere on the window, the editor too: on X11 a drop goes to the top window, whatever is embedded in it.
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, Window_DragOver);
+        AddHandler(DragDrop.DragOverEvent, Window_DragOver);
+        AddHandler(DragDrop.DropEvent, Window_Drop);
         WebEditor.Guard(Editor);
         Editor.NavigationCompleted += async (_, _) =>
         {
@@ -530,6 +535,16 @@ public partial class ComposeWindow : Window
     {
         var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = T("Attach files") });
         AddFiles(picked.Select(f => f.TryGetLocalPath()).OfType<string>());
+    }
+
+    void Window_DragOver(object? sender, DragEventArgs e) => e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+
+    /// <summary>Folders, and files that aren't on a disk here, are left out.</summary>
+    void Window_Drop(object? sender, DragEventArgs e)
+    {
+        var dropped = (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().Where(File.Exists).ToList();
+        e.DragEffects = dropped.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;   // never Move: the program they came from could delete them
+        if (dropped.Count > 0) AddFiles(dropped);
     }
 
     async void AddFiles(IEnumerable<string> paths)
